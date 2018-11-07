@@ -1,0 +1,42 @@
+#include "camera.h"
+#include <cmath>
+
+Camera::Camera(Vec3 position, Vec3 target, Vec3 up, double fov, unsigned width, unsigned height)
+	: m_position(position), m_up(up), m_fov(fov), m_width(width), m_height(height)
+{
+	m_asceptRatio = 1.0 * m_width / m_height;
+	m_direction = normalize(target - position);
+	m_right = normalize(cross(m_direction, m_up));
+	m_up = normalize(cross(m_right, m_direction));
+}
+
+Ray Camera::generateRay(double x, double y) const
+{
+	Vec3 xdir = m_right * tan(m_fov / 2 * M_PI / 180) * m_asceptRatio;
+	Vec3 ydir = m_up * tan(m_fov / 2 * M_PI / 180);
+	Vec3 rayDirection =
+		xdir * (x / m_width - 0.5) +
+		ydir * (y / m_height - 0.5) +
+		m_direction;
+	return Ray(m_position, normalize(rayDirection));
+}
+
+const Vec3& Camera::getPosition() const
+{
+	return m_position;
+}
+
+const Vec3& Camera::getDirection() const
+{
+	return m_direction;
+}
+
+unsigned Camera::getWidth() const
+{
+	return m_width;
+}
+
+unsigned Camera::getHeight() const
+{
+	return m_height;
+}
