@@ -4,13 +4,13 @@
 
 std::mt19937 Random::s_generator{time(0)};
 
-double Random::nextDouble(double min, double max)
+double Random::nextDouble(double min, double max) const
 {
 	std::uniform_real_distribution<double> dist(min, max);
 	return dist(s_generator);
 }
 
-double Random::nextInt(int min, int max)
+double Random::nextInt(int min, int max) const
 {
 	std::uniform_int_distribution<int> dist(min, max);
 	return dist(s_generator);

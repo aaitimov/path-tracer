@@ -2,7 +2,6 @@
 #include <memory>
 #include "camera.h"
 #include "scene.h"
-#include "random.h"
 #include "image.h"
 
 class Renderer

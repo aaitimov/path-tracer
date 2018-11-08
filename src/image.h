@@ -11,6 +11,7 @@ private:
 
 public:
   Image(unsigned width, unsigned height);
+  
   ~Image();
 
   const Color &at(unsigned x, unsigned y) const;
