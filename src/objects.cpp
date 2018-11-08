@@ -12,18 +12,18 @@ Triangle::Triangle(Vec3 a, Vec3 b, Vec3 c, Material material)
 }
 
 /*
-	Implementation of M�ller�Trumbore intersection algorithm. For details, refer to the article 
-	by Tomas M�ller and Ben Trumbore, "Fast, Minimum Storage Ray/Triangle Intersection",
+	Implementation of Möller-Trumbore intersection algorithm. For details, refer to the article 
+	by Tomas Möller and Ben Trumbore, "Fast, Minimum Storage Ray/Triangle Intersection",
 	1997.
 */
-bool Triangle::intersects(Ray &ray, double &tRay) const
+std::optional<Intersection> Triangle::getIntersection(Ray &ray) const
 {
 	Vec3 p = cross(ray.direction, m_e2);
 	float det = dot(m_e1, p);
 
 	if (abs(det) < 0)
 	{
-		return false;
+		return std::nullopt;
 	}
 
 	Vec3 t = ray.origin - m_a;
@@ -31,7 +31,7 @@ bool Triangle::intersects(Ray &ray, double &tRay) const
 
 	if (u < 0 || u > 1)
 	{
-		return false;
+		return std::nullopt;
 	}
 
 	Vec3 q = cross(t, m_e1);
@@ -39,10 +39,9 @@ bool Triangle::intersects(Ray &ray, double &tRay) const
 
 	if (v < 0 || u + v > 1)
 	{
-		return false;
+		return std::nullopt;
 	}
-	tRay = dot(m_e2, q) / det;
-	return true;
+	return Intersection(dot(m_e2, q) / det, *this);
 }
 
 const Vec3 &Triangle::getNormal() const
@@ -70,7 +69,7 @@ Vec3 Triangle::samplePoint() const
 
 TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(Vec3 v1, Vec3 v2, Vec3 v3, Material m)
 {
-	m_mesh->triangles.push_back(std::make_shared<Triangle>(v1, v2, v3, m));
+	m_mesh->m_triangles.emplace_back(v1, v2, v3, m);
 	return *this;
 }
 
@@ -79,25 +78,23 @@ std::unique_ptr<TriangleMesh> TriangleMesh::Builder::build()
 	return std::move(m_mesh);
 }
 
-Intersection TriangleMesh::getIntersection(Ray &r) const
+std::optional<Intersection> TriangleMesh::getIntersection(Ray &r) const
 {
-	double tmin = HUGE_VAL;
-	Intersection firstHit = Intersection::none();
+	std::optional<Intersection> firstHit;
 	for (int j = 0; j < m_triangles.size(); j++)
 	{
-		std::shared_ptr<Triangle> current = m_triangles[j];
+		const Triangle &current = m_triangles[j];
+		auto intersection = current.getIntersection(r);
 		double t;
-		if (current->intersects(r, t) && t < tmin)
+		if (intersection.has_value() && (!firstHit.has_value() || intersection->t < firstHit->t))
 		{
-			tmin = t;
-			firstHit.t = t;
-			firstHit.surface = current;
+			firstHit.emplace(t, current);
 		}
 	}
 	return firstHit;
 }
 
-const std::vector<std::shared_ptr<Triangle>> &TriangleMesh::triangles() const
+const std::vector<Triangle> &TriangleMesh::triangles() const
 {
 	return m_triangles;
 }
@@ -107,7 +104,7 @@ double TriangleMesh::area() const
 	double area = 0;
 	for (int i = 0; i < m_triangles.size(); i++)
 	{
-		area += m_triangles[i]->area();
+		area += m_triangles[i].area();
 	}
 	return area;
 }

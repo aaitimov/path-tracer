@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <optional>
 #include "material.h"
 #include "light.h"
 #include "geometry.h"
@@ -7,21 +8,16 @@
 struct Intersection
 {
 	double t;
-	std::shared_ptr<Triangle> surface;
-	std::shared_ptr<LightSource> lightSource;
+	Triangle surface;
+	int lightSourceID = 0;
 
-	Intersection(double t, std::shared_ptr<Triangle> surface, std::shared_ptr<LightSource> lightSource)
-			: t(t), surface(surface), lightSource(lightSource) {}
-
-	static Intersection none()
-	{
-		return Intersection(0, nullptr, nullptr);
-	};
+	Intersection(double t, const Triangle &surface)
+		: t(t), surface(surface) {}
 };
 
 class Triangle
 {
-private:
+  private:
 	Vec3 m_a;
 	Vec3 m_b;
 	Vec3 m_c;
@@ -30,10 +26,10 @@ private:
 	Vec3 m_e2;
 	Material m_material;
 
-public:
+  public:
 	Triangle(Vec3 a, Vec3 b, Vec3 c, Material material);
 
-	bool intersects(Ray &r, double &t) const;
+	std::optional<Intersection> getIntersection(Ray &r) const;
 
 	const Vec3 &getNormal() const;
 
@@ -44,26 +40,26 @@ public:
 
 class TriangleMesh
 {
-private:
-	std::vector<std::shared_ptr<Triangle>> m_triangles;
+  private:
+	std::vector<Triangle> m_triangles;
 	TriangleMesh() {}
 
-public:
+  public:
 	class Builder;
 
-	Intersection getIntersection(Ray &r) const;
+	std::optional<Intersection> getIntersection(Ray &r) const;
 
-	const std::vector<std::shared_ptr<Triangle>> &triangles() const;
+	const std::vector<Triangle> &triangles() const;
 
 	double area() const;
 };
 
 class TriangleMesh::Builder
 {
-private:
+  private:
 	std::unique_ptr<TriangleMesh> m_mesh = std::make_unique<TriangleMesh>();
 
-public:
+  public:
 	TriangleMesh::Builder &addTriangle(Vec3 v1, Vec3 v2, Vec3 v3, Material m);
 
 	std::unique_ptr<TriangleMesh> build();
