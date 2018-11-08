@@ -1,16 +1,24 @@
 #include "image.h"
 #include <cmath>
 
-Image::Image(unsigned width, unsigned height) : m_width(width), m_height(height) {}
+Image::Image(unsigned width, unsigned height) : m_width(width), m_height(height)
+{
+    m_values = new Color[width * height];
+}
+
+Image::~Image()
+{
+    delete[] m_values;
+}
 
 const Color &Image::at(unsigned x, unsigned y) const
 {
-    return m_values[x * m_width + y * m_height];
+    return m_values[y * m_width + x];
 }
 
 void Image::setColor(unsigned x, unsigned y, Color c)
 {
-    m_values[y * m_height + x * m_width] = c;
+    m_values[y * m_width + x] = c;
 }
 
 unsigned Image::getWidth() const
@@ -23,13 +31,13 @@ unsigned Image::getHeight() const
     return m_height;
 }
 
-void Image::forEach(std::function<void(unsigned, unsigned, Color)> callback) const
+void Image::forEach(std::function<void(unsigned, unsigned, const Color &)> callback) const
 {
     for (unsigned y = 0; y < m_height; y++)
     {
         for (unsigned x = 0; x < m_width; x++)
         {
-            callback(x, y, m_values[y * m_height + x * m_width]);
+            callback(x, y, m_values[y * m_width + x]);
         }
     }
 }

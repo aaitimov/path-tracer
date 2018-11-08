@@ -6,6 +6,10 @@ OBJ_DIR := ./obj
 SRC_FILES := $(wildcard $(SRC_DIR)/*.cpp)
 OBJ_FILES := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(SRC_FILES))
 
+all: $(EXEC)
+debug: CC_FLAGS += -g
+debug: $(EXEC)
+
 $(EXEC): $(OBJ_FILES)
 	$(CC) $(OBJ_FILES) -o $(EXEC)
 

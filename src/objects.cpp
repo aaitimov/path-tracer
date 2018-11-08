@@ -4,7 +4,7 @@
 #include "random.h"
 
 Triangle::Triangle(const Vec3 &a, const Vec3 &b, const Vec3 &c, const Material &material)
-	: m_a(a), m_b(b), m_c(c)
+	: m_a(a), m_b(b), m_c(c), m_material(material)
 {
 	m_e1 = b - a;
 	m_e2 = c - a;
@@ -41,7 +41,7 @@ std::optional<Intersection> Triangle::getIntersection(Ray &ray) const
 	{
 		return std::nullopt;
 	}
-	return Intersection(dot(m_e2, q) / det, *this);
+	return std::optional<Intersection>(Intersection(dot(m_e2, q) / det, *this));
 }
 
 const Vec3 &Triangle::getNormal() const
@@ -91,7 +91,7 @@ std::optional<Intersection> TriangleMesh::getIntersection(Ray &r) const
 		const Triangle &current = m_triangles[j];
 		auto intersection = current.getIntersection(r);
 		double t;
-		if (intersection.has_value() && (!firstHit.has_value() || intersection->t < firstHit->t))
+		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t > 0 && intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(t, current);
 		}

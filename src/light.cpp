@@ -6,12 +6,7 @@
 LightSample::LightSample(const Ray &ray, const Triangle &surface)
 	: ray(ray), surface(surface) {}
 
-LightSource::LightSource(std::unique_ptr<TriangleMesh> shape) : m_shape(std::move(m_shape)) {}
-
-const TriangleMesh &LightSource::getShape() const
-{
-	return *m_shape;
-}
+LightSource::LightSource(std::unique_ptr<TriangleMesh> shape) : m_shape(std::move(shape)) {}
 
 std::unique_ptr<LightSample> LightSource::sampleLight(Vec3 point) const
 {
@@ -39,4 +34,9 @@ Ray LightSource::generateRay(double u1, double u2) const
 	Vec3 direction = sampleToWorldCoordinates(hemisphereSample, randomTriangle.getNormal());
 
 	return Ray(randomPoint, normalize(direction));
+}
+
+const TriangleMesh &LightSource::getShape() const
+{
+	return *m_shape;
 }

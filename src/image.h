@@ -7,10 +7,11 @@ class Image
 {
 private:
   unsigned m_width, m_height;
-  Color m_values[];
+  Color *m_values;
 
 public:
   Image(unsigned width, unsigned height);
+  ~Image();
 
   const Color &at(unsigned x, unsigned y) const;
 
@@ -20,7 +21,7 @@ public:
 
   unsigned getHeight() const;
 
-  void forEach(std::function<void(unsigned, unsigned, Color)> callback) const;
+  void forEach(std::function<void(unsigned, unsigned, const Color &)> callback) const;
 };
 
 void encodeBmp(const Image &image, std::ostream &out);

@@ -19,7 +19,7 @@ std::optional<Intersection> Scene::getIntersection(Ray r) const
 	for (auto i = 0; i < m_objects.size(); i++)
 	{
 		auto intersection = m_objects[i]->getIntersection(r);
-		if (intersection.has_value() && (!firstHit.has_value() || intersection->t < firstHit->t))
+		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t > 0 && intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(intersection.value());
 		}
@@ -27,7 +27,7 @@ std::optional<Intersection> Scene::getIntersection(Ray r) const
 	for (auto i = 0; i < m_lightSources.size(); i++)
 	{
 		auto intersection = m_lightSources[i]->getShape().getIntersection(r);
-		if (intersection.has_value() && (!firstHit.has_value() || intersection->t < firstHit->t))
+		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t > 0 && intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(intersection.value());
 			firstHit->lightSourceID = i;

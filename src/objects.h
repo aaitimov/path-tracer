@@ -8,7 +8,7 @@ struct Intersection;
 
 class Triangle
 {
-  private:
+private:
 	Vec3 m_a;
 	Vec3 m_b;
 	Vec3 m_c;
@@ -17,7 +17,7 @@ class Triangle
 	Vec3 m_e2;
 	Material m_material;
 
-  public:
+public:
 	Triangle(const Vec3 &a, const Vec3 &b, const Vec3 &c, const Material &material);
 
 	std::optional<Intersection> getIntersection(Ray &r) const;
@@ -38,16 +38,16 @@ struct Intersection
 	int lightSourceID = -1;
 
 	Intersection(double t, const Triangle &surface)
-		: t(t), surface(surface) {}
+			: t(t), surface(surface) {}
 };
 
 class TriangleMesh
 {
-  private:
+private:
 	std::vector<Triangle> m_triangles;
 	TriangleMesh() {}
 
-  public:
+public:
 	class Builder;
 
 	std::optional<Intersection> getIntersection(Ray &r) const;
@@ -59,10 +59,10 @@ class TriangleMesh
 
 class TriangleMesh::Builder
 {
-  private:
+private:
 	std::unique_ptr<TriangleMesh> m_mesh{new TriangleMesh};
 
-  public:
+public:
 	TriangleMesh::Builder &addTriangle(const Vec3 &v1, const Vec3 &v2, const Vec3 &v3, const Material &m);
 
 	std::unique_ptr<TriangleMesh> build();
