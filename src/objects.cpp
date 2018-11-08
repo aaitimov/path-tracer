@@ -3,7 +3,7 @@
 #include "objects.h"
 #include "random.h"
 
-Triangle::Triangle(Vec3 a, Vec3 b, Vec3 c, Material material)
+Triangle::Triangle(const Vec3 &a, const Vec3 &b, const Vec3 &c, const Material &material)
 	: m_a(a), m_b(b), m_c(c)
 {
 	m_e1 = b - a;
@@ -47,6 +47,11 @@ std::optional<Intersection> Triangle::getIntersection(Ray &ray) const
 const Vec3 &Triangle::getNormal() const
 {
 	return m_normal;
+}
+
+const Material &Triangle::getMaterial() const
+{
+	return m_material;
 }
 
 double Triangle::area() const

@@ -2,18 +2,9 @@
 #include <memory>
 #include <optional>
 #include "material.h"
-#include "light.h"
 #include "geometry.h"
 
-struct Intersection
-{
-	double t;
-	Triangle surface;
-	int lightSourceID = -1;
-
-	Intersection(double t, const Triangle &surface)
-		: t(t), surface(surface) {}
-};
+struct Intersection;
 
 class Triangle
 {
@@ -27,15 +18,27 @@ class Triangle
 	Material m_material;
 
   public:
-	Triangle(Vec3 a, Vec3 b, Vec3 c, Material material);
+	Triangle(const Vec3 &a, const Vec3 &b, const Vec3 &c, const Material &material);
 
 	std::optional<Intersection> getIntersection(Ray &r) const;
 
 	const Vec3 &getNormal() const;
 
+	const Material &getMaterial() const;
+
 	double area() const;
 
 	Vec3 samplePoint() const;
+};
+
+struct Intersection
+{
+	double t;
+	Triangle surface;
+	int lightSourceID = -1;
+
+	Intersection(double t, const Triangle &surface)
+		: t(t), surface(surface) {}
 };
 
 class TriangleMesh
@@ -57,7 +60,7 @@ class TriangleMesh
 class TriangleMesh::Builder
 {
   private:
-	std::unique_ptr<TriangleMesh> m_mesh = std::make_unique<TriangleMesh>();
+	std::unique_ptr<TriangleMesh> m_mesh{new TriangleMesh};
 
   public:
 	TriangleMesh::Builder &addTriangle(const Vec3 &v1, const Vec3 &v2, const Vec3 &v3, const Material &m);

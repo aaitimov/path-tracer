@@ -16,8 +16,6 @@ private:
 public:
 	Scene(){};
 
-	Scene(const Scene &scene);
-
 	void addObject(std::unique_ptr<TriangleMesh> objectPtr);
 
 	void addLightSource(std::unique_ptr<LightSource> lightSourcePtr);

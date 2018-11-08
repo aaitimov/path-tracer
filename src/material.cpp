@@ -4,44 +4,52 @@
 #include "sample.h"
 #include "material.h"
 
-BRDFSample::BRDFSample(Ray reflected_, Color brdf_, double pdf_) : reflected(reflected_), brdf(brdf_), pdf(pdf_) {}
+BRDFSample::BRDFSample(Ray reflected, Color brdf, double pdf)
+	: reflected(reflected), brdf(brdf), pdf(pdf) {}
 
-BRDFSample::BRDFSample(double u1_, double u2_, Ray reflected_, Color brdf_, double pdf_) :
-	u1(u1_), u2(u2_), reflected(reflected_), brdf(brdf_), pdf(pdf_) {}
+BRDFSample::BRDFSample(double u1, double u2, Ray reflected, Color brdf, double pdf)
+	: u1(u1), u2(u2), reflected(reflected), brdf(brdf), pdf(pdf) {}
 
-Material::Material() : color(0, 0, 0), brdfType(DIFFUSE), emission(0, 0, 0) {}
+Material::Material() : m_color(0, 0, 0), m_brdfType(DIFFUSE), m_emission(0, 0, 0) {}
 
-Material::Material(Color color, BRDFType brdfType, Color emission) :
-	mColor(color), mBrdfType(brdfType), mEmission(emission_) {}
+Material::Material(Color color, BRDFType brdfType, Color emission)
+	: m_color(color), m_brdfType(brdfType), m_emission(emission) {}
 
-Material::Material(const Material& other) {
-	color = other.color;
-	brdfType = other.brdfType;
-	emission = other.emission;
+Material::Material(const Material &other)
+{
+	m_color = other.m_color;
+	m_brdfType = other.m_brdfType;
+	m_emission = other.m_emission;
 }
 
-Color Material::getColor() const {
-	return color;
+const Color& Material::getColor() const
+{
+	return m_color;
 }
 
-BRDFType Material::getBRDFType() const {
-	return brdfType;
+BRDFType Material::getBRDFType() const
+{
+	return m_brdfType;
 }
 
-Color Material::getEmission() const {
-	return emission;
+const Color& Material::getEmission() const
+{
+	return m_emission;
 }
 
-std::unique_ptr<BRDFSample> Material::sampleBRDF(double u1, double u2, Ray& ray, Vec3 intersectionPoint, Vec3 normal) {
-	if (brdfType == DIFFUSE) {
+std::unique_ptr<BRDFSample> Material::sampleBRDF(double u1, double u2, Ray &ray, Vec3 intersectionPoint, Vec3 normal)
+{
+	if (m_brdfType == DIFFUSE)
+	{
 		Vec3 sample = cosineWeightedHemisphereSample(u1, u2);
 		Vec3 newDirection = sampleToWorldCoordinates(sample, normal);
 		Ray reflected(intersectionPoint, normalize(newDirection));
 
-		return std::unique_ptr<BRDFSample>(new BRDFSample(u1, u2, reflected, color / M_PI, dot(reflected.direction, normal) / M_PI));
+		return std::unique_ptr<BRDFSample>(new BRDFSample(u1, u2, reflected, m_color / M_PI, dot(reflected.direction, normal) / M_PI));
 	}
-	else if (brdfType == SPECULAR) {
+	else if (m_brdfType == SPECULAR)
+	{
 		Ray reflected(intersectionPoint, normalize(ray.direction - normal * dot(normal, ray.direction) * 2));
-		return std::unique_ptr<BRDFSample>(new BRDFSample(reflected, color / dot(reflected.direction, normal), 1));
+		return std::unique_ptr<BRDFSample>(new BRDFSample(reflected, m_color / dot(reflected.direction, normal), 1));
 	}
 }

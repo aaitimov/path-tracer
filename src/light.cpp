@@ -1,6 +1,7 @@
 #include <iostream>
 #include "light.h"
 #include "sample.h"
+#include "random.h"
 
 LightSample::LightSample(const Ray &ray, const Triangle &surface)
 	: ray(ray), surface(surface) {}
@@ -15,7 +16,7 @@ const TriangleMesh &LightSource::getShape() const
 std::unique_ptr<LightSample> LightSource::sampleLight(Vec3 point) const
 {
 	Random r;
-	const Triangle &randomTriangle = m_shape->triangles()[r.nextInt[0, m_shape->triangles().size() - 1]];
+	const Triangle &randomTriangle = m_shape->triangles()[r.nextInt(0, m_shape->triangles().size() - 1)];
 	Vec3 randomPoint = randomTriangle.samplePoint();
 	Ray ray(point, normalize(randomPoint - point));
 	return std::make_unique<LightSample>(ray, randomTriangle);
@@ -31,11 +32,11 @@ double LightSource::pdf(Ray &ray) const
 Ray LightSource::generateRay(double u1, double u2) const
 {
 	Random r;
-	std::shared_ptr<Triangle> randomTriangle = m_shape->triangles()[r.nextInt[0, m_shape->triangles().size() - 1]];
-	Vec3 randomPoint = randomTriangle->samplePoint();
+	const Triangle &randomTriangle = m_shape->triangles()[r.nextInt(0, m_shape->triangles().size() - 1)];
+	Vec3 randomPoint = randomTriangle.samplePoint();
 
 	Vec3 hemisphereSample = uniformHemisphereSample(u1, u2);
-	Vec3 direction = sampleToWorldCoordinates(hemisphereSample, randomTriangle->getNormal());
+	Vec3 direction = sampleToWorldCoordinates(hemisphereSample, randomTriangle.getNormal());
 
 	return Ray(randomPoint, normalize(direction));
 }

@@ -9,11 +9,11 @@ class Renderer
 {
 protected:
 	Camera m_camera;
-	Scene m_scene;
+	std::unique_ptr<Scene> m_scene;
 	std::unique_ptr<Image> m_image;
 
 public:
-	Renderer(Camera &camera, Scene &scene);
+	Renderer(const Camera &camera, std::unique_ptr<Scene> scene);
 	
 	void render(unsigned samples);
 

@@ -2,7 +2,7 @@
 #include "random.h"
 #include <ctime>
 
-std::mt19937 Random::s_generator {time(0)};
+std::mt19937 Random::s_generator{time(0)};
 
 double Random::nextDouble(double min, double max)
 {

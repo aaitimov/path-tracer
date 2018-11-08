@@ -3,20 +3,14 @@
 #include <exception>
 #include "scene.h"
 
-Scene::Scene(const Scene &scene)
-{
-	m_objects = scene.m_objects;
-	m_lightSources = scene.m_lightSources;
-}
-
 void Scene::addObject(std::unique_ptr<TriangleMesh> objectPtr)
 {
-	m_objects.push_back(objectPtr);
+	m_objects.push_back(std::move(objectPtr));
 }
 
 void Scene::addLightSource(std::unique_ptr<LightSource> lightSourcePtr)
 {
-	m_lightSources.push_back(lightSourcePtr);
+	m_lightSources.push_back(std::move(lightSourcePtr));
 }
 
 std::optional<Intersection> Scene::getIntersection(Ray r) const
@@ -27,7 +21,7 @@ std::optional<Intersection> Scene::getIntersection(Ray r) const
 		auto intersection = m_objects[i]->getIntersection(r);
 		if (intersection.has_value() && (!firstHit.has_value() || intersection->t < firstHit->t))
 		{
-			firstHit.emplace(intersection.value);
+			firstHit.emplace(intersection.value());
 		}
 	}
 	for (auto i = 0; i < m_lightSources.size(); i++)
@@ -35,7 +29,7 @@ std::optional<Intersection> Scene::getIntersection(Ray r) const
 		auto intersection = m_lightSources[i]->getShape().getIntersection(r);
 		if (intersection.has_value() && (!firstHit.has_value() || intersection->t < firstHit->t))
 		{
-			firstHit.emplace(intersection.value);
+			firstHit.emplace(intersection.value());
 			firstHit->lightSourceID = i;
 		}
 	}

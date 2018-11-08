@@ -10,7 +10,7 @@
 #include "objects.h"
 #include "light.h"
 
-void buildScene(Scene &scene)
+void buildScene(std::unique_ptr<Scene> &scene)
 {
 	Material wallMaterials[] = {
 		Material(Color(0.50, 0.05, 0.05), DIFFUSE, Color()), //Left
@@ -71,10 +71,10 @@ void buildScene(Scene &scene)
 			.addTriangle(boxVertices[4], boxVertices[0], boxVertices[3], boxMaterial) //Left
 			.addTriangle(boxVertices[3], boxVertices[5], boxVertices[4], boxMaterial) //Left
 			.addTriangle(boxVertices[3], boxVertices[2], boxVertices[6], boxMaterial) //Front
-			.addTriangle(boxVertices[6], boxVertices[5], boxVertices[3], boxMaterial)
-			.build(); //Front
+			.addTriangle(boxVertices[6], boxVertices[5], boxVertices[3], boxMaterial) //Front
+			.build();
 
-	scene.addObject(std::move(box));
+	scene->addObject(std::move(box));
 
 	Material lightSourceMaterial = Material(Color(), DIFFUSE, Color(1, 1, 1));
 	std::unique_ptr<TriangleMesh> lightSourceShape =
@@ -83,15 +83,15 @@ void buildScene(Scene &scene)
 			.addTriangle(Vec3(-1, 4.99, -7), Vec3(1, 4.99, -7), Vec3(1, 4.99, -5), lightSourceMaterial)
 			.build();
 
-	scene.addObject(std::move(walls));
-	scene.addLightSource(std::make_unique<LightSource>(std::move(lightSourceShape)));  
+	scene->addObject(std::move(walls));
+	scene->addLightSource(std::make_unique<LightSource>(std::move(lightSourceShape)));
 }
 
 int main(int argc, char *argv[])
 {
 	try
 	{
-		Scene scene;
+		std::unique_ptr<Scene> scene = std::make_unique<Scene>();
 		buildScene(scene);
 
 		int width = 1024;
@@ -112,7 +112,7 @@ int main(int argc, char *argv[])
 		Vec3 target = Vec3(0, 0, -1);
 		Vec3 up = Vec3(0, 1, 0);
 		Camera camera(position, target, up, 60, width, height);
-		Renderer renderer(camera, scene);
+		Renderer renderer(camera, std::move(scene));
 
 		auto begin = std::chrono::system_clock::now();
 
