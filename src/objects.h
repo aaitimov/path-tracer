@@ -9,7 +9,7 @@ struct Intersection
 {
 	double t;
 	Triangle surface;
-	int lightSourceID = 0;
+	int lightSourceID = -1;
 
 	Intersection(double t, const Triangle &surface)
 		: t(t), surface(surface) {}
@@ -60,7 +60,7 @@ class TriangleMesh::Builder
 	std::unique_ptr<TriangleMesh> m_mesh = std::make_unique<TriangleMesh>();
 
   public:
-	TriangleMesh::Builder &addTriangle(Vec3 v1, Vec3 v2, Vec3 v3, Material m);
+	TriangleMesh::Builder &addTriangle(const Vec3 &v1, const Vec3 &v2, const Vec3 &v3, const Material &m);
 
 	std::unique_ptr<TriangleMesh> build();
 };

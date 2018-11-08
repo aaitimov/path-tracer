@@ -67,7 +67,7 @@ Vec3 Triangle::samplePoint() const
 	return m_a + m_e1 * r1 + m_e2 * r2;
 }
 
-TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(Vec3 v1, Vec3 v2, Vec3 v3, Material m)
+TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Vec3 &v1, const Vec3 &v2, const Vec3 &v3, const Material &m)
 {
 	m_mesh->m_triangles.emplace_back(v1, v2, v3, m);
 	return *this;

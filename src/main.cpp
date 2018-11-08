@@ -84,7 +84,7 @@ void buildScene(Scene &scene)
 			.build();
 
 	scene.addObject(std::move(walls));
-	scene.addLightSource(std::make_shared<LightSource>(new LightSource(std::move(lightSourceShape))));
+	scene.addLightSource(std::make_unique<LightSource>(std::move(lightSourceShape)));  
 }
 
 int main(int argc, char *argv[])

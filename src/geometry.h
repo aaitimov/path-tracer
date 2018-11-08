@@ -8,7 +8,7 @@ struct Vec3
 	double z;
 
 	Vec3();
-	Vec3(double x_, double y_, double z_);
+	Vec3(double x, double y, double z);
 
 	Vec3 operator+(const Vec3 &b) const;
 	
@@ -24,7 +24,9 @@ struct Vec3
 };
 
 Vec3 normalize(Vec3 v);
+
 Vec3 cross(Vec3 v1, Vec3 v2);
+
 double dot(Vec3 v1, Vec3 v2);
 
 struct Ray

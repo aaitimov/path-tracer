@@ -1,6 +1,7 @@
 #pragma once
 #include <vector>
-#include <memory>s
+#include <memory>
+#include <optional>
 #include "geometry.h"
 #include "random.h"
 #include "objects.h"
@@ -9,21 +10,21 @@
 class Scene
 {
 private:
-	std::vector<std::shared_ptr<TriangleMesh>> m_objects;
-	std::vector<std::shared_ptr<LightSource>> m_lightSources;
+	std::vector<std::unique_ptr<TriangleMesh>> m_objects;
+	std::vector<std::unique_ptr<LightSource>> m_lightSources;
 
 public:
 	Scene(){};
 
 	Scene(const Scene &scene);
 
-	void addObject(std::shared_ptr<TriangleMesh> objectPtr);
+	void addObject(std::unique_ptr<TriangleMesh> objectPtr);
 
-	void addLightSource(std::shared_ptr<LightSource> lightSourcePtr);
+	void addLightSource(std::unique_ptr<LightSource> lightSourcePtr);
 
-	Intersection getIntersection(Ray r) const;
+	std::optional<Intersection> getIntersection(Ray r) const;
 
-	const std::vector<std::shared_ptr<LightSource>> &getLightSources() const;
+	const std::vector<std::unique_ptr<LightSource>> &getLightSources() const;
 
 	bool isLightVisible(Vec3 point, LightSample sample) const;
 };

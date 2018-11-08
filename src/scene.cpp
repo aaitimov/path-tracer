@@ -9,37 +9,34 @@ Scene::Scene(const Scene &scene)
 	m_lightSources = scene.m_lightSources;
 }
 
-void Scene::addObject(std::shared_ptr<TriangleMesh> objectPtr)
+void Scene::addObject(std::unique_ptr<TriangleMesh> objectPtr)
 {
 	m_objects.push_back(objectPtr);
 }
 
-void Scene::addLightSource(std::shared_ptr<LightSource> lightSourcePtr)
+void Scene::addLightSource(std::unique_ptr<LightSource> lightSourcePtr)
 {
 	m_lightSources.push_back(lightSourcePtr);
 }
 
-Intersection Scene::getIntersection(Ray r) const
+std::optional<Intersection> Scene::getIntersection(Ray r) const
 {
-	double tmin = HUGE_VAL;
-	Intersection firstHit = Intersection::none();
-	for (int j = 0; j < m_objects.size(); j++)
+	std::optional<Intersection> firstHit;
+	for (auto i = 0; i < m_objects.size(); i++)
 	{
-		Intersection i = m_objects[j]->getIntersection(r);
-		if (i.t > 0 && i.t < tmin)
+		auto intersection = m_objects[i]->getIntersection(r);
+		if (intersection.has_value() && (!firstHit.has_value() || intersection->t < firstHit->t))
 		{
-			tmin = i.t;
-			firstHit = i;
+			firstHit.emplace(intersection.value);
 		}
 	}
-	for (int j = 0; j < m_lightSources.size(); j++)
+	for (auto i = 0; i < m_lightSources.size(); i++)
 	{
-		Intersection i = m_lightSources[j]->getShape()->getIntersection(r);
-		if (i.t > 0 && i.t < tmin)
+		auto intersection = m_lightSources[i]->getShape().getIntersection(r);
+		if (intersection.has_value() && (!firstHit.has_value() || intersection->t < firstHit->t))
 		{
-			tmin = i.t;
-			firstHit = i;
-			firstHit.lightSource = m_lightSources[j];
+			firstHit.emplace(intersection.value);
+			firstHit->lightSourceID = i;
 		}
 	}
 	return firstHit;
@@ -47,11 +44,11 @@ Intersection Scene::getIntersection(Ray r) const
 
 bool Scene::isLightVisible(Vec3 point, LightSample sample) const
 {
-	Intersection sourceIntersection = sample.surface->getIntersection(sample.ray);
-	for (int j = 0; j < m_objects.size(); j++)
+	auto sourceIntersection = sample.surface.getIntersection(sample.ray);
+	for (auto i = 0; i < m_objects.size(); i++)
 	{
-		Intersection i = m_objects[j]->getIntersection(sample.ray);
-		if (i.t > 0 && i.t < sourceIntersection.t)
+		auto intersection = m_objects[i]->getIntersection(sample.ray);
+		if (intersection.has_value() > 0 && intersection->t < sourceIntersection->t)
 		{
 			return false;
 		}
@@ -59,7 +56,7 @@ bool Scene::isLightVisible(Vec3 point, LightSample sample) const
 	return true;
 }
 
-const std::vector<std::shared_ptr<LightSource>> &Scene::getLightSources() const
+const std::vector<std::unique_ptr<LightSource>> &Scene::getLightSources() const
 {
 	return m_lightSources;
 }
