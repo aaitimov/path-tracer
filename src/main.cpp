@@ -129,7 +129,7 @@ int main(int argc, char *argv[])
 		char filename[30];
 		strftime(filename, sizeof(filename), "image %d-%m-%Y %H-%M.bmp", time);
 		std::ofstream out(filename, std::ofstream::out | std::ofstream::binary);
-		encodeBmp(renderer.getImage().get, out);
+		encodeBmp(renderer.getImage(), out);
 	}
 	catch (std::exception e)
 	{

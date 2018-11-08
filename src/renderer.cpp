@@ -14,6 +14,6 @@ void Renderer::render(unsigned samples)
 	});
 }
 
-std::unique_ptr<Image> Renderer::getImage() const {
-	return std::make_unique<Image>(m_image);
+const Image& Renderer::getImage() const {
+	return *m_image;
 }

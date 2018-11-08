@@ -17,5 +17,5 @@ public:
 	
 	void render(unsigned samples);
 
-	std::unique_ptr<Image> getImage() const;
+	const Image& getImage() const;
 };
