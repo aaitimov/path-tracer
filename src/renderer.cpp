@@ -1,10 +1,8 @@
-#include <iostream>
-#include <fstream>
-#include <ctime>
-#include <string>
 #include <exception>
+#include <algorithm>
 #include "renderer.h"
 #include "random.h"
+#include "sample.h"
 
 Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
 	: m_image(std::make_unique<Image>(camera.getWidth(), camera.getHeight())), m_camera(camera), m_scene(std::move(scene)) {}
@@ -23,9 +21,23 @@ void Renderer::render(unsigned nSamples)
 	});
 }
 
+BRDFSample sampleDiffuseBrdf(const Material &material, double u1, double u2, const Ray &ray, const Vec3 &intersectionPoint, const Vec3 &normal)
+{
+	Vec3 sample = cosineWeightedHemisphereSample(u1, u2);
+	Vec3 newDirection = sampleToWorldCoordinates(sample, normal);
+	Ray reflected(intersectionPoint, normalize(newDirection));
+	return BRDFSample(reflected, material.getColor() / M_PI, dot(reflected.direction, normal) / M_PI * material.getKd());
+}
+
+BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Vec3 &intersectionPoint, const Vec3 &normal)
+{
+	Ray reflected(intersectionPoint, normalize(ray.direction - normal * dot(normal, ray.direction) * 2));
+	return BRDFSample(reflected, material.getColor() / dot(reflected.direction, normal), material.getKs());
+}
+
 Color Renderer::tracePath(const Ray &cameraRay) const
 {
-	int depth = 0;
+	unsigned depth = 0;
 	Random rng;
 
 	Ray ray = cameraRay;
@@ -50,21 +62,22 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 
 		if (intersection->lightSourceID >= 0)
 		{
+			if (depth == 0)
+			{
+				return material.getColor();
+			}
 			double pdfl = dot(ray.direction, ray.direction) /
 						  (std::abs(dot(ray.direction * -1, normal)) * 9);
-			double weight = 1;
+			double weight = std::min(1.0, pdfb / (pdfl + pdfb));
 
-			if (depth > 1 && pdfb != 1)
-			{
-				weight = pdfb / (pdfl + pdfb);
-			}
 			const Color &emission = material.getEmission();
 			color = color + coeff * emission * weight;
 			return color;
 		}
 
+		bool sampleDiffuse = rng.nextDouble() < material.getKd();
 		// Light sampling
-		if (material.getBRDFType() == DIFFUSE)
+		if (sampleDiffuse)
 		{
 			const LightSource &randomSource = m_scene->randomLightSource();
 
@@ -94,7 +107,10 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		}
 
 		//BRDF sampling
-		const BRDFSample &sample = material.sampleBRDF(rng.nextDouble(), rng.nextDouble(), ray, intersectionPoint, normal);
+		const BRDFSample &sample =
+			sampleDiffuse
+				? sampleDiffuseBrdf(material, rng.nextDouble(), rng.nextDouble(), ray, intersectionPoint, normal)
+				: sampleSpecularBrdf(material, ray, intersectionPoint, normal);
 		ray = sample.reflected;
 		pdfb = sample.pdf;
 		coeff = coeff * sample.brdf * dot(normal, ray.direction) / sample.pdf;
@@ -105,6 +121,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 
 Color Renderer::traceRay(const Ray &cameraRay) const
 {
+	Random rng;
 	Ray ray = cameraRay;
 	auto intersection = m_scene->getIntersection(ray);
 	if (!intersection.has_value())
@@ -122,7 +139,7 @@ Color Renderer::traceRay(const Ray &cameraRay) const
 		return material.getEmission();
 	}
 
-	if (material.getBRDFType() == DIFFUSE)
+	if (true /* rng.nextDouble() > material.getKd() */)
 	{
 		const LightSource &randomSource = m_scene->randomLightSource();
 

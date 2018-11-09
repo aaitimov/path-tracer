@@ -12,14 +12,14 @@
 
 void buildScene(std::unique_ptr<Scene> &scene)
 {
-	Color cornellWhite(1.0, 1.0, 1.0);
+	Color white(0.5, 0.5, 0.5);
 	Material wallMaterials[] = {
-		Material(Color(0.57, 0.025, 0.025), DIFFUSE, Color()), //Left
-		Material(cornellWhite, DIFFUSE, Color()), //Back
-		Material(Color(0.025, 0.236, 0.025), DIFFUSE, Color()), //Right
-		Material(cornellWhite, DIFFUSE, Color()), //Front
-		Material(cornellWhite, DIFFUSE, Color()), //Bottom
-		Material(cornellWhite, DIFFUSE, Color()), //Top
+		Material(Color(0.57, 0.025, 0.025), 0.98, Color()),  //Left
+		Material(white, 0.98, Color()),						 //Back
+		Material(Color(0.025, 0.236, 0.025), 0.98, Color()), //Right
+		Material(white, 0.98, Color()),						 //Front
+		Material(white, 0.98, Color()),						 //Bottom
+		Material(white, 0.98, Color()),						 //Top
 	};
 
 	Vec3 wallsVertices[8] = {
@@ -46,7 +46,7 @@ void buildScene(std::unique_ptr<Scene> &scene)
 			.addTriangle(wallsVertices[2], wallsVertices[3], wallsVertices[7], wallMaterials[5])
 			.addTriangle(wallsVertices[7], wallsVertices[3], wallsVertices[5], wallMaterials[5])
 			.build();
-	Material boxMaterial(cornellWhite, DIFFUSE, Color());
+	Material boxMaterial(white, 0.1, Color());
 
 	Vec3 boxVertices[8] = {
 		Vec3(0.5, -5, -6.0),
@@ -77,7 +77,7 @@ void buildScene(std::unique_ptr<Scene> &scene)
 
 	scene->addObject(std::move(box));
 
-	Material lightSourceMaterial = Material(Color(), DIFFUSE, Color(0.9, 0.9, 0.9));
+	Material lightSourceMaterial = Material(Color(0.78, 0.78, 0.78), 1.0, Color(1.0, 0.67, 0.21));
 	std::unique_ptr<TriangleMesh> lightSourceShape =
 		TriangleMesh::Builder()
 			.addTriangle(Vec3(1, 4.99, -5), Vec3(-1, 4.99, -5), Vec3(-1, 4.99, -7), lightSourceMaterial)
