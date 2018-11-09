@@ -1,5 +1,5 @@
 CXX = g++
-CXXFLAGS = -std=c++17 -pthread 
+CXXFLAGS = -std=c++17 -pthread
 EXEC = bin/path-tracer
 SRC_DIR := ./src
 OBJ_DIR := ./obj

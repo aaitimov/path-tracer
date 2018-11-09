@@ -4,11 +4,14 @@
 #include "geometry.h"
 #include "random.h"
 
-enum BRDFType {
-	DIFFUSE, SPECULAR
+enum BRDFType
+{
+	DIFFUSE,
+	SPECULAR
 };
 
-struct BRDFSample {
+struct BRDFSample
+{
 	Ray reflected;
 	Color brdf;
 	double pdf;
@@ -20,25 +23,26 @@ struct BRDFSample {
 	BRDFSample(double u1, double u2, Ray reflected, Color brdf, double pdf);
 };
 
-class Material {
+class Material
+{
 
-private:
+  private:
 	Color m_color;
 	BRDFType m_brdfType;
 	Color m_emission;
 
-public:
+  public:
 	Material();
 
-	Material(Color color, BRDFType brdfType, Color emission);
+	Material(const Color &color, BRDFType brdfType, const Color &emission);
 
-	Material(const Material&);
+	Material(const Material &);
 
-	const Color& getColor() const;
+	const Color &getColor() const;
 
 	BRDFType getBRDFType() const;
 
-	const Color& getEmission() const;
+	const Color &getEmission() const;
 
-	BRDFSample sampleBRDF(double u1, double u2, Ray& ray, Vec3 intersectionPoint, Vec3 normal) const;
+	BRDFSample sampleBRDF(double u1, double u2, Ray &ray, Vec3 intersectionPoint, Vec3 normal) const;
 };

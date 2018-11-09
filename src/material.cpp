@@ -12,7 +12,7 @@ BRDFSample::BRDFSample(double u1, double u2, Ray reflected, Color brdf, double p
 
 Material::Material() : m_color(0, 0, 0), m_brdfType(DIFFUSE), m_emission(0, 0, 0) {}
 
-Material::Material(Color color, BRDFType brdfType, Color emission)
+Material::Material(const Color &color, BRDFType brdfType, const Color &emission)
 	: m_color(color), m_brdfType(brdfType), m_emission(emission) {}
 
 Material::Material(const Material &other)

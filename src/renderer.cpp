@@ -2,6 +2,7 @@
 #include <fstream>
 #include <ctime>
 #include <string>
+#include <exception>
 #include "renderer.h"
 #include "random.h"
 
@@ -16,7 +17,7 @@ void Renderer::render(unsigned nSamples)
 		{
 			Ray ray = m_camera.generateRay(x + rng.nextDouble(), y + rng.nextDouble());
 
-			Color c = tracePath(ray);
+			Color c = traceRay(ray);
 			m_image->setColor(x, y, (m_image->at(x, y) * (i - 1) + c) / i);
 		}
 	});
@@ -100,6 +101,46 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		depth++;
 	}
 	return color;
+}
+
+Color Renderer::traceRay(const Ray &cameraRay) const
+{
+	Ray ray = cameraRay;
+	auto intersection = m_scene->getIntersection(ray);
+	if (!intersection.has_value())
+	{
+		return Color();
+	}
+
+	Vec3 intersectionPoint = ray.origin + ray.direction * intersection->t;
+	const Vec3 &normal = intersection->surface.getNormal();
+	const Material &material = intersection->surface.getMaterial();
+	const Color &objectColor = material.getColor();
+
+	if (intersection->lightSourceID >= 0)
+	{
+		return material.getEmission();
+	}
+
+	if (material.getBRDFType() == DIFFUSE)
+	{
+		const LightSource &randomSource = m_scene->randomLightSource();
+
+		LightSample sample = randomSource.sampleLight(intersectionPoint);
+		if (dot(normal, sample.ray.direction) >= 0 && m_scene->isLightVisible(intersectionPoint, sample))
+		{
+			const Color &emission = sample.surface.getMaterial().getEmission();
+			return objectColor * emission;
+		}
+		else
+		{
+			return objectColor * Color(0.1, 0.1, 0.1);
+		}
+	}
+	else
+	{
+		throw std::runtime_error("Specular reflection in ray-tracing is not supported yet");
+	}
 }
 
 const Image &Renderer::getImage() const
