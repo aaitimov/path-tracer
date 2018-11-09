@@ -39,7 +39,10 @@ const Color &Material::getEmission() const
 
 BRDFSample Material::sampleBRDF(double u1, double u2, Ray &ray, Vec3 intersectionPoint, Vec3 normal) const
 {
-	if (m_brdfType == DIFFUSE)
+	Random r;
+	double p = r.nextDouble();
+	if ((m_brdfType == DIFFUSE && p < 0.9) ||
+		(m_brdfType == SPECULAR && p < 0.1))
 	{
 		Vec3 sample = cosineWeightedHemisphereSample(u1, u2);
 		Vec3 newDirection = sampleToWorldCoordinates(sample, normal);
@@ -47,7 +50,7 @@ BRDFSample Material::sampleBRDF(double u1, double u2, Ray &ray, Vec3 intersectio
 
 		return BRDFSample(u1, u2, reflected, m_color / M_PI, dot(reflected.direction, normal) / M_PI);
 	}
-	else if (m_brdfType == SPECULAR)
+	else
 	{
 		Ray reflected(intersectionPoint, normalize(ray.direction - normal * dot(normal, ray.direction) * 2));
 		return BRDFSample(reflected, m_color / dot(reflected.direction, normal), 1);

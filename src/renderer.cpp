@@ -17,7 +17,7 @@ void Renderer::render(unsigned nSamples)
 		{
 			Ray ray = m_camera.generateRay(x + rng.nextDouble(), y + rng.nextDouble());
 
-			Color c = traceRay(ray);
+			Color c = tracePath(ray);
 			m_image->setColor(x, y, (m_image->at(x, y) * (i - 1) + c) / i);
 		}
 	});
