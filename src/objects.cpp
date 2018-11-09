@@ -16,7 +16,7 @@ Triangle::Triangle(const Vec3 &a, const Vec3 &b, const Vec3 &c, const Material &
 	by Tomas Möller and Ben Trumbore, "Fast, Minimum Storage Ray/Triangle Intersection",
 	1997.
 */
-std::optional<Intersection> Triangle::getIntersection(Ray &ray) const
+std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 {
 	Vec3 p = cross(ray.direction, m_e2);
 	float det = dot(m_e1, p);
@@ -41,7 +41,15 @@ std::optional<Intersection> Triangle::getIntersection(Ray &ray) const
 	{
 		return std::nullopt;
 	}
-	return std::optional<Intersection>(Intersection(dot(m_e2, q) / det, *this));
+	double tRay = dot(m_e2, q) / det;
+	if (tRay > 0)
+	{
+		return std::optional<Intersection>(Intersection(tRay, *this));
+	}
+	else
+	{
+		return std::nullopt;
+	}
 }
 
 const Vec3 &Triangle::getNormal() const
@@ -83,17 +91,16 @@ std::unique_ptr<TriangleMesh> TriangleMesh::Builder::build()
 	return std::move(m_mesh);
 }
 
-std::optional<Intersection> TriangleMesh::getIntersection(Ray &r) const
+std::optional<Intersection> TriangleMesh::getIntersection(const Ray &r) const
 {
 	std::optional<Intersection> firstHit;
 	for (int j = 0; j < m_triangles.size(); j++)
 	{
 		const Triangle &current = m_triangles[j];
 		auto intersection = current.getIntersection(r);
-		double t;
 		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t > 0 && intersection->t < firstHit->t)))
 		{
-			firstHit.emplace(t, current);
+			firstHit.emplace(intersection->t, current);
 		}
 	}
 	return firstHit;

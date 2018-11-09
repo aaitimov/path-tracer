@@ -9,20 +9,25 @@
 
 class Scene
 {
-private:
+  private:
 	std::vector<std::unique_ptr<TriangleMesh>> m_objects;
 	std::vector<std::unique_ptr<LightSource>> m_lightSources;
 
-public:
+  public:
 	Scene(){};
 
 	void addObject(std::unique_ptr<TriangleMesh> objectPtr);
 
-	void addLightSource(std::unique_ptr<LightSource> lightSourcePtr);
+	/* Returns light source ID */
+	int addLightSource(std::unique_ptr<LightSource> lightSourcePtr);
 
 	std::optional<Intersection> getIntersection(Ray r) const;
 
-	const std::vector<std::unique_ptr<LightSource>> &getLightSources() const;
+	const LightSource &getLightSource(unsigned id) const;
 
-	bool isLightVisible(Vec3 point, LightSample sample) const;
+	const LightSource &randomLightSource() const;
+
+	unsigned getNumberOfLightSources() const;
+
+	bool isLightVisible(const Vec3 &point, const LightSample &sample) const;
 };

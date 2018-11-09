@@ -22,7 +22,7 @@ Material::Material(const Material &other)
 	m_emission = other.m_emission;
 }
 
-const Color& Material::getColor() const
+const Color &Material::getColor() const
 {
 	return m_color;
 }
@@ -32,12 +32,12 @@ BRDFType Material::getBRDFType() const
 	return m_brdfType;
 }
 
-const Color& Material::getEmission() const
+const Color &Material::getEmission() const
 {
 	return m_emission;
 }
 
-std::unique_ptr<BRDFSample> Material::sampleBRDF(double u1, double u2, Ray &ray, Vec3 intersectionPoint, Vec3 normal)
+BRDFSample Material::sampleBRDF(double u1, double u2, Ray &ray, Vec3 intersectionPoint, Vec3 normal) const
 {
 	if (m_brdfType == DIFFUSE)
 	{
@@ -45,11 +45,11 @@ std::unique_ptr<BRDFSample> Material::sampleBRDF(double u1, double u2, Ray &ray,
 		Vec3 newDirection = sampleToWorldCoordinates(sample, normal);
 		Ray reflected(intersectionPoint, normalize(newDirection));
 
-		return std::unique_ptr<BRDFSample>(new BRDFSample(u1, u2, reflected, m_color / M_PI, dot(reflected.direction, normal) / M_PI));
+		return BRDFSample(u1, u2, reflected, m_color / M_PI, dot(reflected.direction, normal) / M_PI);
 	}
 	else if (m_brdfType == SPECULAR)
 	{
 		Ray reflected(intersectionPoint, normalize(ray.direction - normal * dot(normal, ray.direction) * 2));
-		return std::unique_ptr<BRDFSample>(new BRDFSample(reflected, m_color / dot(reflected.direction, normal), 1));
+		return BRDFSample(reflected, m_color / dot(reflected.direction, normal), 1);
 	}
 }

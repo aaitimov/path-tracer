@@ -40,5 +40,5 @@ public:
 
 	const Color& getEmission() const;
 
-	std::unique_ptr<BRDFSample> sampleBRDF(double u1, double u2, Ray& ray, Vec3 intersectionPoint, Vec3 normal);
+	BRDFSample sampleBRDF(double u1, double u2, Ray& ray, Vec3 intersectionPoint, Vec3 normal) const;
 };

@@ -16,5 +16,7 @@ public:
 	
 	void render(unsigned samples);
 
+	Color tracePath(const Ray& ray) const;
+
 	const Image& getImage() const;
 };

@@ -1,20 +1,21 @@
-CC = g++
-CC_FLAGS = -std=c++17 -w
+CXX = g++
+CXXFLAGS = -std=c++17 -pthread 
 EXEC = bin/path-tracer
 SRC_DIR := ./src
 OBJ_DIR := ./obj
 SRC_FILES := $(wildcard $(SRC_DIR)/*.cpp)
 OBJ_FILES := $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(SRC_FILES))
 
+all: CXXFLAGS += -O2
 all: $(EXEC)
-debug: CC_FLAGS += -g
+debug: CXXFLAGS += -g
 debug: $(EXEC)
 
 $(EXEC): $(OBJ_FILES)
-	$(CC) $(OBJ_FILES) -o $(EXEC)
+	$(CXX) $(CXXFLAGS) $(OBJ_FILES) -o $(EXEC)
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
-	$(CC) -c $(CC_FLAGS) $< -o $@
+	$(CXX) -c $(CXXFLAGS) $< -o $@
 
 clean:
 	rm -f obj/*

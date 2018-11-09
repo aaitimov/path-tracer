@@ -1,5 +1,6 @@
 #include "image.h"
 #include <cmath>
+#include <thread>
 
 Image::Image(unsigned width, unsigned height) : m_width(width), m_height(height)
 {
@@ -33,13 +34,47 @@ unsigned Image::getHeight() const
 
 void Image::forEach(std::function<void(unsigned, unsigned, const Color &)> callback) const
 {
-    for (unsigned y = 0; y < m_height; y++)
-    {
-        for (unsigned x = 0; x < m_width; x++)
+    std::thread t1([&] {
+        for (unsigned y = 0; y < m_height / 4; y++)
         {
-            callback(x, y, m_values[y * m_width + x]);
+            for (unsigned x = 0; x < m_width; x++)
+            {
+                callback(x, y, m_values[y * m_width + x]);
+            }
         }
-    }
+    });
+    std::thread t2([&] {
+        for (unsigned y = m_height / 4; y < m_height / 2; y++)
+        {
+            for (unsigned x = 0; x < m_width; x++)
+            {
+                callback(x, y, m_values[y * m_width + x]);
+            }
+        }
+    });
+    std::thread t3([&] {
+        for (unsigned y = m_height / 2; y < m_height * 3 / 4; y++)
+        {
+            for (unsigned x = 0; x < m_width; x++)
+            {
+                callback(x, y, m_values[y * m_width + x]);
+            }
+        }
+    });
+    std::thread t4([&] {
+        for (unsigned y = m_height * 3 / 4; y < m_height; y++)
+        {
+            for (unsigned x = 0; x < m_width; x++)
+            {
+                callback(x, y, m_values[y * m_width + x]);
+            }
+        }
+    });
+    t1.join();
+    t2.join();
+    t3.join();
+    t4.join();
+    //Thread Pool init with number of cores in cpu and a task queue. add tasks that execute callback for each pixel
 }
 
 inline unsigned char colorComponentToByte(double color, double gamma = 2.2)

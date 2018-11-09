@@ -20,7 +20,7 @@ private:
 public:
 	Triangle(const Vec3 &a, const Vec3 &b, const Vec3 &c, const Material &material);
 
-	std::optional<Intersection> getIntersection(Ray &r) const;
+	std::optional<Intersection> getIntersection(const Ray &r) const;
 
 	const Vec3 &getNormal() const;
 
@@ -50,7 +50,7 @@ private:
 public:
 	class Builder;
 
-	std::optional<Intersection> getIntersection(Ray &r) const;
+	std::optional<Intersection> getIntersection(const Ray &r) const;
 
 	const std::vector<Triangle> &triangles() const;
 
