@@ -12,11 +12,12 @@ private:
 	Color m_emission;
 	double m_kd;
 	double m_ks;
+	unsigned m_n;
 
 public:
 	Material();
 
-	Material(const Color &color, double kd, const Color &emission);
+	Material(const Color &color, double kd, unsigned n, const Color &emission);
 
 	Material(const Material &);
 
@@ -26,6 +27,8 @@ public:
 
 	double getKs() const;
 	
+	unsigned getN() const;
+
 	const Color &getEmission() const;
 
 };

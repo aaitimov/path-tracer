@@ -5,7 +5,7 @@
 
 Vec3::Vec3() : x(0), y(0), z(0) {}
 
-Vec3::Vec3(double x, double y, double z) : x(x), y(y), z(z) {}
+Vec3::Vec3(float x, float y, float z) : x(x), y(y), z(z) {}
 
 Vec3 Vec3::operator+(const Vec3 &b) const
 {
@@ -17,17 +17,17 @@ Vec3 Vec3::operator-(const Vec3 &b) const
 	return Vec3(x - b.x, y - b.y, z - b.z);
 }
 
-Vec3 Vec3::operator*(double b) const
+Vec3 Vec3::operator*(float b) const
 {
 	return Vec3(x * b, y * b, z * b);
 }
 
-Vec3 Vec3::operator/(double b) const
+Vec3 Vec3::operator/(float b) const
 {
 	return Vec3(x / b, y / b, z / b);
 }
 
-double Vec3::magnitude() const
+float Vec3::magnitude() const
 {
 	return sqrt(x * x + y * y + z * z);
 }
@@ -50,7 +50,7 @@ Vec3 cross(Vec3 v1, Vec3 v2)
 		v1.x * v2.y - v1.y * v2.x);
 }
 
-double dot(Vec3 v1, Vec3 v2)
+float dot(Vec3 v1, Vec3 v2)
 {
 	return v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
 }

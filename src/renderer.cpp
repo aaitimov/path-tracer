@@ -1,5 +1,6 @@
 #include <exception>
 #include <algorithm>
+#include <cmath>
 #include "renderer.h"
 #include "random.h"
 #include "sample.h"
@@ -13,7 +14,7 @@ void Renderer::render(unsigned nSamples)
 	m_image->forEach([&](unsigned x, unsigned y, const Color &color) {
 		for (int i = 1; i <= nSamples; i++)
 		{
-			Ray ray = m_camera.generateRay(x, y);
+			Ray ray = m_camera.generateRay(x + rng.nextDouble(), y + rng.nextDouble());
 
 			Color c = tracePath(ray);
 			m_image->setColor(x, y, (m_image->at(x, y) * (i - 1) + c) / i);
@@ -31,7 +32,7 @@ BRDFSample sampleDiffuseBrdf(const Material &material, double u1, double u2, con
 
 BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Vec3 &intersectionPoint, const Vec3 &normal)
 {
-	Ray reflected(intersectionPoint, normalize(ray.direction - normal * dot(normal, ray.direction) * 2));
+	Ray reflected(intersectionPoint, normalize(ray.direction - normal * std::pow(dot(normal, ray.direction), material.getN()) * 2));
 	return BRDFSample(reflected, material.getColor() / dot(reflected.direction, normal), material.getKs());
 }
 

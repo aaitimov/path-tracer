@@ -3,22 +3,22 @@
 
 struct Vec3
 {
-	double x;
-	double y;
-	double z;
+	float x;
+	float y;
+	float z;
 
 	Vec3();
-	Vec3(double x, double y, double z);
+	Vec3(float x, float y, float z);
 
 	Vec3 operator+(const Vec3 &b) const;
 	
 	Vec3 operator-(const Vec3 &b) const;
 	
-	Vec3 operator*(double b) const;
+	Vec3 operator*(float b) const;
 	
-	Vec3 operator/(double b) const;
+	Vec3 operator/(float b) const;
 	
-	double magnitude() const;
+	float magnitude() const;
 	
 	bool isZero() const;
 };
@@ -27,7 +27,7 @@ Vec3 normalize(Vec3 v);
 
 Vec3 cross(Vec3 v1, Vec3 v2);
 
-double dot(Vec3 v1, Vec3 v2);
+float dot(Vec3 v1, Vec3 v2);
 
 struct Ray
 {
