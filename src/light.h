@@ -14,10 +14,10 @@ struct LightSample
 
 class LightSource
 {
-  private:
+private:
 	std::unique_ptr<TriangleMesh> m_shape;
 
-  public:
+public:
 	LightSource(std::unique_ptr<TriangleMesh> shape);
 
 	LightSample sampleLight(const Vec3 &point) const;

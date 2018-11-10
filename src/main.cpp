@@ -14,9 +14,9 @@ void buildScene(std::unique_ptr<Scene> &scene)
 {
 	Color white(0.5, 0.5, 0.5);
 
-	Material rightWallMaterial(Color(0.025, 0.236, 0.025), 0.75, 51, Color());
-	Material leftWallMaterial(Color(0.57, 0.025, 0.025), 0.75, 51, Color());
-	Material whiteMaterial(white, 0.75, 51, Color());
+	Material rightWallMaterial(Color(0.025, 0.236, 0.025), 0.75, 11, Color());
+	Material leftWallMaterial(Color(0.57, 0.025, 0.025), 0.75, 11, Color());
+	Material whiteMaterial(white, 0.75, 11, Color());
 
 	Vec3 wallsVertices[8] = {
 		Vec3(-5, -5, 16),
@@ -43,7 +43,7 @@ void buildScene(std::unique_ptr<Scene> &scene)
 			.addTriangle(wallsVertices[7], wallsVertices[3], wallsVertices[5], whiteMaterial) // top
 			.build();
 
-	Material boxMaterial(white, 0.5, 13, Color());
+	Material boxMaterial(white, 0.5, 11, Color());
 	Vec3 boxVertices[8] = {
 		Vec3(0.5, -5, -6.0),
 		Vec3(3.0, -5, -7.0),

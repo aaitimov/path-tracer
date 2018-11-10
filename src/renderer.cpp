@@ -53,7 +53,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		auto intersection = m_scene->getIntersection(ray);
 		if (!intersection.has_value())
 		{
-			return color;
+			break;
 		}
 
 		Vec3 intersectionPoint = ray.origin + ray.direction * intersection->t;
@@ -65,14 +65,15 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		{
 			if (depth == 0)
 			{
-				return material.getColor();
+				color = material.getColor();
+				break;
 			}
 			double pdfl = m_scene->getLightSource(intersection->lightSourceID).pdf(ray);
 			double weight = std::min(1.0, pdfb / (pdfl + pdfb));
 
 			const Color &emission = material.getEmission();
 			color = color + coeff * emission * weight;
-			return color;
+			break;
 		}
 
 		bool sampleDiffuse = rng.nextDouble() <= material.getKd();
@@ -113,39 +114,6 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		depth++;
 	}
 	return color;
-}
-
-Color Renderer::traceRay(const Ray &ray, unsigned maxDepth) const
-{
-	Color diffuse, specular;
-
-	auto intersection = m_scene->getIntersection(ray);
-	if (!intersection.has_value())
-	{
-		return Color();
-	}
-
-	Vec3 intersectionPoint = ray.origin + ray.direction * intersection->t;
-	const Vec3 &normal = intersection->surface.getNormal();
-	const Material &material = intersection->surface.getMaterial();
-	const Color &objectColor = material.getColor();
-	const LightSource &randomSource = m_scene->randomLightSource();
-
-	if (intersection->lightSourceID >= 0)
-	{
-		return material.getColor();
-	}
-
-	LightSample sample = randomSource.sampleLight(intersectionPoint);
-	if (dot(normal, sample.ray.direction) >= 0 && m_scene->isLightVisible(intersectionPoint, sample))
-	{
-		const Color &emission = sample.surface.getMaterial().getEmission();
-		diffuse = objectColor * emission * dot(sample.ray.direction, normal);
-		Ray reflected(intersectionPoint, normalize(ray.direction - normal * dot(normal, ray.direction) * 2));
-		specular = emission * std::pow(dot(reflected.direction, ray.direction), 10);
-	}
-
-	return diffuse * material.getKd() + specular * material.getKs();
 }
 
 const Image &Renderer::getImage() const

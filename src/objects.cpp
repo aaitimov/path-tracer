@@ -94,7 +94,7 @@ std::unique_ptr<TriangleMesh> TriangleMesh::Builder::build()
 std::optional<Intersection> TriangleMesh::getIntersection(const Ray &r) const
 {
 	std::optional<Intersection> firstHit;
-	for (int j = 0; j < m_triangles.size(); j++)
+	for (auto j = 0; j < m_triangles.size(); j++)
 	{
 		const Triangle &current = m_triangles[j];
 		auto intersection = current.getIntersection(r);
@@ -114,7 +114,7 @@ const std::vector<Triangle> &TriangleMesh::triangles() const
 double TriangleMesh::area() const
 {
 	double area = 0;
-	for (int i = 0; i < m_triangles.size(); i++)
+	for (auto i = 0; i < m_triangles.size(); i++)
 	{
 		area += m_triangles[i].area();
 	}
