@@ -119,10 +119,10 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 	return color;
 }
 
-Color Renderer::traceRay(const Ray &cameraRay) const
+Color Renderer::traceRay(const Ray &ray, unsigned maxDepth) const
 {
-	Random rng;
-	Ray ray = cameraRay;
+	Color diffuse, specular;
+
 	auto intersection = m_scene->getIntersection(ray);
 	if (!intersection.has_value())
 	{
@@ -133,31 +133,23 @@ Color Renderer::traceRay(const Ray &cameraRay) const
 	const Vec3 &normal = intersection->surface.getNormal();
 	const Material &material = intersection->surface.getMaterial();
 	const Color &objectColor = material.getColor();
+	const LightSource &randomSource = m_scene->randomLightSource();
 
 	if (intersection->lightSourceID >= 0)
 	{
-		return material.getEmission();
+		return material.getColor();
 	}
 
-	if (true /* rng.nextDouble() > material.getKd() */)
+	LightSample sample = randomSource.sampleLight(intersectionPoint);
+	if (dot(normal, sample.ray.direction) >= 0 && m_scene->isLightVisible(intersectionPoint, sample))
 	{
-		const LightSource &randomSource = m_scene->randomLightSource();
+		const Color &emission = sample.surface.getMaterial().getEmission();
+		diffuse = objectColor * emission * dot(sample.ray.direction, normal);
+		Ray reflected(intersectionPoint, normalize(ray.direction - normal * dot(normal, ray.direction) * 2));
+		specular = emission * std::pow(dot(reflected.direction, ray.direction), 10);
+	}
 
-		LightSample sample = randomSource.sampleLight(intersectionPoint);
-		if (dot(normal, sample.ray.direction) >= 0 && m_scene->isLightVisible(intersectionPoint, sample))
-		{
-			const Color &emission = sample.surface.getMaterial().getEmission();
-			return objectColor * emission;
-		}
-		else
-		{
-			return objectColor * Color(0.1, 0.1, 0.1);
-		}
-	}
-	else
-	{
-		throw std::runtime_error("Specular reflection in ray-tracing is not supported yet");
-	}
+	return diffuse * material.getKd() + specular * material.getKs();
 }
 
 const Image &Renderer::getImage() const

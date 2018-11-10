@@ -39,7 +39,7 @@ bool Vec3::isZero() const
 
 Vec3 normalize(Vec3 v)
 {
-	return v * (1 / sqrt(v.x * v.x + v.y * v.y + v.z * v.z));
+	return v * (1.0 / v.magnitude());
 }
 
 Vec3 cross(Vec3 v1, Vec3 v2)
