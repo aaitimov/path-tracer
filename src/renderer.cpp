@@ -13,7 +13,7 @@ void Renderer::render(unsigned nSamples)
 	m_image->forEach([&](unsigned x, unsigned y, const Color &color) {
 		for (int i = 1; i <= nSamples; i++)
 		{
-			Ray ray = m_camera.generateRay(x + rng.nextDouble(), y + rng.nextDouble());
+			Ray ray = m_camera.generateRay(x, y);
 
 			Color c = tracePath(ray);
 			m_image->setColor(x, y, (m_image->at(x, y) * (i - 1) + c) / i);
@@ -66,8 +66,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			{
 				return material.getColor();
 			}
-			double pdfl = dot(ray.direction, ray.direction) /
-						  (std::abs(dot(ray.direction * -1, normal)) * 9);
+			double pdfl = m_scene->getLightSource(intersection->lightSourceID).pdf(ray);
 			double weight = std::min(1.0, pdfb / (pdfl + pdfb));
 
 			const Color &emission = material.getEmission();
@@ -75,7 +74,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			return color;
 		}
 
-		bool sampleDiffuse = rng.nextDouble() < material.getKd();
+		bool sampleDiffuse = rng.nextDouble() <= material.getKd();
 		// Light sampling
 		if (sampleDiffuse)
 		{
@@ -96,13 +95,9 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		double p = std::max(objectColor.r, std::max(objectColor.g, objectColor.b));
 		if (depth > 5)
 		{
-			if (rng.nextDouble() < p)
+			if (rng.nextDouble() > p)
 			{
-				pdfb = pdfb * p;
-			}
-			else
-			{
-				return color;
+				break;
 			}
 		}
 
@@ -113,7 +108,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 				: sampleSpecularBrdf(material, ray, intersectionPoint, normal);
 		ray = sample.reflected;
 		pdfb = sample.pdf;
-		coeff = coeff * sample.brdf * dot(normal, ray.direction) / sample.pdf;
+		coeff = coeff * sample.brdf * dot(normal, ray.direction) / (sample.pdf);
 		depth++;
 	}
 	return color;
