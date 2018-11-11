@@ -43,9 +43,9 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 
 	Ray ray = cameraRay;
 
-	Color color(0, 0, 0);
-	Color coeff(1, 1, 1);
+	Color color(0, 0, 0), coeff(1, 1, 1);
 
+	bool specularReflection = false;
 	float pdfb = 0;
 
 	while (true)
@@ -66,19 +66,20 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			if (depth == 0)
 			{
 				color = material.getColor();
-				break;
 			}
-			float pdfl = m_scene->getLightSource(intersection->lightSourceID).pdf(ray);
-			float weight = std::min(1.0f, pdfb / (pdfl + pdfb));
+			else
+			{
+				float pdfl = m_scene->getLightSource(intersection->lightSourceID).pdf(ray);
+				float weight = std::min(1.0f, pdfb / (pdfl + pdfb));
 
-			const Color &emission = material.getEmission();
-			color = color + coeff * emission * weight;
+				const Color &emission = material.getEmission();
+				color = color + coeff * emission * weight;
+			}
 			break;
 		}
 
-		bool sampleDiffuse = rng.nextFloat() <= material.getKd();
 		// Light sampling
-		if (sampleDiffuse)
+		if (!specularReflection)
 		{
 			const LightSource &randomSource = m_scene->randomLightSource();
 
@@ -93,25 +94,26 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			}
 		}
 
+		specularReflection = rng.nextFloat() <= material.getKs();
+		//BRDF sampling
+		const BRDFSample &sample =
+			specularReflection
+				? sampleSpecularBrdf(material, ray, intersectionPoint, normal)
+				: sampleDiffuseBrdf(material, rng.nextFloat(), rng.nextFloat(), ray, intersectionPoint, normal);
+		ray = sample.reflected;
+		pdfb = sample.pdf;
+		coeff = coeff * sample.brdf * std::abs(dot(normal, ray.direction)) / (sample.pdf);
+
 		// Russian roulette
-		float p = std::max(objectColor.r, std::max(objectColor.g, objectColor.b));
+		float p = std::max(coeff.r, std::max(coeff.g, coeff.b));
 		if (depth > 5)
 		{
 			if (rng.nextFloat() > p)
 			{
 				break;
 			}
-			// coeff = coeff / p;
+			coeff = coeff / p;
 		}
-
-		//BRDF sampling
-		const BRDFSample &sample =
-			sampleDiffuse
-				? sampleDiffuseBrdf(material, rng.nextFloat(), rng.nextFloat(), ray, intersectionPoint, normal)
-				: sampleSpecularBrdf(material, ray, intersectionPoint, normal);
-		ray = sample.reflected;
-		pdfb = sample.pdf;
-		coeff = coeff * sample.brdf * dot(normal, ray.direction) / (sample.pdf);
 		depth++;
 	}
 	return color;
