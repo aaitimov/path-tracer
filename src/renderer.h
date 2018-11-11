@@ -28,7 +28,7 @@ class Renderer
 
 	Color tracePath(const Ray &ray) const;
 
-	Color traceRay(const Ray &ray, unsigned maxDepth = 5) const;
+	Color radiance(const Ray &ray, int depth, Random &rng) const;
 
 	const Image &getImage() const;
 };

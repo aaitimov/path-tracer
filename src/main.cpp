@@ -14,9 +14,9 @@ void buildScene(std::unique_ptr<Scene> &scene)
 {
 	Color white(0.5, 0.5, 0.5);
 
-	Material rightWallMaterial(Color(0.025, 0.236, 0.025), 0.75f, 40, Color());
-	Material leftWallMaterial(Color(0.57, 0.025, 0.025), 0.75f, 40, Color());
-	Material whiteMaterial(white, 0.75f, 40, Color());
+	Material rightWallMaterial(Color(0.025, 0.236, 0.025), 1.0f, 1, Color());
+	Material leftWallMaterial(Color(0.57, 0.025, 0.025), 1.0f, 1, Color());
+	Material whiteMaterial(white, 1.0f, 1, Color());
 
 	std::unique_ptr<TriangleMesh> walls =
 		TriangleMesh::Builder()
@@ -32,7 +32,7 @@ void buildScene(std::unique_ptr<Scene> &scene)
 			.addTriangle(Vec3(552.8f, 0.0f, 559.2f), Vec3(552.8f, 0.0f, 0.0f), Vec3(0.0f, 0.0f, 0.0f), whiteMaterial)
 			.build();
 
-	Material blockMaterial(white, 1, 200, Color());
+	Material blockMaterial(white, 0.5f, 3, Color());
 
 	std::unique_ptr<TriangleMesh> shortBlock =
 		TriangleMesh::Builder()
