@@ -69,11 +69,8 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			}
 			else
 			{
-				float pdfl = m_scene->getLightSource(intersection->lightSourceID).pdf(ray);
-				float weight = std::min(1.0f, pdfb / (pdfl + pdfb));
-
 				const Color &emission = material.getEmission();
-				color = color + coeff * emission * weight;
+				color = color + coeff * emission;
 			}
 		}
 

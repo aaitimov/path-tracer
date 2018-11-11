@@ -68,8 +68,8 @@ void buildScene(std::unique_ptr<Scene> &scene)
 	Material lightSourceMaterial = Material(Color(0.78f, 0.78f, 0.78f), 1.0, 1, Color(1.0f, 1.0f, 1.0f));
 	std::unique_ptr<TriangleMesh> lightSourceShape =
 		TriangleMesh::Builder()
-			.addTriangle(Vec3(343.0f, 548.7f, 332.0f), Vec3(213.0f, 548.7f, 332.0f), Vec3(213.0f, 548.7f, 227.0f), lightSourceMaterial)
-			.addTriangle(Vec3(213.0f, 548.7f, 227.0f), Vec3(343.0f, 548.7f, 227.0f), Vec3(343.0f, 548.7f, 332.0f), lightSourceMaterial)
+			.addTriangle(Vec3(343.0f, 548.8f, 332.0f), Vec3(213.0f, 548.8f, 332.0f), Vec3(213.0f, 548.8f, 227.0f), lightSourceMaterial)
+			.addTriangle(Vec3(213.0f, 548.8f, 227.0f), Vec3(343.0f, 548.8f, 227.0f), Vec3(343.0f, 548.8f, 332.0f), lightSourceMaterial)
 			.build();
 
 	scene->addObject(std::move(walls));

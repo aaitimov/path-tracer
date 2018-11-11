@@ -98,7 +98,7 @@ std::optional<Intersection> TriangleMesh::getIntersection(const Ray &r) const
 	{
 		const Triangle &current = m_triangles[j];
 		auto intersection = current.getIntersection(r);
-		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t > 0 && intersection->t < firstHit->t)))
+		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(intersection->t, current);
 		}
