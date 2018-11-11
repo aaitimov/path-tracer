@@ -101,7 +101,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			{
 				break;
 			}
-			coeff = coeff / p;
+			// coeff = coeff / p;
 		}
 
 		//BRDF sampling
