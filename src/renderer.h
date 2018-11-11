@@ -8,9 +8,9 @@ struct BRDFSample
 {
 	Ray reflected;
 	Color brdf;
-	double pdf;
+	float pdf;
 
-	BRDFSample(Ray reflected, Color brdf, double pdf)
+	BRDFSample(Ray reflected, Color brdf, float pdf)
 		: reflected(reflected), brdf(brdf), pdf(pdf){};
 };
 

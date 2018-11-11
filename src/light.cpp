@@ -17,14 +17,14 @@ LightSample LightSource::sampleLight(const Vec3 &point) const
 	return LightSample(ray, randomTriangle);
 }
 
-double LightSource::pdf(Ray &ray) const
+float LightSource::pdf(Ray &ray) const
 {
 	auto intersection = m_shape->getIntersection(ray);
 	return dot(ray.direction, ray.direction) /
 		   (std::abs(dot(intersection->surface.getNormal(), ray.direction * -1)) * m_shape->area());
 }
 
-Ray LightSource::generateRay(double u1, double u2) const
+Ray LightSource::generateRay(float u1, float u2) const
 {
 	Random r;
 	const Triangle &randomTriangle = m_shape->triangles()[r.nextInt(0, m_shape->triangles().size() - 1)];

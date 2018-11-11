@@ -26,18 +26,18 @@ public:
 
 	const Material &getMaterial() const;
 
-	double area() const;
+	float area() const;
 
 	Vec3 samplePoint() const;
 };
 
 struct Intersection
 {
-	double t;
+	float t;
 	Triangle surface;
 	int lightSourceID = -1;
 
-	Intersection(double t, const Triangle &surface)
+	Intersection(float t, const Triangle &surface)
 			: t(t), surface(surface) {}
 };
 
@@ -54,7 +54,7 @@ public:
 
 	const std::vector<Triangle> &triangles() const;
 
-	double area() const;
+	float area() const;
 };
 
 class TriangleMesh::Builder

@@ -7,10 +7,10 @@
 Implementation of this is based on the description from the book by
 Matt Pharr and Greg Humphreys "Physically based rendering", 2010, page 663.
 */
-Vec3 uniformHemisphereSample(double u1, double u2) {
-	double cosTheta = u1;
-	double sinTheta = sqrt(1.0 - cosTheta * cosTheta);
-	double phi = u2 * 2 * M_PI;
+Vec3 uniformHemisphereSample(float u1, float u2) {
+	float cosTheta = u1;
+	float sinTheta = sqrt(1.0 - cosTheta * cosTheta);
+	float phi = u2 * 2 * M_PI;
 	return Vec3(sinTheta * cos(phi), cosTheta, sinTheta * sin(phi));
 }
 
@@ -18,12 +18,12 @@ Vec3 uniformHemisphereSample(double u1, double u2) {
 Implementation of this is based on the description from the book by 
 Matt Pharr and Greg Humphreys "Physically based rendering", 2010, page 668.
 */
-Vec3 cosineWeightedHemisphereSample(double u1, double u2) {
-	double r = sqrt(u1);
-	double theta = u2 * 2 * M_PI;
-	double x = r * cos(theta);
-	double y = sqrt(1 - r * r);
-	double z = r * sin(theta);
+Vec3 cosineWeightedHemisphereSample(float u1, float u2) {
+	float r = sqrt(u1);
+	float theta = u2 * 2 * M_PI;
+	float x = r * cos(theta);
+	float y = sqrt(1 - r * r);
+	float z = r * sin(theta);
 	return Vec3(x, y, z);
 }
 

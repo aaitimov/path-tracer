@@ -22,9 +22,9 @@ public:
 
 	LightSample sampleLight(const Vec3 &point) const;
 
-	double pdf(Ray &ray) const;
+	float pdf(Ray &ray) const;
 
-	Ray generateRay(double u1, double u2) const;
+	Ray generateRay(float u1, float u2) const;
 
 	const TriangleMesh &getShape() const;
 };

@@ -2,13 +2,13 @@
 
 struct Color
 {
-	double r;
-	double g;
-	double b;
+	float r;
+	float g;
+	float b;
 
 	Color();
 
-	Color(double red, double green, double blue);
+	Color(float red, float green, float blue);
 
 	Color(const Color &other);
 
@@ -18,11 +18,11 @@ struct Color
 
 	Color operator*(const Color &other) const;
 
-	Color operator*(double d) const;
+	Color operator*(float d) const;
 
-	Color operator/(double d) const;
+	Color operator/(float d) const;
 
-	double getLuminance() const;
+	float getLuminance() const;
 
 	bool isZero() const;
 

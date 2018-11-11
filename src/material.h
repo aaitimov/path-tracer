@@ -10,22 +10,22 @@ class Material
 private:
 	Color m_color;
 	Color m_emission;
-	double m_kd;
-	double m_ks;
+	float m_kd;
+	float m_ks;
 	unsigned m_n;
 
 public:
 	Material();
 
-	Material(const Color &color, double kd, unsigned n, const Color &emission);
+	Material(const Color &color, float kd, unsigned n, const Color &emission);
 
 	Material(const Material &);
 
 	const Color &getColor() const;
 
-	double getKd() const;
+	float getKd() const;
 
-	double getKs() const;
+	float getKs() const;
 	
 	unsigned getN() const;
 

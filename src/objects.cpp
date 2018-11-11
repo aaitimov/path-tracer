@@ -27,7 +27,7 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 	}
 
 	Vec3 t = ray.origin - m_a;
-	double u = dot(t, p) / det;
+	float u = dot(t, p) / det;
 
 	if (u < 0 || u > 1)
 	{
@@ -35,13 +35,13 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 	}
 
 	Vec3 q = cross(t, m_e1);
-	double v = dot(ray.direction, q) / det;
+	float v = dot(ray.direction, q) / det;
 
 	if (v < 0 || u + v > 1)
 	{
 		return std::nullopt;
 	}
-	double tRay = dot(m_e2, q) / det;
+	float tRay = dot(m_e2, q) / det;
 	if (tRay > 0)
 	{
 		return std::optional<Intersection>(Intersection(tRay, *this));
@@ -62,7 +62,7 @@ const Material &Triangle::getMaterial() const
 	return m_material;
 }
 
-double Triangle::area() const
+float Triangle::area() const
 {
 	return cross(m_e1, m_e2).magnitude() * 0.5;
 }
@@ -70,7 +70,7 @@ double Triangle::area() const
 Vec3 Triangle::samplePoint() const
 {
 	Random r;
-	double r1 = r.nextDouble(), r2 = r.nextDouble();
+	float r1 = r.nextFloat(), r2 = r.nextFloat();
 	if (r1 + r2 >= 1)
 	{
 		r1 = 1 - r1;
@@ -111,9 +111,9 @@ const std::vector<Triangle> &TriangleMesh::triangles() const
 	return m_triangles;
 }
 
-double TriangleMesh::area() const
+float TriangleMesh::area() const
 {
-	double area = 0;
+	float area = 0;
 	for (auto i = 0; i < m_triangles.size(); i++)
 	{
 		area += m_triangles[i].area();
