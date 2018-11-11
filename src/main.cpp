@@ -12,11 +12,11 @@
 
 void buildScene(std::unique_ptr<Scene> &scene)
 {
-	Color white(0.5, 0.5, 0.5);
+	Color white(0.99f, 0.99f, 0.99f);
 
-	Material rightWallMaterial(Color(0.025, 0.236, 0.025), 1.0f, 1, Color());
-	Material leftWallMaterial(Color(0.57, 0.025, 0.025), 1.0f, 1, Color());
-	Material whiteMaterial(white, 1.0f, 1, Color());
+	Material leftWallMaterial(Color(0.57f, 0.025f, 0.025f), 0.75f, 40, Color());
+	Material rightWallMaterial(Color(0.025f, 0.236f, 0.025f), 0.75f, 40, Color());
+	Material whiteMaterial(white, 0.75f, 40, Color());
 
 	std::unique_ptr<TriangleMesh> walls =
 		TriangleMesh::Builder()
@@ -32,7 +32,7 @@ void buildScene(std::unique_ptr<Scene> &scene)
 			.addTriangle(Vec3(552.8f, 0.0f, 559.2f), Vec3(552.8f, 0.0f, 0.0f), Vec3(0.0f, 0.0f, 0.0f), whiteMaterial)
 			.build();
 
-	Material blockMaterial(white, 0.5f, 3, Color());
+	Material blockMaterial(white, 0.75f, 40, Color());
 
 	std::unique_ptr<TriangleMesh> shortBlock =
 		TriangleMesh::Builder()
@@ -65,7 +65,7 @@ void buildScene(std::unique_ptr<Scene> &scene)
 	scene->addObject(std::move(tallBlock));
 
 	Color yellowEmission(1.0, 0.67, 0.21);
-	Material lightSourceMaterial = Material(Color(0.78f, 0.78f, 0.78f), 1.0, 1, Color(1.0f, 1.0f, 1.0f));
+	Material lightSourceMaterial = Material(Color(0.78f, 0.78f, 0.78f), 1.0, 1, Color(1.0f, 0.67f, 0.21f));
 	std::unique_ptr<TriangleMesh> lightSourceShape =
 		TriangleMesh::Builder()
 			.addTriangle(Vec3(343.0f, 548.8f, 332.0f), Vec3(213.0f, 548.8f, 332.0f), Vec3(213.0f, 548.8f, 227.0f), lightSourceMaterial)
