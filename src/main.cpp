@@ -64,11 +64,12 @@ void buildScene(std::unique_ptr<Scene> &scene)
 			.build();
 	scene->addObject(std::move(tallBlock));
 
-	Material lightSourceMaterial = Material(Color(0.78, 0.78, 0.78), 1.0, 1, Color(1.0, 0.67, 0.21));
+	Color yellowEmission(1.0, 0.67, 0.21);
+	Material lightSourceMaterial = Material(Color(0.78f, 0.78f, 0.78f), 1.0, 1, Color(1.0f, 1.0f, 1.0f));
 	std::unique_ptr<TriangleMesh> lightSourceShape =
 		TriangleMesh::Builder()
-			.addTriangle(Vec3(343.0f, 548.7f, 332.0f), Vec3(213.0f, 548.7f, 332.0f), Vec3(213.0f, 548.7f, 227.0f), lightSourceMaterial) 
-			.addTriangle(Vec3(213.0f, 548.7f, 227.0f), Vec3(343.0f, 548.7f, 227.0f), Vec3(343.0f, 548.7f, 332.0f), lightSourceMaterial) 
+			.addTriangle(Vec3(343.0f, 548.7f, 332.0f), Vec3(213.0f, 548.7f, 332.0f), Vec3(213.0f, 548.7f, 227.0f), lightSourceMaterial)
+			.addTriangle(Vec3(213.0f, 548.7f, 227.0f), Vec3(343.0f, 548.7f, 227.0f), Vec3(343.0f, 548.7f, 332.0f), lightSourceMaterial)
 			.build();
 
 	scene->addObject(std::move(walls));
@@ -96,7 +97,7 @@ int main(int argc, char *argv[])
 			std::cout << "Number of mutations must be greater than zero." << std::endl;
 		}
 
-		Vec3 position(278.0f, 273.0f, -800);
+		Vec3 position(278.0f, 273.0f, -800.0f);
 		Vec3 target = Vec3(278.0f, 273.0f, 1.0f);
 		Vec3 up = Vec3(0.0f, 1.0f, 0.0f);
 		Camera camera(position, target, up, 60, width, height);

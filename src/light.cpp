@@ -19,9 +19,7 @@ LightSample LightSource::sampleLight(const Vec3 &point) const
 
 float LightSource::pdf(Ray &ray) const
 {
-	auto intersection = m_shape->getIntersection(ray);
-	return dot(ray.direction, ray.direction) /
-		   (std::abs(dot(intersection->surface.getNormal(), ray.direction * -1)) * m_shape->area());
+	return 1.0f / m_shape->area();
 }
 
 Ray LightSource::generateRay(float u1, float u2) const

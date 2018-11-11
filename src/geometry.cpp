@@ -55,4 +55,4 @@ float dot(Vec3 v1, Vec3 v2)
 	return v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
 }
 
-Ray::Ray(Vec3 o, Vec3 d) : origin(o), direction(d) {}
+Ray::Ray(Vec3 o, Vec3 d) : origin(o), direction(normalize(d)) {}

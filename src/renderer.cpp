@@ -26,8 +26,8 @@ BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const
 {
 	Vec3 sample = cosineWeightedHemisphereSample(u1, u2);
 	Vec3 newDirection = sampleToWorldCoordinates(sample, normal);
-	Ray reflected(intersectionPoint, normalize(newDirection));
-	return BRDFSample(reflected, material.getColor() / M_PI, dot(reflected.direction, normal) / M_PI * material.getKd());
+	Ray reflected(intersectionPoint, newDirection);
+	return BRDFSample(reflected, material.getColor() / M_PI, std::abs(dot(reflected.direction, normal)) / M_PI * material.getKd());
 }
 
 BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Vec3 &intersectionPoint, const Vec3 &normal)
@@ -75,7 +75,6 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 				const Color &emission = material.getEmission();
 				color = color + coeff * emission * weight;
 			}
-			break;
 		}
 
 		// Light sampling
@@ -87,25 +86,27 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			if (dot(normal, sample.ray.direction) >= 0 && m_scene->isLightVisible(intersectionPoint, sample))
 			{
 				float pdfl = randomSource.pdf(sample.ray) / m_scene->getNumberOfLightSources();
-				Color emission = sample.surface.getMaterial().getEmission();
+				float weight = (pdfl * pdfl) / (pdfb + pdfl);
+
+				Color brdf = objectColor / M_PI * std::abs(dot(sample.ray.direction, normal));
 				pdfb = dot(sample.ray.direction, normal) / M_PI;
-				float weight = pdfl / (pdfb + pdfl);
-				color = color + coeff * objectColor * emission * dot(sample.ray.direction, normal) * weight / pdfl / M_PI;
+				const Color &emission = sample.surface.getMaterial().getEmission();
+				color = color + coeff * emission * brdf * weight / pdfl;
 			}
 		}
 
+		// BRDF sampling
 		specularReflection = rng.nextFloat() <= material.getKs();
-		//BRDF sampling
 		const BRDFSample &sample =
 			specularReflection
 				? sampleSpecularBrdf(material, ray, intersectionPoint, normal)
 				: sampleDiffuseBrdf(material, rng.nextFloat(), rng.nextFloat(), ray, intersectionPoint, normal);
 		ray = sample.reflected;
 		pdfb = sample.pdf;
-		coeff = coeff * sample.brdf * std::abs(dot(normal, ray.direction)) / (sample.pdf);
+		coeff = coeff * sample.brdf * std::abs(dot(normal, ray.direction)) / pdfb;
 
 		// Russian roulette
-		float p = std::max(coeff.r, std::max(coeff.g, coeff.b));
+		float p = std::max(objectColor.r, std::max(objectColor.g, objectColor.b));
 		if (depth > 5)
 		{
 			if (rng.nextFloat() > p)

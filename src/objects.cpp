@@ -114,9 +114,9 @@ const std::vector<Triangle> &TriangleMesh::triangles() const
 float TriangleMesh::area() const
 {
 	float area = 0;
-	for (auto i = 0; i < m_triangles.size(); i++)
+	for (auto &triangle : m_triangles)
 	{
-		area += m_triangles[i].area();
+		area += triangle.area();
 	}
 	return area;
 }
