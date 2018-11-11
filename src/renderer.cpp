@@ -11,7 +11,7 @@ Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
 void Renderer::render(unsigned nSamples)
 {
 	Random rng;
-	m_image->forEach([&](unsigned x, unsigned y, const Color &color) {
+	m_image->forEach([&](unsigned x, unsigned y) {
 		for (int i = 1; i <= nSamples; i++)
 		{
 			Ray ray = m_camera.generateRay(x + rng.nextDouble(), y + rng.nextDouble());
@@ -69,10 +69,10 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 				break;
 			}
 			double pdfl = m_scene->getLightSource(intersection->lightSourceID).pdf(ray);
-			double weight = std::min(1.0, pdfb / (pdfl + pdfb));
+			double weight = std::min(1.0, pdfl / (pdfl + pdfb));
 
 			const Color &emission = material.getEmission();
-			color = color + coeff * emission * weight;
+			color = color + coeff * emission * weight / pdfl;
 			break;
 		}
 
@@ -89,7 +89,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 				Color emission = sample.surface.getMaterial().getEmission();
 				pdfb = dot(sample.ray.direction, normal) / M_PI;
 				double weight = pdfl / (pdfb + pdfl);
-				color = color + coeff * emission * dot(sample.ray.direction, normal) * (weight / pdfl) * objectColor / M_PI;
+				color = color + coeff * objectColor * emission * dot(sample.ray.direction, normal) * weight / pdfl / M_PI;
 			}
 		}
 
@@ -101,6 +101,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			{
 				break;
 			}
+			coeff = coeff / p;
 		}
 
 		//BRDF sampling

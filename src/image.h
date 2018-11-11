@@ -22,7 +22,7 @@ public:
 
   unsigned getHeight() const;
 
-  void forEach(std::function<void(unsigned, unsigned, const Color &)> callback) const;
+  void forEach(std::function<void(unsigned, unsigned)> callback) const;
 };
 
 void encodeBmp(const Image &image, std::ostream &out);

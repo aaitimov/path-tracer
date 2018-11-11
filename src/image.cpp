@@ -32,14 +32,14 @@ unsigned Image::getHeight() const
     return m_height;
 }
 
-void Image::forEach(std::function<void(unsigned, unsigned, const Color &)> callback) const
+void Image::forEach(std::function<void(unsigned, unsigned)> callback) const
 {
     std::thread t1([&] {
         for (unsigned y = 0; y < m_height / 4; y++)
         {
             for (unsigned x = 0; x < m_width; x++)
             {
-                callback(x, y, m_values[y * m_width + x]);
+                callback(x, y);
             }
         }
     });
@@ -48,7 +48,7 @@ void Image::forEach(std::function<void(unsigned, unsigned, const Color &)> callb
         {
             for (unsigned x = 0; x < m_width; x++)
             {
-                callback(x, y, m_values[y * m_width + x]);
+                callback(x, y);
             }
         }
     });
@@ -57,7 +57,7 @@ void Image::forEach(std::function<void(unsigned, unsigned, const Color &)> callb
         {
             for (unsigned x = 0; x < m_width; x++)
             {
-                callback(x, y, m_values[y * m_width + x]);
+                callback(x, y);
             }
         }
     });
@@ -66,7 +66,7 @@ void Image::forEach(std::function<void(unsigned, unsigned, const Color &)> callb
         {
             for (unsigned x = 0; x < m_width; x++)
             {
-                callback(x, y, m_values[y * m_width + x]);
+                callback(x, y);
             }
         }
     });

@@ -14,76 +14,65 @@ void buildScene(std::unique_ptr<Scene> &scene)
 {
 	Color white(0.5, 0.5, 0.5);
 
-	Material rightWallMaterial(Color(0.025, 0.236, 0.025), 0.75, 11, Color());
-	Material leftWallMaterial(Color(0.57, 0.025, 0.025), 0.75, 11, Color());
-	Material whiteMaterial(white, 0.75, 11, Color());
+	Material rightWallMaterial(Color(0.025, 0.236, 0.025), 1.0f, 1, Color());
+	Material leftWallMaterial(Color(0.57, 0.025, 0.025), 1.0f, 1, Color());
+	Material whiteMaterial(white, 1.0f, 200, Color());
 
-	Vec3 wallsVertices[8] = {
-		Vec3(-5, -5, 16),
-		Vec3(-5, -5, -11),
-		Vec3(-5, 5, 16),
-		Vec3(-5, 5, -11),
-		Vec3(5, -5, -11),
-		Vec3(5, 5, -11),
-		Vec3(5, -5, 16),
-		Vec3(5, 5, 16)};
 	std::unique_ptr<TriangleMesh> walls =
 		TriangleMesh::Builder()
-			.addTriangle(wallsVertices[0], wallsVertices[1], wallsVertices[2], leftWallMaterial)  // left
-			.addTriangle(wallsVertices[2], wallsVertices[1], wallsVertices[3], leftWallMaterial)  // left
-			.addTriangle(wallsVertices[1], wallsVertices[4], wallsVertices[3], whiteMaterial)	 // front
-			.addTriangle(wallsVertices[3], wallsVertices[4], wallsVertices[5], whiteMaterial)	 // front
-			.addTriangle(wallsVertices[4], wallsVertices[6], wallsVertices[5], rightWallMaterial) // right
-			.addTriangle(wallsVertices[5], wallsVertices[6], wallsVertices[7], rightWallMaterial) // right
-			// .addTriangle(wallsVertices[6], wallsVertices[0], wallsVertices[7], wallMaterials[3]) // back
-			// .addTriangle(wallsVertices[7], wallsVertices[0], wallsVertices[2], wallMaterials[3]) // back
-			.addTriangle(wallsVertices[0], wallsVertices[6], wallsVertices[1], whiteMaterial) // bottom
-			.addTriangle(wallsVertices[6], wallsVertices[4], wallsVertices[1], whiteMaterial) // bottom
-			.addTriangle(wallsVertices[2], wallsVertices[3], wallsVertices[7], whiteMaterial) // top
-			.addTriangle(wallsVertices[7], wallsVertices[3], wallsVertices[5], whiteMaterial) // top
+			.addTriangle(Vec3(549.6f, 0.0f, 559.2f), Vec3(556.0f, 548.8f, 559.2f), Vec3(556.0f, 548.8f, 0.0f), leftWallMaterial)
+			.addTriangle(Vec3(556.0f, 548.8f, 0.0f), Vec3(552.8f, 0.0f, 0.0f), Vec3(549.6f, 0.0f, 559.2f), leftWallMaterial)
+			.addTriangle(Vec3(0.0f, 548.8f, 0.0f), Vec3(0.0f, 548.8f, 559.2f), Vec3(0.0f, 0.0f, 559.2f), rightWallMaterial)
+			.addTriangle(Vec3(0.0f, 0.0f, 559.2f), Vec3(0.0f, 0.0f, 0.0f), Vec3(0.0f, 548.8f, 0.0f), rightWallMaterial)
+			.addTriangle(Vec3(549.6f, 0.0f, 559.2f), Vec3(0.0f, 0.0f, 559.2f), Vec3(0.0f, 548.8f, 559.2f), whiteMaterial)
+			.addTriangle(Vec3(0.0f, 548.8f, 559.2f), Vec3(556.0f, 548.8f, 559.2f), Vec3(549.6f, 0.0f, 559.2f), whiteMaterial)
+			.addTriangle(Vec3(0.0f, 548.8f, 0.0f), Vec3(556.0f, 548.8f, 0.0f), Vec3(556.0f, 548.8f, 559.2f), whiteMaterial)
+			.addTriangle(Vec3(556.0f, 548.8f, 559.2f), Vec3(0.0f, 548.8f, 559.2f), Vec3(0.0f, 548.8f, 0.0f), whiteMaterial)
+			.addTriangle(Vec3(0.0f, 0.0f, 0.0f), Vec3(0.0f, 0.0f, 559.2f), Vec3(552.8f, 0.0f, 559.2f), whiteMaterial)
+			.addTriangle(Vec3(552.8f, 0.0f, 559.2f), Vec3(552.8f, 0.0f, 0.0f), Vec3(0.0f, 0.0f, 0.0f), whiteMaterial)
 			.build();
 
-	Material boxMaterial(white, 0.5, 11, Color());
-	Vec3 boxVertices[8] = {
-		Vec3(0.5, -5, -6.0),
-		Vec3(3.0, -5, -7.0),
-		Vec3(4.0, -5, -4.5),
-		Vec3(1.5, -5, -3.5),
-		Vec3(0.5, 1, -6.0),
-		Vec3(1.5, 1, -3.5),
-		Vec3(4.0, 1, -4.5),
-		Vec3(3.0, 1, -7.0)};
-	std::unique_ptr<TriangleMesh> box =
+	Material blockMaterial(white, 1, 200, Color());
+
+	std::unique_ptr<TriangleMesh> shortBlock =
 		TriangleMesh::Builder()
-			.addTriangle(boxVertices[0], boxVertices[1], boxVertices[2], boxMaterial) //Bottom
-			.addTriangle(boxVertices[2], boxVertices[3], boxVertices[0], boxMaterial) //Bottom
-			.addTriangle(boxVertices[4], boxVertices[5], boxVertices[6], boxMaterial) //Top
-			.addTriangle(boxVertices[6], boxVertices[7], boxVertices[4], boxMaterial) //Top
-			.addTriangle(boxVertices[2], boxVertices[1], boxVertices[7], boxMaterial) //Right
-			.addTriangle(boxVertices[7], boxVertices[6], boxVertices[2], boxMaterial) //Right
-			.addTriangle(boxVertices[1], boxVertices[0], boxVertices[4], boxMaterial) //Back
-			.addTriangle(boxVertices[4], boxVertices[7], boxVertices[1], boxMaterial) //Back
-			.addTriangle(boxVertices[4], boxVertices[0], boxVertices[3], boxMaterial) //Left
-			.addTriangle(boxVertices[3], boxVertices[5], boxVertices[4], boxMaterial) //Left
-			.addTriangle(boxVertices[3], boxVertices[2], boxVertices[6], boxMaterial) //Front
-			.addTriangle(boxVertices[6], boxVertices[5], boxVertices[3], boxMaterial) //Front
+			.addTriangle(Vec3(82.0f, 165.0f, 225.0f), Vec3(240.0f, 165.0f, 272.0f), Vec3(290.0f, 165.0f, 114.0f), blockMaterial)
+			.addTriangle(Vec3(290.0f, 165.0f, 114.0f), Vec3(130.0f, 165.0f, 65.0f), Vec3(82.0f, 165.0f, 225.0f), blockMaterial)
+			.addTriangle(Vec3(290.0f, 0.0f, 114.0f), Vec3(130.0f, 0.0f, 65.0f), Vec3(130.0f, 165.0f, 65.0f), blockMaterial)
+			.addTriangle(Vec3(130.0f, 165.0f, 65.0f), Vec3(290.0f, 165.0f, 114.0f), Vec3(290.0f, 0.0f, 114.0f), blockMaterial)
+			.addTriangle(Vec3(130.0f, 0.0f, 65.0f), Vec3(82.0f, 0.0f, 225.0f), Vec3(82.0f, 165.0f, 225.0f), blockMaterial)
+			.addTriangle(Vec3(82.0f, 165.0f, 225.0f), Vec3(130.0f, 165.0f, 65.0f), Vec3(130.0f, 0.0f, 65.0f), blockMaterial)
+			.addTriangle(Vec3(290.f, 0.0f, 114.0f), Vec3(290.0f, 165.0f, 114.0f), Vec3(240.0f, 165.0f, 272.0f), blockMaterial)
+			.addTriangle(Vec3(240.0f, 165.0f, 272.0f), Vec3(240.0f, 0.0f, 272.0f), Vec3(290.0f, 0.0f, 114.0f), blockMaterial)
+			.addTriangle(Vec3(240.0f, 165.0f, 272.0f), Vec3(82.0f, 165.0f, 225.0f), Vec3(82.0f, 0.0f, 225.0f), blockMaterial)
+			.addTriangle(Vec3(82.0f, 0.0f, 225.0f), Vec3(240.0f, 0.0f, 272.0f), Vec3(240.0f, 165.0f, 272.0f), blockMaterial)
+			.addTriangle(Vec3(130.0f, 0.0f, 65.0f), Vec3(290.0f, 0.0f, 114.0f), Vec3(240.0f, 0.0f, 272.0f), blockMaterial)
+			.addTriangle(Vec3(240.0f, 0.0f, 272.0f), Vec3(82.0f, 0.0f, 225.0f), Vec3(130.0f, 0.0f, 65.0f), blockMaterial)
 			.build();
+	scene->addObject(std::move(shortBlock));
 
-	scene->addObject(std::move(box));
+	// std::unique_ptr<TriangleMesh> tallBlock =
+	// 	TriangleMesh::Builder()
+	// 		.addTriangle(boxVertices[0], boxVertices[1], boxVertices[2], blockMaterial) //Bottom
+	// 		.addTriangle(boxVertices[2], boxVertices[3], boxVertices[0], blockMaterial) //Bottom
+	// 		.addTriangle(boxVertices[4], boxVertices[5], boxVertices[6], blockMaterial) //Top
+	// 		.addTriangle(boxVertices[6], boxVertices[7], boxVertices[4], blockMaterial) //Top
+	// 		.addTriangle(boxVertices[2], boxVertices[1], boxVertices[7], blockMaterial) //Right
+	// 		.addTriangle(boxVertices[7], boxVertices[6], boxVertices[2], blockMaterial) //Right
+	// 		.addTriangle(boxVertices[1], boxVertices[0], boxVertices[4], blockMaterial) //Back
+	// 		.addTriangle(boxVertices[4], boxVertices[7], boxVertices[1], blockMaterial) //Back
+	// 		.addTriangle(boxVertices[4], boxVertices[0], boxVertices[3], blockMaterial) //Left
+	// 		.addTriangle(boxVertices[3], boxVertices[5], boxVertices[4], blockMaterial) //Left
+	// 		.addTriangle(boxVertices[3], boxVertices[2], boxVertices[6], blockMaterial) //Front
+	// 		.addTriangle(boxVertices[6], boxVertices[5], boxVertices[3], blockMaterial) //Front
+	// 		.build();
+	// scene->addObject(std::move(tallBlock));
 
 	Material lightSourceMaterial = Material(Color(0.78, 0.78, 0.78), 1.0, 1, Color(1.0, 0.67, 0.21));
 	std::unique_ptr<TriangleMesh> lightSourceShape =
 		TriangleMesh::Builder()
-			.addTriangle(Vec3(1, 4.99, -5), Vec3(-1, 4.99, -5), Vec3(-1, 4.99, -7), lightSourceMaterial) // bottom
-			.addTriangle(Vec3(-1, 4.99, -7), Vec3(1, 4.99, -7), Vec3(1, 4.99, -5), lightSourceMaterial)  // bottom
-			// .addTriangle(Vec3(1, 5, -5), Vec3(1, 4.8, -5), Vec3(1, 4.8, -7), lightSourceMaterial)	 // right
-			// .addTriangle(Vec3(1, 4.8, -7), Vec3(1, 5, -7), Vec3(1, 5, -5), lightSourceMaterial)		  // right
-			// .addTriangle(Vec3(-1, 4.8, -7), Vec3(-1, 5, -7), Vec3(1, 5, -7), lightSourceMaterial)	 // back
-			// .addTriangle(Vec3(1, 5, -7), Vec3(1, 4.8, -7), Vec3(-1, 4.8, -7), lightSourceMaterial)	// back
-			// .addTriangle(Vec3(-1, 4.8, -5), Vec3(-1, 5, -5), Vec3(-1, 5, -7), lightSourceMaterial)	// left
-			// .addTriangle(Vec3(-1, 5, -7), Vec3(-1, 4.8, -7), Vec3(-1, 4.8, -5), lightSourceMaterial)  // left
-			// .addTriangle(Vec3(1, 5, -5), Vec3(-1, 5, -5), Vec3(-1, 4.8, -5), lightSourceMaterial)	 // front
-			// .addTriangle(Vec3(-1, 4.8, -5), Vec3(1, 4.8, -5), Vec3(1, 5, -5), lightSourceMaterial)	// front
+			.addTriangle(Vec3(343.0f, 548.7f, 332.0f), Vec3(213.0f, 548.7f, 332.0f), Vec3(213.0f, 548.7f, 227.0f), lightSourceMaterial) // bottom
+			.addTriangle(Vec3(213.0f, 548.7f, 227.0f), Vec3(343.0f, 548.7f, 227.0f), Vec3(343.0f, 548.7f, 332.0f), lightSourceMaterial) // bottom
 			.build();
 
 	scene->addObject(std::move(walls));
@@ -111,9 +100,9 @@ int main(int argc, char *argv[])
 			std::cout << "Number of mutations must be greater than zero." << std::endl;
 		}
 
-		Vec3 position(0, 0, 15);
-		Vec3 target = Vec3(0, 0, -1);
-		Vec3 up = Vec3(0, 1, 0);
+		Vec3 position(278.0f, 273.0f, -800);
+		Vec3 target = Vec3(278.0f, 273.0f, 1.0f);
+		Vec3 up = Vec3(0.0f, 1.0f, 0.0f);
 		Camera camera(position, target, up, 60, width, height);
 		Renderer renderer(camera, std::move(scene));
 
