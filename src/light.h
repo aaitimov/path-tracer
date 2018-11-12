@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include "geometry.h"
 #include "objects.h"
 
 class AbstractLight;
@@ -8,16 +9,17 @@ struct LightSample
 {
 	Ray ray;
 	Triangle surface;
+	Vec3f point;
 
-	LightSample(const Ray &ray, const Triangle &surface);
+	LightSample(const Vec3f &point, const Ray &ray, const Triangle &surface);
 };
 
 class LightSource
 {
-private:
+  private:
 	std::unique_ptr<TriangleMesh> m_shape;
 
-public:
+  public:
 	LightSource(std::unique_ptr<TriangleMesh> shape);
 
 	LightSample sampleLight(const Vec3f &point) const;

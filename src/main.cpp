@@ -65,7 +65,7 @@ void buildScene(std::unique_ptr<Scene> &scene)
 	scene->addObject(std::move(tallBlock));
 
 	Color yellowEmission(1.0, 0.67, 0.21);
-	Material lightSourceMaterial = Material(Color(0.78f, 0.78f, 0.78f), 1.0, 1, Color(1.0f, 0.67f, 0.21f));
+	Material lightSourceMaterial = Material(Color(0.78f, 0.78f, 0.78f), 1.0, 1, Color(1.0f, 1.0f, 1.0f));
 	std::unique_ptr<TriangleMesh> lightSourceShape =
 		TriangleMesh::Builder()
 			.addTriangle(Vec3f(343.0f, 548.8f, 332.0f), Vec3f(213.0f, 548.8f, 332.0f), Vec3f(213.0f, 548.8f, 227.0f), lightSourceMaterial)
