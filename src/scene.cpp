@@ -8,7 +8,7 @@ void Scene::addObject(std::unique_ptr<TriangleMesh> objectPtr)
 	m_objects.push_back(std::move(objectPtr));
 }
 
-int Scene::addLightSource(std::unique_ptr<LightSource> lightSourcePtr)
+int Scene::addLightSource(std::unique_ptr<Light> lightSourcePtr)
 {
 	m_lightSources.push_back(std::move(lightSourcePtr));
 	return m_lightSources.size() - 1;
@@ -19,11 +19,11 @@ std::optional<Intersection> Scene::getIntersection(Ray r) const
 	std::optional<Intersection> firstHit;
 	for (auto i = 0; i < m_lightSources.size(); i++)
 	{
-		auto intersection = m_lightSources[i]->getShape().getIntersection(r);
+		auto intersection = m_lightSources[i]->getIntersection(r);
 		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(intersection.value());
-			firstHit->lightSourceID = i;
+			firstHit->lightID = i;
 		}
 	}
 	for (auto i = 0; i < m_objects.size(); i++)
@@ -37,12 +37,15 @@ std::optional<Intersection> Scene::getIntersection(Ray r) const
 	return firstHit;
 }
 
-bool Scene::isLightVisible(const Vec3f &point, const LightSample &sample) const
+bool Scene::isLightVisible(const Ray &ray, unsigned lightId) const
 {
-	auto sourceIntersection = sample.surface.getIntersection(sample.ray);
+	auto sourceIntersection = m_lightSources[lightId]->getIntersection(ray);
+	if (!sourceIntersection.has_value()) {
+		return false;
+	}
 	for (auto i = 0; i < m_objects.size(); i++)
 	{
-		auto intersection = m_objects[i]->getIntersection(sample.ray);
+		auto intersection = m_objects[i]->getIntersection(ray);
 		if (intersection.has_value() && intersection->t < sourceIntersection->t)
 		{
 			return false;
@@ -51,18 +54,18 @@ bool Scene::isLightVisible(const Vec3f &point, const LightSample &sample) const
 	return true;
 }
 
-const LightSource &Scene::randomLightSource() const
+unsigned Scene::chooseRandomLight() const
 {
 	Random r;
-	return *m_lightSources[r.nextInt(0, m_lightSources.size() - 1)];
+	return r.nextInt(0, m_lightSources.size() - 1);
 }
 
-const LightSource &Scene::getLightSource(unsigned id) const
+const Light &Scene::getLight(unsigned id) const
 {
 	return *m_lightSources[id];
 }
 
-unsigned Scene::getNumberOfLightSources() const
+unsigned Scene::numberOfLights() const
 {
 	return m_lightSources.size();
 }

@@ -3,38 +3,23 @@
 #include "sample.h"
 #include "random.h"
 
-LightSample::LightSample(const Vec3f &point, const Ray &ray, const Triangle &surface)
-	: point(point), ray(ray), surface(surface) {}
+AreaLight::AreaLight(std::unique_ptr<TriangleMesh> shape, const Color &emissiveColor)
+	: m_shape(std::move(shape)), m_emissiveColor(emissiveColor) {}
 
-LightSource::LightSource(std::unique_ptr<TriangleMesh> shape) : m_shape(std::move(shape)) {}
 
-LightSample LightSource::sampleLight(const Vec3f &point) const
+
+Vec3f AreaLight::samplePoint(float &pdf) const
 {
-	Random r;
-	const Triangle &randomTriangle = m_shape->triangles()[r.nextInt(0, m_shape->triangles().size() - 1)];
-	Vec3 randomPoint = randomTriangle.samplePoint();
-	Ray ray(point, normalize(randomPoint - point));
-	return LightSample(randomPoint, ray, randomTriangle);
+	pdf = 1.0f / m_shape->area();
+
+	return m_shape->samplePoint();
 }
 
-float LightSource::pdf(Ray &ray) const
+Color AreaLight::emission(const Vec3f point) const
 {
-	return 1.0f / m_shape->area();
+	return m_emissiveColor;
 }
 
-Ray LightSource::generateRay(float u1, float u2) const
-{
-	Random r;
-	const Triangle &randomTriangle = m_shape->triangles()[r.nextInt(0, m_shape->triangles().size() - 1)];
-	Vec3 randomPoint = randomTriangle.samplePoint();
-
-	Vec3 hemisphereSample = uniformHemisphereSample(u1, u2);
-	Vec3 direction = sampleToWorldCoordinates(hemisphereSample, randomTriangle.getNormal());
-
-	return Ray(randomPoint, normalize(direction));
-}
-
-const TriangleMesh &LightSource::getShape() const
-{
-	return *m_shape;
+std::optional<Intersection> AreaLight::getIntersection(const Ray &ray) const {
+	return m_shape->getIntersection(ray);
 }

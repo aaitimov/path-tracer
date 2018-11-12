@@ -9,7 +9,6 @@ class Material
 
 private:
 	Color m_color;
-	Color m_emission;
 	float m_kd;
 	float m_ks;
 	unsigned m_n;
@@ -17,7 +16,7 @@ private:
 public:
 	Material();
 
-	Material(const Color &color, float kd, unsigned n, const Color &emission);
+	Material(const Color &color, float kd, unsigned n);
 
 	Material(const Material &);
 
@@ -28,7 +27,4 @@ public:
 	float getKs() const;
 	
 	unsigned getN() const;
-
-	const Color &getEmission() const;
-
 };

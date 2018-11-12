@@ -106,9 +106,10 @@ std::optional<Intersection> TriangleMesh::getIntersection(const Ray &r) const
 	return firstHit;
 }
 
-const std::vector<Triangle> &TriangleMesh::triangles() const
+Vec3f TriangleMesh::samplePoint() const
 {
-	return m_triangles;
+	Random rng;
+	return m_triangles[rng.nextInt(0, m_triangles.size() - 1)].samplePoint();
 }
 
 float TriangleMesh::area() const

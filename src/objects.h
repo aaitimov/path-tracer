@@ -6,6 +6,13 @@
 
 struct Intersection;
 
+class Shape
+{
+	virtual float area() const = 0;
+
+	virtual Vec3f normal(const Vec3f point) const = 0;
+};
+
 class Triangle
 {
 private:
@@ -35,7 +42,7 @@ struct Intersection
 {
 	float t;
 	Triangle surface;
-	int lightSourceID = -1;
+	int lightID = -1;
 
 	Intersection(float t, const Triangle &surface)
 			: t(t), surface(surface) {}
@@ -52,7 +59,7 @@ public:
 
 	std::optional<Intersection> getIntersection(const Ray &r) const;
 
-	const std::vector<Triangle> &triangles() const;
+	Vec3f samplePoint() const;
 
 	float area() const;
 };
