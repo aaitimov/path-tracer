@@ -53,5 +53,5 @@ public:
 
 	Color emission(const Vec3f point) const;
 
-	std::optional<Intersection> getIntersection(const Ray &ray) const = 0;
+	std::optional<Intersection> getIntersection(const Ray &ray) const;
 };

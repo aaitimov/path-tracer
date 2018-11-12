@@ -68,15 +68,16 @@ void buildScene(std::unique_ptr<Scene> &scene)
 	Material lightSourceMaterial = Material(Color(0.78f, 0.78f, 0.78f), 1.0, 1);
 	std::unique_ptr<TriangleMesh> lightSourceShape =
 		TriangleMesh::Builder()
-			.addTriangle(Vec3f(343.0f, 548.8f, 332.0f), Vec3f(213.0f, 548.8f, 332.0f), Vec3f(213.0f, 548.8f, 227.0f), lightSourceMaterial)
-			.addTriangle(Vec3f(213.0f, 548.8f, 227.0f), Vec3f(343.0f, 548.8f, 227.0f), Vec3f(343.0f, 548.8f, 332.0f), lightSourceMaterial)
+			.addTriangle(Vec3f(343.0f, 548.7f, 332.0f), Vec3f(213.0f, 548.7f, 332.0f), Vec3f(213.0f, 548.7f, 227.0f), lightSourceMaterial)
+			.addTriangle(Vec3f(213.0f, 548.7f, 227.0f), Vec3f(343.0f, 548.7f, 227.0f), Vec3f(343.0f, 548.7f, 332.0f), lightSourceMaterial)
 			.build();
 
 	scene->addObject(std::move(walls));
+	scene->addObject(std::move(lightSourceShape));
 
+	scene->addLightSource(std::unique_ptr<Light>(new PointLight(Vec3f(278.f, 548.5f, 279.5f), Color(1.0f, 1.0f, 1.0f), 1000000)));
 
-	std::unique_ptr<Light> lightSource(new AreaLight(std::move(lightSourceShape), Color(1.0f, 1.0f, 1.0f)));
-	scene->addLightSource(std::move(lightSource));
+	// scene->addLightSource(std::unique_ptr<Light>(new AreaLight(std::move(lightSourceShape), Color(1.0f, 1.0f, 1.0f))));
 }
 
 int main(int argc, char *argv[])

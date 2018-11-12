@@ -9,11 +9,11 @@
 
 class Scene
 {
-  private:
+private:
 	std::vector<std::unique_ptr<TriangleMesh>> m_objects;
 	std::vector<std::unique_ptr<Light>> m_lightSources;
 
-  public:
+public:
 	Scene(){};
 
 	void addObject(std::unique_ptr<TriangleMesh> objectPtr);
@@ -29,5 +29,5 @@ class Scene
 
 	unsigned numberOfLights() const;
 
-	bool isLightVisible(const Ray &ray, unsigned lightId) const;
+	bool isLightVisible(const Ray &ray, const Vec3f &lightPoint) const;
 };

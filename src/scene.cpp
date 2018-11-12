@@ -37,16 +37,13 @@ std::optional<Intersection> Scene::getIntersection(Ray r) const
 	return firstHit;
 }
 
-bool Scene::isLightVisible(const Ray &ray, unsigned lightId) const
+bool Scene::isLightVisible(const Ray &ray, const Vec3f &lightPoint) const
 {
-	auto sourceIntersection = m_lightSources[lightId]->getIntersection(ray);
-	if (!sourceIntersection.has_value()) {
-		return false;
-	}
+	float t = (lightPoint.x - ray.origin.x) / ray.direction.x;
 	for (auto i = 0; i < m_objects.size(); i++)
 	{
 		auto intersection = m_objects[i]->getIntersection(ray);
-		if (intersection.has_value() && intersection->t < sourceIntersection->t)
+		if (intersection.has_value() && intersection->t < t)
 		{
 			return false;
 		}
