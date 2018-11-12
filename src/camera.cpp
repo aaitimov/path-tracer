@@ -10,15 +10,19 @@ Camera::Camera(Vec3f position, Vec3f target, Vec3f up, float fov, unsigned width
 	m_up = normalize(cross(m_right, m_direction));
 }
 
+inline float deg2rad(float deg) {
+	return deg * M_PI / 180.0f;
+}
+
 Ray Camera::generateRay(float x, float y) const
 {
-	float tanHalfFov = tanf(m_fov * 0.5 * M_PI / 180.0);
+	float tanHalfFov = tanf(deg2rad(m_fov * 0.5));
 	Vec3f xdir = m_right * tanHalfFov * m_aspectRatio;
 	Vec3f ydir = m_up * tanHalfFov;
 	Vec3f rayDirection = normalize(
 		xdir * (x / m_width - 0.5) +
 		ydir * (y / m_height - 0.5) +
-		m_direction);
+		m_direction * tanHalfFov);
 	return Ray(m_position, rayDirection);
 }
 

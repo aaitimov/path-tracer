@@ -26,6 +26,8 @@ public:
 
 	void render(unsigned samples);
 
+	Color radiance(const Ray &ray, int depth, Random &rng) const;
+
 	Color tracePath(const Ray &ray) const;
 
 	const Image &getImage() const;

@@ -65,7 +65,7 @@ void buildScene(std::unique_ptr<Scene> &scene)
 	scene->addObject(std::move(tallBlock));
 
 	Color yellowEmission(1.0, 0.67, 0.21);
-	Material lightSourceMaterial = Material(Color(0.78f, 0.78f, 0.78f), 1.0, 1, Color(1.0f, 1.0f, 1.0f));
+	Material lightSourceMaterial = Material(Color(0.78f, 0.78f, 0.78f), 1.0, 1, Color(10.0f, 10.0f, 10.0f));
 	std::unique_ptr<TriangleMesh> lightSourceShape =
 		TriangleMesh::Builder()
 			.addTriangle(Vec3f(343.0f, 548.8f, 332.0f), Vec3f(213.0f, 548.8f, 332.0f), Vec3f(213.0f, 548.8f, 227.0f), lightSourceMaterial)
@@ -83,8 +83,8 @@ int main(int argc, char *argv[])
 		std::unique_ptr<Scene> scene = std::make_unique<Scene>();
 		buildScene(scene);
 
-		int width = 640;
-		int height = 480;
+		int width = 512;
+		int height = 512;
 		int samples;
 
 		std::cout << "Enter number of samples per pixel:" << std::endl;
@@ -97,10 +97,10 @@ int main(int argc, char *argv[])
 			std::cout << "Number of mutations must be greater than zero." << std::endl;
 		}
 
-		Vec3f position(278.0f, 273.0f, -800.0f);
+		Vec3f position(278.0f, 273.0f, -558.0f);
 		Vec3f target = Vec3f(278.0f, 273.0f, 1.0f);
 		Vec3f up = Vec3f(0.0f, 1.0f, 0.0f);
-		Camera camera(position, target, up, 60, width, height);
+		Camera camera(position, target, up, 39.5, width, height);
 		Renderer renderer(camera, std::move(scene));
 
 		auto begin = std::chrono::system_clock::now();
