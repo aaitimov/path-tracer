@@ -14,7 +14,7 @@ int Scene::addLightSource(std::unique_ptr<Light> lightSourcePtr)
 	return m_lightSources.size() - 1;
 }
 
-std::optional<Intersection> Scene::getIntersection(Ray r) const
+std::optional<Intersection> Scene::getIntersection(const Ray &r) const
 {
 	std::optional<Intersection> firstHit;
 	for (auto i = 0; i < m_lightSources.size(); i++)
