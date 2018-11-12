@@ -2,8 +2,8 @@
 #include <utility>
 #include "geometry.h"
 
-Vec3 uniformHemisphereSample(float u1, float u2);
+Vec3f uniformHemisphereSample(float u1, float u2);
 
-Vec3 cosineWeightedHemisphereSample(float u1, float u2);
+Vec3f cosineWeightedHemisphereSample(float u1, float u2);
 
-Vec3 sampleToWorldCoordinates(Vec3 sample, Vec3 normal);
+Vec3f sampleToWorldCoordinates(const Vec3f &sample, const Vec3f &normal);

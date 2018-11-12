@@ -3,7 +3,7 @@
 #include "objects.h"
 #include "random.h"
 
-Triangle::Triangle(const Vec3 &a, const Vec3 &b, const Vec3 &c, const Material &material)
+Triangle::Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, const Material &material)
 	: m_a(a), m_b(b), m_c(c), m_material(material)
 {
 	m_e1 = b - a;
@@ -52,7 +52,7 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 	}
 }
 
-const Vec3 &Triangle::getNormal() const
+const Vec3f &Triangle::getNormal() const
 {
 	return m_normal;
 }
@@ -67,7 +67,7 @@ float Triangle::area() const
 	return cross(m_e1, m_e2).magnitude() * 0.5;
 }
 
-Vec3 Triangle::samplePoint() const
+Vec3f Triangle::samplePoint() const
 {
 	Random r;
 	float r1 = r.nextFloat(), r2 = r.nextFloat();
@@ -80,7 +80,7 @@ Vec3 Triangle::samplePoint() const
 	return m_a + m_e1 * r1 + m_e2 * r2;
 }
 
-TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Vec3 &v1, const Vec3 &v2, const Vec3 &v3, const Material &m)
+TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Vec3f &v1, const Vec3f &v2, const Vec3f &v3, const Material &m)
 {
 	m_mesh->m_triangles.emplace_back(v1, v2, v3, m);
 	return *this;

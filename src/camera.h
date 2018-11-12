@@ -4,23 +4,23 @@
 class Camera
 {
 private:
-	Vec3 m_position;
-	Vec3 m_direction;
-	Vec3 m_up;
-	Vec3 m_right;
+	Vec3f m_position;
+	Vec3f m_direction;
+	Vec3f m_up;
+	Vec3f m_right;
 	unsigned m_width;
 	unsigned m_height;
 	float m_fov;
 	float m_aspectRatio;
 
 public:
-	Camera(Vec3 position, Vec3 target, Vec3 up, float fov, unsigned width, unsigned height);
+	Camera(Vec3f position, Vec3f target, Vec3f up, float fov, unsigned width, unsigned height);
 
 	Ray generateRay(float x, float y) const;
 
-	const Vec3 &getPosition() const;
+	const Vec3f &getPosition() const;
 
-	const Vec3 &getDirection() const;
+	const Vec3f &getDirection() const;
 
 	unsigned getWidth() const;
 

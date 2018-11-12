@@ -20,7 +20,7 @@ private:
 public:
 	LightSource(std::unique_ptr<TriangleMesh> shape);
 
-	LightSample sampleLight(const Vec3 &point) const;
+	LightSample sampleLight(const Vec3f &point) const;
 
 	float pdf(Ray &ray) const;
 

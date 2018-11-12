@@ -37,7 +37,7 @@ std::optional<Intersection> Scene::getIntersection(Ray r) const
 	return firstHit;
 }
 
-bool Scene::isLightVisible(const Vec3 &point, const LightSample &sample) const
+bool Scene::isLightVisible(const Vec3f &point, const LightSample &sample) const
 {
 	auto sourceIntersection = sample.surface.getIntersection(sample.ray);
 	for (auto i = 0; i < m_objects.size(); i++)

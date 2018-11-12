@@ -29,5 +29,5 @@ class Scene
 
 	unsigned getNumberOfLightSources() const;
 
-	bool isLightVisible(const Vec3 &point, const LightSample &sample) const;
+	bool isLightVisible(const Vec3f &point, const LightSample &sample) const;
 };

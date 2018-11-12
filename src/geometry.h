@@ -1,38 +1,89 @@
 #pragma once
 #include "color.h"
+#include <cmath>
 
-struct Vec3
+template <typename T>
+class Vec3
 {
-	float x;
-	float y;
-	float z;
+  public:
+	T x;
+	T y;
+	T z;
 
-	Vec3();
-	Vec3(float x, float y, float z);
+	Vec3() : x(0), y(0), z(0) {}
 
-	Vec3 operator+(const Vec3 &b) const;
-	
-	Vec3 operator-(const Vec3 &b) const;
-	
-	Vec3 operator*(float b) const;
-	
-	Vec3 operator/(float b) const;
-	
-	float magnitude() const;
-	
-	bool isZero() const;
+	Vec3(T x, T y, T z) : x(x), y(y), z(z) {}
+
+	Vec3 operator+(const Vec3 &b) const
+	{
+		return Vec3(x + b.x, y + b.y, z + b.z);
+	}
+
+	Vec3 operator-(const Vec3 &b) const
+	{
+		return Vec3(x - b.x, y - b.y, z - b.z);
+	}
+
+	Vec3 operator*(T b) const
+	{
+		return Vec3<T>(x * b, y * b, z * b);
+	}
+
+	Vec3 operator/(T b) const
+	{
+		return Vec3(x / b, y / b, z / b);
+	}
+
+	T norm() const
+	{
+		return x * x + y * y + z * z;
+	}
+
+	T magnitude() const
+	{
+		return sqrt(norm());
+	}
+
+	bool isZero() const
+	{
+		return x == 0 && y == 0 && z == 0;
+	}
 };
 
-Vec3 normalize(Vec3 v);
+template <typename T>
+Vec3<T> normalize(const Vec3<T> &v)
+{
+	return v * (1 / v.magnitude());
+}
 
-Vec3 cross(Vec3 v1, Vec3 v2);
+template <typename T>
+Vec3<T> cross(const Vec3<T> &v1, const Vec3<T> &v2)
+{
+	return Vec3(
+		v1.y * v2.z - v1.z * v2.y,
+		v1.z * v2.x - v1.x * v2.z,
+		v1.x * v2.y - v1.y * v2.x);
+}
 
-float dot(Vec3 v1, Vec3 v2);
+template <typename T>
+T dot(const Vec3<T> &v1, const Vec3<T> &v2)
+{
+	return v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
+}
+
+template <typename T>
+T absDot(const Vec3<T> &v1, const Vec3<T> &v2)
+{
+	return std::abs(dot(v1, v2));
+}
+
+typedef Vec3<float> Vec3f;
 
 struct Ray
 {
-	Vec3 origin;
-	Vec3 direction;
+	Vec3f origin;
+	Vec3f direction;
 
-	Ray(Vec3 origin_, Vec3 direction_);
+	Ray(const Vec3f &origin, const Vec3f &direction)
+		: origin(origin), direction(normalize(direction)) {}
 };

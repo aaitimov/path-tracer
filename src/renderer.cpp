@@ -5,15 +5,15 @@
 #include "random.h"
 #include "sample.h"
 
-BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const Ray &ray, const Vec3 &intersectionPoint, const Vec3 &normal)
+BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const Ray &ray, const Vec3f &intersectionPoint, const Vec3f &normal)
 {
-	Vec3 sample = cosineWeightedHemisphereSample(u1, u2);
-	Vec3 newDirection = sampleToWorldCoordinates(sample, normal);
+	Vec3f sample = cosineWeightedHemisphereSample(u1, u2);
+	Vec3f newDirection = sampleToWorldCoordinates(sample, normal);
 	Ray reflected(intersectionPoint, newDirection);
-	return BRDFSample(reflected, material.getColor() / M_PI, std::abs(dot(reflected.direction, normal)) / M_PI * material.getKd());
+	return BRDFSample(reflected, material.getColor() / M_PI, absDot(reflected.direction, normal) / M_PI * material.getKd());
 }
 
-BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Vec3 &intersectionPoint, const Vec3 &normal)
+BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Vec3f &intersectionPoint, const Vec3f &normal)
 {
 	Ray reflected(intersectionPoint, normalize(ray.direction - normal * std::pow(dot(normal, ray.direction), material.getN()) * 2));
 	return BRDFSample(reflected, material.getColor() / dot(reflected.direction, normal), material.getKs());
@@ -56,8 +56,8 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			break;
 		}
 
-		Vec3 intersectionPoint = ray.origin + ray.direction * intersection->t;
-		const Vec3 &normal = intersection->surface.getNormal();
+		Vec3f intersectionPoint = ray.origin + ray.direction * intersection->t;
+		const Vec3f &normal = intersection->surface.getNormal();
 		const Material &material = intersection->surface.getMaterial();
 		const Color &objectColor = material.getColor();
 
@@ -77,7 +77,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 				float pdfl = randomSource.pdf(sample.ray) / m_scene->getNumberOfLightSources();
 				float weight = (pdfl * pdfl) / (pdfb + pdfl);
 
-				Color brdf = objectColor / M_PI * std::abs(dot(sample.ray.direction, normal));
+				Color brdf = objectColor / M_PI * absDot(sample.ray.direction, normal);
 				pdfb = dot(sample.ray.direction, normal) / M_PI;
 				const Color &emission = sample.surface.getMaterial().getEmission();
 				color = color + coeff * emission * brdf * weight / pdfl;
@@ -92,7 +92,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 				: sampleDiffuseBrdf(material, rng.nextFloat(), rng.nextFloat(), ray, intersectionPoint, normal);
 		ray = sample.reflected;
 		pdfb = sample.pdf;
-		coeff = coeff * sample.brdf * std::abs(dot(normal, ray.direction)) / pdfb;
+		coeff = coeff * sample.brdf * absDot(normal, ray.direction) / pdfb;
 
 		// Russian roulette
 		float p = std::max(coeff.r, std::max(coeff.g, coeff.b));

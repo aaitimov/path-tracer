@@ -10,9 +10,15 @@ float Random::nextFloat(float min, float max) const
 	return dist(s_generator);
 }
 
-float Random::nextInt(int min, int max) const
+int Random::nextInt(int min, int max) const
 {
 	std::uniform_int_distribution<int> dist(min, max);
+	return dist(s_generator);
+}
+
+double Random::nextDouble(double min, double max) const
+{
+	std::uniform_real_distribution<double> dist(min, max);
 	return dist(s_generator);
 }
 

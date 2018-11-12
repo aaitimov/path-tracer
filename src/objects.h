@@ -9,26 +9,26 @@ struct Intersection;
 class Triangle
 {
 private:
-	Vec3 m_a;
-	Vec3 m_b;
-	Vec3 m_c;
-	Vec3 m_normal;
-	Vec3 m_e1;
-	Vec3 m_e2;
+	Vec3f m_a;
+	Vec3f m_b;
+	Vec3f m_c;
+	Vec3f m_normal;
+	Vec3f m_e1;
+	Vec3f m_e2;
 	Material m_material;
 
 public:
-	Triangle(const Vec3 &a, const Vec3 &b, const Vec3 &c, const Material &material);
+	Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, const Material &material);
 
 	std::optional<Intersection> getIntersection(const Ray &r) const;
 
-	const Vec3 &getNormal() const;
+	const Vec3f &getNormal() const;
 
 	const Material &getMaterial() const;
 
 	float area() const;
 
-	Vec3 samplePoint() const;
+	Vec3f samplePoint() const;
 };
 
 struct Intersection
@@ -63,7 +63,7 @@ private:
 	std::unique_ptr<TriangleMesh> m_mesh{new TriangleMesh};
 
 public:
-	TriangleMesh::Builder &addTriangle(const Vec3 &v1, const Vec3 &v2, const Vec3 &v3, const Material &m);
+	TriangleMesh::Builder &addTriangle(const Vec3f &v1, const Vec3f &v2, const Vec3f &v3, const Material &m);
 
 	std::unique_ptr<TriangleMesh> build();
 };

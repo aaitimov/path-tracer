@@ -8,7 +8,7 @@ LightSample::LightSample(const Ray &ray, const Triangle &surface)
 
 LightSource::LightSource(std::unique_ptr<TriangleMesh> shape) : m_shape(std::move(shape)) {}
 
-LightSample LightSource::sampleLight(const Vec3 &point) const
+LightSample LightSource::sampleLight(const Vec3f &point) const
 {
 	Random r;
 	const Triangle &randomTriangle = m_shape->triangles()[r.nextInt(0, m_shape->triangles().size() - 1)];
