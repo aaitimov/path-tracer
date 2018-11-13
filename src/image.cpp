@@ -144,7 +144,8 @@ void encodeBmp(const Image &image, std::ostream &out)
     out.write((char *)bmpFileHeader, 14);
     out.write((char *)bmpInfoHeader, 40);
 
-    for (int y = 0; y < height; y++)
+    // Pixels are stored bottom-up
+    for (int y = height - 1; y >= 0; y--)
     {
         for (int x = 0; x < width; x++)
         {
