@@ -44,7 +44,7 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 	float tRay = dot(m_e2, q) / det;
 	if (tRay > 0)
 	{
-		return std::optional<Intersection>(Intersection(tRay, *this));
+		return std::optional<Intersection>(Intersection(tRay, *this, m_normal));
 	}
 	else
 	{
@@ -67,8 +67,10 @@ float Triangle::area() const
 	return cross(m_e1, m_e2).magnitude() * 0.5;
 }
 
-Vec3f Triangle::samplePoint() const
+Vec3f Triangle::samplePoint(Vec3f& normal) const
 {
+	normal = m_normal;
+
 	Random r;
 	float r1 = r.nextFloat(), r2 = r.nextFloat();
 	if (r1 + r2 >= 1)
@@ -100,16 +102,17 @@ std::optional<Intersection> TriangleMesh::getIntersection(const Ray &r) const
 		auto intersection = current.getIntersection(r);
 		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
 		{
-			firstHit.emplace(intersection->t, current);
+			firstHit.emplace(intersection.value());
 		}
 	}
 	return firstHit;
 }
 
-Vec3f TriangleMesh::samplePoint() const
+Vec3f TriangleMesh::samplePoint(Vec3f& normal) const
 {
 	Random rng;
-	return m_triangles[rng.nextInt(0, m_triangles.size() - 1)].samplePoint();
+	auto face = m_triangles[rng.nextInt(0, m_triangles.size() - 1)];
+	return face.samplePoint(normal);
 }
 
 float TriangleMesh::area() const

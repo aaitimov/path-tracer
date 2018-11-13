@@ -2,8 +2,9 @@
 #include <memory>
 #include "geometry.h"
 #include "objects.h"
+#include "scene.h"
 
-class AbstractLight;
+class Scene;
 
 struct LightSample
 {
@@ -16,9 +17,7 @@ struct LightSample
 class Light
 {
 public:
-	virtual Vec3f samplePoint(float &pdf) const = 0;
-
-	virtual Color emission(const Vec3f point) const = 0;
+	virtual Color sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &normal, float &pdf, Ray &lightRay) const = 0;
 
 	virtual std::optional<Intersection> getIntersection(const Ray &ray) const = 0;
 };
@@ -32,9 +31,7 @@ private:
 public:
 	AreaLight(std::unique_ptr<TriangleMesh> shape, const Color &emissiveColor);
 
-	Vec3f samplePoint(float &pdf) const;
-
-	Color emission(const Vec3f point) const;
+	Color sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const;
 
 	std::optional<Intersection> getIntersection(const Ray &ray) const;
 };
@@ -48,10 +45,6 @@ private:
 
 public:
 	PointLight(const Vec3f &point, const Color &emissiveColor, float intensity);
-
-	Vec3f samplePoint(float &pdf) const;
-
-	Color emission(const Vec3f point) const;
 
 	std::optional<Intersection> getIntersection(const Ray &ray) const;
 };

@@ -46,47 +46,39 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 	Color color(0, 0, 0), coeff(1, 1, 1);
 
 	bool specularReflection = false;
-	float pdfb = 0;
+	float pdfb = 0, pdfl = 0;
 
 	while (true)
 	{
 		auto intersection = m_scene->getIntersection(ray);
 		if (!intersection.has_value())
 		{
-			break;
+			return color;
 		}
 
 		Vec3f intersectionPoint = ray.origin + ray.direction * intersection->t;
-		const Vec3f &normal = intersection->surface.getNormal();
-		const Material &material = intersection->surface.getMaterial();
+		const Vec3f &normal = intersection->normal;
+		const Material &material = intersection->object.getMaterial();
 		const Color &objectColor = material.getColor();
 
-		if (intersection->lightID >= 0 && (depth == 0 || specularReflection))
+		if (depth == 0 || specularReflection)
 		{
-			const auto &light = m_scene->getLight(intersection->lightID);
-			Color emission = light.emission(intersectionPoint);
-			color = color + coeff * emission;
+			color = color + coeff * intersection->emission;
 		}
 
 		// Light sampling
 		if (!specularReflection)
 		{
-			const unsigned lightID = m_scene->chooseRandomLight();
-			const auto &randomLight = m_scene->getLight(lightID);
-			float pdfl;
+			const auto &randomLight = m_scene->chooseRandomLight();
 
-			Vec3f lightPoint = randomLight.samplePoint(pdfl);
-			Ray lightRay(intersectionPoint, normalize(lightPoint - intersectionPoint));
-			if (dot(normal, lightRay.direction) >= 0 && m_scene->isPointVisible(intersectionPoint, lightPoint))
-			{
-				Color brdf = objectColor / M_PI * absDot(lightRay.direction, normal);
-				pdfb = dot(lightRay.direction, normal) / M_PI;
-				Color emission = randomLight.emission(intersectionPoint);
+			Ray lightRay;
+			Color emission = randomLight.sampleEmission(*m_scene, intersectionPoint, normal, pdfl, lightRay);
 
-				pdfl = pdfl / m_scene->numberOfLights();
-				float weight = 1 / (pdfb + pdfl);
-				color = color + coeff * emission * brdf * weight;
-			}
+			Color brdf = objectColor / M_PI * absDot(lightRay.direction, normal);
+			pdfb = absDot(lightRay.direction, normal) / M_PI;
+			pdfl = pdfl / m_scene->numberOfLights();
+			float weight = 1 / (pdfb + pdfl);
+			color = color + coeff * emission * brdf * weight;
 		}
 
 		// BRDF sampling
@@ -105,13 +97,12 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		{
 			if (rng.nextFloat() > p)
 			{
-				break;
+				return color;
 			}
 			coeff = coeff / p;
 		}
 		depth++;
 	}
-	return color;
 }
 
 const Image &Renderer::getImage() const

@@ -10,20 +10,19 @@ void Scene::addObject(std::unique_ptr<TriangleMesh> objectPtr)
 
 int Scene::addLightSource(std::unique_ptr<Light> lightSourcePtr)
 {
-	m_lightSources.push_back(std::move(lightSourcePtr));
-	return m_lightSources.size() - 1;
+	m_lights.push_back(std::move(lightSourcePtr));
+	return m_lights.size() - 1;
 }
 
 std::optional<Intersection> Scene::getIntersection(const Ray &r) const
 {
 	std::optional<Intersection> firstHit;
-	for (auto i = 0; i < m_lightSources.size(); i++)
+	for (auto i = 0; i < m_lights.size(); i++)
 	{
-		auto intersection = m_lightSources[i]->getIntersection(r);
+		auto intersection = m_lights[i]->getIntersection(r);
 		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(intersection.value());
-			firstHit->lightID = i;
 		}
 	}
 	for (auto i = 0; i < m_objects.size(); i++)
@@ -52,18 +51,13 @@ bool Scene::isPointVisible(const Vec3f &pointFrom, const Vec3f &point) const
 	return true;
 }
 
-unsigned Scene::chooseRandomLight() const
+const Light &Scene::chooseRandomLight() const
 {
 	Random r;
-	return r.nextInt(0, m_lightSources.size() - 1);
-}
-
-const Light &Scene::getLight(unsigned id) const
-{
-	return *m_lightSources[id];
+	return *m_lights[r.nextInt(0, m_lights.size() - 1)];
 }
 
 unsigned Scene::numberOfLights() const
 {
-	return m_lightSources.size();
+	return m_lights.size();
 }

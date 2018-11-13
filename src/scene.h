@@ -7,13 +7,15 @@
 #include "objects.h"
 #include "light.h"
 
+class Light;
+
 class Scene
 {
-  private:
+private:
 	std::vector<std::unique_ptr<TriangleMesh>> m_objects;
-	std::vector<std::unique_ptr<Light>> m_lightSources;
+	std::vector<std::unique_ptr<Light>> m_lights;
 
-  public:
+public:
 	Scene(){};
 
 	void addObject(std::unique_ptr<TriangleMesh> objectPtr);
@@ -23,9 +25,7 @@ class Scene
 
 	std::optional<Intersection> getIntersection(const Ray &r) const;
 
-	const Light &getLight(unsigned id) const;
-
-	unsigned chooseRandomLight() const;
+	const Light &chooseRandomLight() const;
 
 	unsigned numberOfLights() const;
 

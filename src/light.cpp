@@ -1,4 +1,3 @@
-#include <iostream>
 #include <cmath>
 #include "light.h"
 #include "sample.h"
@@ -7,37 +6,39 @@
 AreaLight::AreaLight(std::unique_ptr<TriangleMesh> shape, const Color &emissiveColor)
 	: m_shape(std::move(shape)), m_emissiveColor(emissiveColor) {}
 
-Vec3f AreaLight::samplePoint(float &pdf) const
+Color AreaLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const
 {
+	Vec3f lightNormal;
+	Vec3f pointSample = m_shape->samplePoint(lightNormal);
 	pdf = 1.0f / m_shape->area();
 
-	return m_shape->samplePoint();
-}
-
-Color AreaLight::emission(const Vec3f point) const
-{
-	return m_emissiveColor;
+	lightRay = Ray(surfacePoint, normalize(pointSample - surfacePoint));
+	if (dot(surfaceNormal, lightRay.direction) >= 0 && scene.isPointVisible(surfacePoint, pointSample))
+	{
+		return m_emissiveColor * absDot(lightNormal, lightRay.direction);
+	}
+	return Color();
 }
 
 std::optional<Intersection> AreaLight::getIntersection(const Ray &ray) const
 {
-	return m_shape->getIntersection(ray);
+	auto intersection = m_shape->getIntersection(ray);
+	if (intersection.has_value())
+	{
+		intersection->emission = m_emissiveColor * absDot(intersection->normal, ray.direction);
+	}
+	return intersection;
 }
 
 PointLight::PointLight(const Vec3f &point, const Color &emissiveColor, float intensity)
 	: m_point(point), m_emissiveColor(emissiveColor), m_intensity(intensity) {}
 
-Vec3f PointLight::samplePoint(float &pdf) const
-{
-	pdf = 1;
-	return m_point;
-}
 
-Color PointLight::emission(const Vec3f point) const
-{
-	float r2 = (m_point - point).norm();
-	return m_emissiveColor * m_intensity / (4 * M_PI * r2);
-}
+// Color PointLight::emission(const Vec3f point) const
+// {
+// 	float r2 = (m_point - point).norm();
+// 	return m_emissiveColor * m_intensity / (4 * M_PI * r2);
+// }
 
 std::optional<Intersection> PointLight::getIntersection(const Ray &ray) const
 {

@@ -84,6 +84,8 @@ struct Ray
 	Vec3f origin;
 	Vec3f direction;
 
+	Ray() {}
+
 	Ray(const Vec3f &origin, const Vec3f &direction)
 		: origin(origin), direction(normalize(direction)) {}
 };
