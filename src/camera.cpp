@@ -2,38 +2,42 @@
 #include <cmath>
 
 Camera::Camera(Vec3f position, Vec3f target, Vec3f up, float fov, unsigned width, unsigned height)
-	: m_position(position), m_up(up), m_fov(fov), m_width(width), m_height(height)
+	: m_position(position), m_fov(fov), m_width(width), m_height(height)
 {
 	m_aspectRatio = 1.0f * m_width / m_height;
-	m_direction = normalize(target - position);
-	m_right = normalize(cross(m_direction, m_up));
-	m_up = normalize(cross(m_right, m_direction));
+	m_forward = normalize(position - target);
+	m_right = cross(normalize(up), m_forward);
+	m_up = cross(m_forward, m_right);
 }
 
-inline float deg2rad(float deg) {
+inline float deg2rad(float deg)
+{
 	return deg * M_PI / 180.0f;
 }
 
 Ray Camera::generateRay(float x, float y) const
 {
 	float tanHalfFov = tanf(deg2rad(m_fov * 0.5));
-	Vec3f xdir = m_right * tanHalfFov * m_aspectRatio;
-	Vec3f ydir = m_up * tanHalfFov;
-	Vec3f rayDirection = normalize(
-		xdir * (x / m_width - 0.5) +
-		ydir * (y / m_height - 0.5) +
-		m_direction * tanHalfFov);
-	return Ray(m_position, rayDirection);
-}
 
-const Vec3f &Camera::getPosition() const
-{
-	return m_position;
-}
+	float xScreen = (2.f * (x + 0.5f) / m_width - 1.f) * tanHalfFov * m_aspectRatio;
+	float yScreen = (1.f - 2.f * (y + 0.5f) / m_height) * tanHalfFov;
 
-const Vec3f &Camera::getDirection() const
-{
-	return m_direction;
+	// Vec3f rayDirection = normalize(
+	// 	m_right * xScreen +
+	// 	m_up * yScreen -
+	// 	m_direction);
+	float w = -dot(m_right, m_position) * xScreen - dot(m_up, m_position) * yScreen + dot(m_forward, m_position) + 1;
+	Vec3f rayDirection(
+		(m_right.x * xScreen + m_up.x * yScreen - m_forward.x) / w,
+		(m_right.y * xScreen + m_up.y * yScreen - m_forward.y) / w,
+		(m_right.z * xScreen + m_up.z * yScreen - m_forward.z) / w);
+
+	// Camera coordinates: position = (0,0,0); direction = (0,0,-1); up = (0,1,0); right = (1,0,0);
+	//
+	// screenPoint (xScreen, yScreen - 1);
+	// rayDirection = screenPoint - position;
+	// transform to world coordinates;
+	return Ray(m_position, normalize(rayDirection));
 }
 
 unsigned Camera::getWidth() const
