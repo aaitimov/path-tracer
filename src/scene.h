@@ -29,5 +29,5 @@ class Scene
 
 	unsigned numberOfLights() const;
 
-	bool isLightVisible(const Ray &ray, const Vec3f &lightPoint) const;
+	bool isPointVisible(const Vec3f &pointFrom, const Vec3f &point) const;
 };

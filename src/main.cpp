@@ -12,10 +12,10 @@
 
 void buildScene(std::unique_ptr<Scene> &scene)
 {
-	Color white(0.99f, 0.99f, 0.99f);
+	Color white(0.5f, 0.5f, 0.5f);
 
-	Material leftWallMaterial(Color(0.57f, 0.025f, 0.025f), 0.75f, 40);
-	Material rightWallMaterial(Color(0.025f, 0.236f, 0.025f), 0.75f, 40);
+	Material leftWallMaterial(Color(0.75f, 0.25f, 0.25f), 0.75f, 40);
+	Material rightWallMaterial(Color(0.25f, 0.25f, 0.75f), 0.75f, 40);
 	Material whiteMaterial(white, 0.75f, 40);
 
 	std::unique_ptr<TriangleMesh> walls =
@@ -32,7 +32,7 @@ void buildScene(std::unique_ptr<Scene> &scene)
 			.addTriangle(Vec3f(552.8f, 0.0f, 559.2f), Vec3f(552.8f, 0.0f, 0.0f), Vec3f(0.0f, 0.0f, 0.0f), whiteMaterial)
 			.build();
 
-	Material blockMaterial(white, 0.1f, 11);
+	Material blockMaterial(white, 0.0f, 1);
 
 	std::unique_ptr<TriangleMesh> shortBlock =
 		TriangleMesh::Builder()
@@ -79,7 +79,7 @@ void buildScene(std::unique_ptr<Scene> &scene)
 	// float intensity = (lightPoint - Vec3f(278.f, 0, 279.5f)).norm();
 	// scene->addLightSource(std::unique_ptr<Light>(new PointLight(Vec3f(278.f, 548.5f, 279.5f), Color(1.0f, 1.0f, 1.0f), intensity)));
 
-	scene->addLightSource(std::unique_ptr<Light>(new AreaLight(std::move(lightSourceShape), Color(1.0f, 1.0f, 1.0f))));
+	scene->addLightSource(std::unique_ptr<Light>(new AreaLight(std::move(lightSourceShape), Color(1.f, 1.f, 1.f))));
 }
 
 int main(int argc, char *argv[])
@@ -103,8 +103,8 @@ int main(int argc, char *argv[])
 			std::cout << "Number of mutations must be greater than zero." << std::endl;
 		}
 
-		Vec3f position(278.0f, 273.0f, -558.0f);
-		Vec3f target = Vec3f(278.0f, 273.0f, 1.0f);
+		Vec3f position(278.0f, 273.0f, -800.0f);
+		Vec3f target = Vec3f(278.0f, 273.0f, 0.0f);
 		Vec3f up = Vec3f(0.0f, 1.0f, 0.0f);
 		Camera camera(position, target, up, 39.5, width, height);
 		Renderer renderer(camera, std::move(scene));

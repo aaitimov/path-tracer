@@ -77,7 +77,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 
 			Vec3f lightPoint = randomLight.samplePoint(pdfl);
 			Ray lightRay(intersectionPoint, normalize(lightPoint - intersectionPoint));
-			if (dot(normal, lightRay.direction) >= 0 && m_scene->isLightVisible(lightRay, lightPoint))
+			if (dot(normal, lightRay.direction) >= 0 && m_scene->isPointVisible(intersectionPoint, lightPoint))
 			{
 				Color brdf = objectColor / M_PI * absDot(lightRay.direction, normal);
 				pdfb = dot(lightRay.direction, normal) / M_PI;
