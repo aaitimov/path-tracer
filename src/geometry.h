@@ -1,5 +1,5 @@
 #pragma once
-#include "color.h"
+#include <iostream>
 #include <cmath>
 
 template <typename T>
@@ -59,7 +59,7 @@ Vec3<T> normalize(const Vec3<T> &v)
 template <typename T>
 Vec3<T> cross(const Vec3<T> &v1, const Vec3<T> &v2)
 {
-	return Vec3(
+	return Vec3<T>(
 		v1.y * v2.z - v1.z * v2.y,
 		v1.z * v2.x - v1.x * v2.z,
 		v1.x * v2.y - v1.y * v2.x);
@@ -75,6 +75,16 @@ template <typename T>
 T absDot(const Vec3<T> &v1, const Vec3<T> &v2)
 {
 	return std::abs(dot(v1, v2));
+}
+
+template <typename T>
+std::ostream &operator<<(std::ostream &stream, const Vec3<T> &v)
+{
+    stream << "(x: " << v.x
+           << "; y: " << v.y
+           << "; z: " << v.z
+           << ")";
+    return stream;
 }
 
 typedef Vec3<float> Vec3f;

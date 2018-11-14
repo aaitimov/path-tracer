@@ -31,12 +31,15 @@ Vec3f cosineWeightedHemisphereSample(float u1, float u2)
 
 Vec3f sampleToWorldCoordinates(const Vec3f &sample, const Vec3f &normal)
 {
-	Vec3f tangent = normalize(
-		cross(
-			abs(normal.x) > abs(normal.y)
-				? Vec3f(normal.z, 0, -normal.x)
-				: Vec3f(0, -normal.z, normal.y),
-			normal));
-	Vec3f bitangent = cross(normal, tangent);
-	return tangent * sample.x + normal * sample.y + bitangent * sample.z;
+	Vec3f xAxis, zAxis;
+	if (std::abs(normal.x) > std::abs(normal.y))
+	{
+		zAxis = Vec3f(normal.z, 0, -normal.x) / sqrtf(normal.x * normal.x + normal.z * normal.z);
+	}
+	else
+	{
+		zAxis = Vec3f(0, -normal.z, normal.y) / sqrtf(normal.y * normal.y + normal.z * normal.z);
+	}
+	xAxis = cross(normal, zAxis);
+	return xAxis * sample.x + normal * sample.y + zAxis * sample.z;
 }
