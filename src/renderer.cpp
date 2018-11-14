@@ -46,7 +46,6 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 	Color color(0, 0, 0), coeff(1, 1, 1);
 
 	bool specularReflection = false;
-	float pdfb = 0, pdfl = 0;
 
 	while (true)
 	{
@@ -61,11 +60,14 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		const Material &material = intersection->object.getMaterial();
 		const Color &objectColor = material.getColor();
 
-		if (depth == 0 || specularReflection)
-		{
+		// if (depth == 0 || specularReflection)
+		// {
 			color = color + coeff * intersection->emission;
-		}
+		// }
 
+		specularReflection = rng.nextFloat() <= material.getKs();
+
+		float pdfl = 0.0f;
 		// Light sampling
 		if (!specularReflection)
 		{
@@ -73,23 +75,29 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 
 			Ray lightRay;
 			Color emission = randomLight.sampleEmission(*m_scene, intersectionPoint, normal, pdfl, lightRay);
-
-			Color brdf = objectColor / M_PI * absDot(lightRay.direction, normal);
-			pdfb = absDot(lightRay.direction, normal) / M_PI;
 			pdfl = pdfl / m_scene->numberOfLights();
-			float weight = 1 / (pdfb + pdfl);
-			color = color + coeff * emission * brdf * weight;
+
+			if (pdfl != 0.0f && !emission.isBlack())
+			{
+				Color brdf = objectColor / M_PI * absDot(lightRay.direction, normal);
+
+				float pdfb = absDot(lightRay.direction, normal) / M_PI;
+
+				if (pdfb != 0.0f && !brdf.isBlack())
+				{
+					float weight = pdfl  / (pdfb + pdfl);
+					color = color + coeff * emission * brdf * weight / pdfl;
+				}
+			}
 		}
 
 		// BRDF sampling
-		specularReflection = rng.nextFloat() <= material.getKs();
 		const BRDFSample &sample =
 			specularReflection
 				? sampleSpecularBrdf(material, ray, intersectionPoint, normal)
 				: sampleDiffuseBrdf(material, rng.nextFloat(), rng.nextFloat(), ray, intersectionPoint, normal);
 		ray = sample.reflected;
-		pdfb = sample.pdf;
-		coeff = coeff * sample.brdf * absDot(normal, ray.direction) / pdfb;
+		coeff = coeff * sample.brdf * absDot(normal, ray.direction) / sample.pdf;
 
 		// Russian roulette
 		float p = std::max(coeff.r, std::max(coeff.g, coeff.b));

@@ -24,7 +24,7 @@ struct Color
 
 	float getLuminance() const;
 
-	bool isZero() const;
+	bool isBlack() const;
 
 	void clamp();
 };

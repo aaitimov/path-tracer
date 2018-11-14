@@ -25,14 +25,13 @@ std::optional<Intersection> AreaLight::getIntersection(const Ray &ray) const
 	auto intersection = m_shape->getIntersection(ray);
 	if (intersection.has_value())
 	{
-		intersection->emission = m_emissiveColor * absDot(intersection->normal, ray.direction);
+		intersection->emission = m_emissiveColor;
 	}
 	return intersection;
 }
 
 PointLight::PointLight(const Vec3f &point, const Color &emissiveColor, float intensity)
 	: m_point(point), m_emissiveColor(emissiveColor), m_intensity(intensity) {}
-
 
 // Color PointLight::emission(const Vec3f point) const
 // {

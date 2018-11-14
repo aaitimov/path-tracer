@@ -37,6 +37,6 @@ float Color::getLuminance() const {
 	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-bool Color::isZero() const {
+bool Color::isBlack() const {
 	return r == 0 && g == 0 && b == 0;
 }
