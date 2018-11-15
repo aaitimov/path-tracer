@@ -53,16 +53,16 @@ void buildScene(std::unique_ptr<Scene> &scene)
 
 	std::unique_ptr<TriangleMesh> tallBlock =
 		TriangleMesh::Builder()
-			.addTriangle(Vec3f(423.0f, 330.0f, 247.0f), Vec3f(256.0f, 330.0f, 296.0f), Vec3f(314.0f, 330.0f, 456.0f), blockMaterial)
-			.addTriangle(Vec3f(314.0f, 330.0f, 456.0f), Vec3f(472.0f, 330.0f, 456.0f), Vec3f(423.0f, 330.0f, 247.0f), blockMaterial)
-			.addTriangle(Vec3f(472.0f, 330.0f, 456.0f), Vec3f(314.0f, 330.0f, 456.0f), Vec3f(314.0f, 0.0f, 456.0f), blockMaterial)
-			.addTriangle(Vec3f(314.0f, 0.0f, 456.0f), Vec3f(472.0f, 0.0f, 456.0f), Vec3f(472.0f, 330.0f, 456.0f), blockMaterial)
-			.addTriangle(Vec3f(256.0f, 330.0f, 296.0f), Vec3f(256.0f, 0.0f, 296.0f), Vec3f(314.0f, 0.0f, 456.0f), blockMaterial)
-			.addTriangle(Vec3f(314.0f, 0.0f, 456.0f), Vec3f(314.0f, 330.0f, 456.0f), Vec3f(256.0f, 330.0f, 296.0f), blockMaterial)
-			.addTriangle(Vec3f(423.0f, 330.0f, 247.0f), Vec3f(472.0f, 330.0f, 456.0f), Vec3f(472.0f, 0.0f, 456.0f), blockMaterial)
-			.addTriangle(Vec3f(472.0f, 0.0f, 456.0f), Vec3f(423.0f, 0.0f, 247.0f), Vec3f(423.0f, 330.0f, 247.0f), blockMaterial)
-			.addTriangle(Vec3f(423.0f, 330.0f, 247.0f), Vec3f(423.0f, 0.0f, 247.0f), Vec3f(256.0f, 0.0f, 296.0f), blockMaterial)
-			.addTriangle(Vec3f(256.0f, 0.0f, 296.0f), Vec3f(256.0f, 330.0f, 296.0f), Vec3f(423.0f, 330.0f, 247.0f), blockMaterial)
+			.addTriangle(Vec3f(423.0f, 330.0f, 247.0f), Vec3f(265.0f, 330.0f, 296.0f), Vec3f(314.0f, 330.0f, 456.0f), blockMaterial)
+			.addTriangle(Vec3f(314.0f, 330.0f, 456.0f), Vec3f(472.0f, 330.0f, 406.0f), Vec3f(423.0f, 330.0f, 247.0f), blockMaterial)
+			.addTriangle(Vec3f(472.0f, 330.0f, 406.0f), Vec3f(314.0f, 330.0f, 456.0f), Vec3f(314.0f, 0.0f, 456.0f), blockMaterial)
+			.addTriangle(Vec3f(314.0f, 0.0f, 456.0f), Vec3f(472.0f, 0.0f, 406.0f), Vec3f(472.0f, 330.0f, 406.0f), blockMaterial)
+			.addTriangle(Vec3f(265.0f, 330.0f, 296.0f), Vec3f(265.0f, 0.0f, 296.0f), Vec3f(314.0f, 0.0f, 456.0f), blockMaterial)
+			.addTriangle(Vec3f(314.0f, 0.0f, 456.0f), Vec3f(314.0f, 330.0f, 456.0f), Vec3f(265.0f, 330.0f, 296.0f), blockMaterial)
+			.addTriangle(Vec3f(423.0f, 330.0f, 247.0f), Vec3f(472.0f, 330.0f, 406.0f), Vec3f(472.0f, 0.0f, 406.0f), blockMaterial)
+			.addTriangle(Vec3f(472.0f, 0.0f, 406.0f), Vec3f(423.0f, 0.0f, 247.0f), Vec3f(423.0f, 330.0f, 247.0f), blockMaterial)
+			.addTriangle(Vec3f(423.0f, 330.0f, 247.0f), Vec3f(423.0f, 0.0f, 247.0f), Vec3f(265.0f, 0.0f, 296.0f), blockMaterial)
+			.addTriangle(Vec3f(265.0f, 0.0f, 296.0f), Vec3f(265.0f, 330.0f, 296.0f), Vec3f(423.0f, 330.0f, 247.0f), blockMaterial)
 			.build();
 	scene->addObject(std::move(tallBlock));
 
@@ -81,7 +81,8 @@ void buildScene(std::unique_ptr<Scene> &scene)
 	// float intensity = (lightPoint - Vec3f(278.f, 0, 279.5f)).norm();
 	// scene->addLightSource(std::unique_ptr<Light>(new PointLight(Vec3f(278.f, 548.5f, 279.5f), Color(1.0f, 1.0f, 1.0f), intensity)));
 
-	scene->addLightSource(std::unique_ptr<Light>(new AreaLight(std::move(lightSourceShape), Color(1.f, 1.f, 1.f) * 10)));
+	// scene->addLightSource(std::unique_ptr<Light>(new AreaLight(std::move(lightSourceShape), Color(1.f, 1.f, 1.f) * 10)));
+	scene->addLightSource(std::unique_ptr<Light>(new AreaLight(std::move(lightSourceShape), Color(1.f, .67f, .21f) * 7)));
 }
 
 int main(int argc, char *argv[])
