@@ -10,12 +10,14 @@ Color AreaLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, c
 {
 	Vec3f lightNormal;
 	Vec3f pointSample = m_shape->samplePoint(lightNormal);
-	pdf = 1.0f / m_shape->area();
-
 	lightRay = Ray(surfacePoint, normalize(pointSample - surfacePoint));
-	if (dot(surfaceNormal, lightRay.direction) >= 0 && scene.isPointVisible(surfacePoint, pointSample))
+
+	float cosTheta = dot(lightNormal, lightRay.direction * -1.f); 
+	pdf = (pointSample - surfacePoint).norm() / (m_shape->area() * cosTheta);
+
+	if (cosTheta >= 0 && scene.isPointVisible(surfacePoint, pointSample))
 	{
-		return m_emissiveColor * absDot(lightNormal, lightRay.direction);
+		return m_emissiveColor;
 	}
 	return Color();
 }

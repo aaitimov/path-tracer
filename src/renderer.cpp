@@ -43,7 +43,8 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 
 	Ray ray = cameraRay;
 
-	Color color(0, 0, 0), coeff(1, 1, 1);
+	Color color(0.f, 0.f, 0.f);
+	Color throughput(1.f, 1.f, 1.f);
 
 	bool specularReflection = false;
 
@@ -60,33 +61,38 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		const Material &material = intersection->object.getMaterial();
 		const Color &objectColor = material.getColor();
 
-		// if (depth == 0 || specularReflection)
-		// {
-			color = color + coeff * intersection->emission;
-		// }
+		if (depth == 0 || specularReflection)
+		{
+			color = color + throughput * intersection->emission;
+		}
 
 		specularReflection = rng.nextFloat() <= material.getKs();
 
-		float pdfl = 0.0f;
+		float lightPdf = 0.0f;
 		// Light sampling
 		if (!specularReflection)
 		{
 			const auto &randomLight = m_scene->chooseRandomLight();
 
 			Ray lightRay;
-			Color emission = randomLight.sampleEmission(*m_scene, intersectionPoint, normal, pdfl, lightRay);
-			pdfl = pdfl / m_scene->numberOfLights();
+			Color emission = randomLight.sampleEmission(*m_scene, intersectionPoint, normal, lightPdf, lightRay);
+			lightPdf = lightPdf / m_scene->numberOfLights();
 
-			if (pdfl != 0.0f && !emission.isBlack())
+			if (lightPdf > 0.0f && !emission.isBlack())
 			{
 				Color brdf = objectColor / M_PI * absDot(lightRay.direction, normal);
 
-				float pdfb = absDot(lightRay.direction, normal) / M_PI;
+				float brdfPdf = absDot(lightRay.direction, normal) / M_PI;
 
-				if (pdfb != 0.0f && !brdf.isBlack())
+				// power heuristic = (lightPdf^2) / (lightPdf^2 + brdfPdf^2)
+				// balance heuristic = (lightPdf) / (lightPdf + brdfPdf)
+
+				if (brdfPdf > 0.0f && !brdf.isBlack())
 				{
-					float weight = pdfl  / (pdfb + pdfl);
-					color = color + coeff * emission * brdf * weight / pdfl;
+					float weight = 1.f;
+					//float weight = lightPdf / (lightPdf + brdfPdf);
+					//float weight = (lightPdf * lightPdf) / (lightPdf * lightPdf + brdfPdf * brdfPdf);
+					color = color + throughput * emission * brdf * weight / lightPdf;
 				}
 			}
 		}
@@ -97,17 +103,17 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 				? sampleSpecularBrdf(material, ray, intersectionPoint, normal)
 				: sampleDiffuseBrdf(material, rng.nextFloat(), rng.nextFloat(), ray, intersectionPoint, normal);
 		ray = sample.reflected;
-		coeff = coeff * sample.brdf * absDot(normal, ray.direction) / sample.pdf;
+		throughput = throughput * sample.brdf * absDot(normal, ray.direction) / sample.pdf;
 
 		// Russian roulette
-		float p = std::max(coeff.r, std::max(coeff.g, coeff.b));
+		float p = std::max(throughput.r, std::max(throughput.g, throughput.b));
 		if (depth > 3)
 		{
 			if (rng.nextFloat() > p)
 			{
 				return color;
 			}
-			coeff = coeff / p;
+			throughput = throughput / p;
 		}
 		depth++;
 	}
