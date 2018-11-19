@@ -10,9 +10,9 @@ Matt Pharr and Greg Humphreys "Physically based rendering", 2010, page 663.
 Vec3f uniformHemisphereSample(float u1, float u2)
 {
 	float cosTheta = u1;
-	float sinTheta = sqrt(1.0 - cosTheta * cosTheta);
+	float sinTheta = std::sqrt(1.0 - cosTheta * cosTheta);
 	float phi = u2 * 2 * M_PI;
-	return Vec3f(sinTheta * cos(phi), cosTheta, sinTheta * sin(phi));
+	return Vec3f(sinTheta * std::cos(phi), cosTheta, sinTheta * std::sin(phi));
 }
 
 /*
@@ -21,11 +21,11 @@ Matt Pharr and Greg Humphreys "Physically based rendering", 2010, page 668.
 */
 Vec3f cosineWeightedHemisphereSample(float u1, float u2)
 {
-	float r = sqrt(u1);
+	float r = std::sqrt(u1);
 	float theta = u2 * 2 * M_PI;
-	float x = r * cos(theta);
-	float y = sqrt(1 - r * r);
-	float z = r * sin(theta);
+	float x = r * std::cos(theta);
+	float y = std::sqrt(1 - r * r);
+	float z = r * std::sin(theta);
 	return Vec3f(x, y, z);
 }
 

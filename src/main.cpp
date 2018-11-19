@@ -75,14 +75,13 @@ void buildScene(std::unique_ptr<Scene> &scene)
 			.build();
 
 	scene->addObject(std::move(walls));
-	// scene->addObject(std::move(lightSourceShape));
 
 	// Vec3f lightPoint(278.f, 548.5f, 279.5f);
 	// float intensity = (lightPoint - Vec3f(278.f, 0, 279.5f)).norm();
-	// scene->addLightSource(std::unique_ptr<Light>(new PointLight(Vec3f(278.f, 548.5f, 279.5f), Color(1.0f, 1.0f, 1.0f), intensity)));
+	// scene->addLightSource(std::unique_ptr<Light>(new PointLight(lightPoint, Color(1.0f, 1.0f, 1.0f), intensity)));
 
-	// scene->addLightSource(std::unique_ptr<Light>(new AreaLight(std::move(lightSourceShape), Color(1.f, 1.f, 1.f) * 10)));
-	scene->addLightSource(std::unique_ptr<Light>(new AreaLight(std::move(lightSourceShape), Color(1.f, .67f, .21f) * 7)));
+	scene->addLightSource(std::unique_ptr<Light>(new AreaLight(std::move(lightSourceShape), Color(1.f, 1.f, 1.f) * 10)));
+	// scene->addLightSource(std::unique_ptr<Light>(new AreaLight(std::move(lightSourceShape), Color(1.f, .67f, .21f) * 7)));
 }
 
 int main(int argc, char *argv[])

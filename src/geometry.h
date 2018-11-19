@@ -41,7 +41,7 @@ class Vec3
 
 	T magnitude() const
 	{
-		return sqrt(norm());
+		return std::sqrt(norm());
 	}
 
 	bool isZero() const

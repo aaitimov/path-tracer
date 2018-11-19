@@ -12,8 +12,8 @@ Color AreaLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, c
 	Vec3f pointSample = m_shape->samplePoint(lightNormal);
 	lightRay = Ray(surfacePoint, normalize(pointSample - surfacePoint));
 
-	float cosTheta = dot(lightNormal, lightRay.direction * -1.f); 
-	pdf = (pointSample - surfacePoint).norm() / (m_shape->area() * cosTheta);
+	float cosTheta = dot(lightNormal, lightRay.direction * -1.f);
+	pdf = (pointSample - surfacePoint).norm() / (m_shape->area() * std::abs(cosTheta));
 
 	if (cosTheta >= 0 && scene.isPointVisible(surfacePoint, pointSample))
 	{
@@ -35,23 +35,15 @@ std::optional<Intersection> AreaLight::getIntersection(const Ray &ray) const
 PointLight::PointLight(const Vec3f &point, const Color &emissiveColor, float intensity)
 	: m_point(point), m_emissiveColor(emissiveColor), m_intensity(intensity) {}
 
-// Color PointLight::emission(const Vec3f point) const
-// {
-// 	float r2 = (m_point - point).norm();
-// 	return m_emissiveColor * m_intensity / (4 * M_PI * r2);
-// }
+Color PointLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const
+{
+	pdf = 1.f;
+	lightRay = Ray(surfaceNormal, m_point - surfacePoint);
+	float r2 = (m_point - surfacePoint).norm();
+	return m_emissiveColor * m_intensity * M_1_PI / (4 * r2);
+}
 
 std::optional<Intersection> PointLight::getIntersection(const Ray &ray) const
 {
-	// float tx = (m_point.x - ray.origin.x) / ray.direction.x;
-	// float ty = (m_point.y - ray.origin.y) / ray.direction.y;
-	// float tz = (m_point.z - ray.origin.z) / ray.direction.z;
-
-	// float threshold = 1.0f;
-
-	// if (std::abs(tx - ty) < threshold && std::abs(ty - tz) < threshold) {
-	// 	return std::optional<Intersection>(Intersection(tx, Triangle(Vec3f(), Vec3f(), Vec3f(), Material())));
-	// }
-
 	return std::nullopt;
 }

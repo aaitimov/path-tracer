@@ -46,5 +46,7 @@ private:
 public:
 	PointLight(const Vec3f &point, const Color &emissiveColor, float intensity);
 
+	Color sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const;
+	
 	std::optional<Intersection> getIntersection(const Ray &ray) const;
 };
