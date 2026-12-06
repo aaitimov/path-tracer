@@ -117,6 +117,19 @@ std::optional<Intersection> TriangleMesh::getIntersection(const Ray &r) const
 	return firstHit;
 }
 
+bool TriangleMesh::hasIntersection(const Ray &r, float tMin, float tMax) const
+{
+	for (const Triangle &triangle : m_triangles)
+	{
+		auto intersection = triangle.getIntersection(r);
+		if (intersection.has_value() && intersection->t > tMin && intersection->t < tMax)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 Vec3f TriangleMesh::samplePoint(Vec3f &normal) const
 {
 	Random rng;

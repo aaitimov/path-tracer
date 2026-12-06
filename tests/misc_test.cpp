@@ -141,3 +141,72 @@ TEST_CASE("scene intersection returns the nearest object")
 	CHECK(hit->t == doctest::Approx(2.f));
 	CHECK_FALSE(scene->getIntersection(Ray(Vec3f(0.f, 0.f, -1.f), Vec3f(0.f, 0.f, -1.f))).has_value());
 }
+
+namespace
+{
+// A large occluder in the z = 0 plane.
+std::unique_ptr<Scene> sceneWithWallAtZeroPlane()
+{
+	Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	auto scene = std::make_unique<Scene>();
+	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, 0.f), Vec3f(50.f, -50.f, 0.f), Vec3f(0.f, 50.f, 0.f), m).build());
+	return scene;
+}
+} // namespace
+
+TEST_CASE("visibility does not depend on the x-component of the segment")
+{
+	auto scene = sceneWithWallAtZeroPlane();
+	// Straight along z: direction.x == 0, so an x-based distance divides by zero.
+	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(0.2f, 0.2f, 1.f)));
+}
+
+TEST_CASE("an occluder beyond the target does not block")
+{
+	auto scene = sceneWithWallAtZeroPlane();
+	CHECK(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(0.2f, 0.2f, -0.5f)));
+	CHECK(scene->isPointVisible(Vec3f(0.2f, 0.2f, 1.f), Vec3f(0.2f, 0.2f, 0.5f)));
+}
+
+TEST_CASE("a target lying on the occluder's surface is visible")
+{
+	// Light samples sit on a surface that may be coplanar with other geometry (a ceiling light).
+	auto scene = sceneWithWallAtZeroPlane();
+	CHECK(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(0.2f, 0.2f, 0.f)));
+	CHECK(scene->isPointVisible(Vec3f(3.f, 4.f, -2.f), Vec3f(1.f, 1.f, 0.f)));
+}
+
+TEST_CASE("visibility is symmetric in direction of travel")
+{
+	auto scene = sceneWithWallAtZeroPlane();
+	CHECK_FALSE(scene->isPointVisible(Vec3f(1.f, 2.f, 3.f), Vec3f(-4.f, -1.f, -2.f)));
+	CHECK_FALSE(scene->isPointVisible(Vec3f(-4.f, -1.f, -2.f), Vec3f(1.f, 2.f, 3.f)));
+	CHECK(scene->isPointVisible(Vec3f(1.f, 2.f, 3.f), Vec3f(-4.f, -1.f, 2.f)));
+}
+
+TEST_CASE("a shadow ray leaving a surface is not blocked by that surface")
+{
+	auto scene = sceneWithWallAtZeroPlane();
+	// Start exactly on the wall (as the renderer does) and head away from it.
+	CHECK(scene->isPointVisible(Vec3f(0.2f, 0.2f, 0.f), Vec3f(0.2f, 0.2f, 5.f)));
+	CHECK(scene->isPointVisible(Vec3f(1.f, 1.f, 0.f), Vec3f(-3.f, 2.f, 4.f)));
+}
+
+TEST_CASE("an occluder behind the surface-start point is found, not hidden by the surface itself")
+{
+	Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	auto scene = sceneWithWallAtZeroPlane();
+	// A second, higher wall at z = 2. The ray starts on the z = 0 wall, so the nearest hit may be that
+	// wall itself; the occluder at z = 2 must still block.
+	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, 2.f), Vec3f(50.f, -50.f, 2.f), Vec3f(0.f, 50.f, 2.f), m).build());
+	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, 0.f), Vec3f(0.2f, 0.2f, 5.f)));
+}
+
+TEST_CASE("a thin occluder just short of the target still blocks")
+{
+	Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	auto scene = sceneWithWallAtZeroPlane();
+	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, -0.01f), Vec3f(50.f, -50.f, -0.01f), Vec3f(0.f, 50.f, -0.01f), m).build());
+	// Target on the z = 0 wall; the slab at z = -0.01 is 1% of the way short of it and must block.
+	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(0.2f, 0.2f, 0.f)));
+}
