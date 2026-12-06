@@ -5,7 +5,9 @@
 #include "scene.h"
 #include "renderer.h"
 #include "camera.h"
+#include <optional>
 #include "cornell_box.h"
+#include "input.h"
 
 int main(int argc, char *argv[])
 {
@@ -16,16 +18,12 @@ int main(int argc, char *argv[])
 
 		int width = 512;
 		int height = 512;
-		int samples;
 
-		std::cout << "Enter number of samples per pixel:" << '\n';
-		while (std::cin >> samples)
+		std::optional<unsigned> samples = readSampleCount(std::cin, std::cout);
+		if (!samples.has_value())
 		{
-			if (samples > 0)
-			{
-				break;
-			}
-			std::cout << "Number of mutations must be greater than zero." << '\n';
+			std::cerr << "No valid number of samples was given.\n";
+			return 1;
 		}
 
 		Camera camera = cornellBoxCamera(width, height);
@@ -33,7 +31,7 @@ int main(int argc, char *argv[])
 
 		auto begin = std::chrono::system_clock::now();
 
-		renderer.render(samples);
+		renderer.render(*samples);
 
 		auto end = std::chrono::system_clock::now();
 		long timeElapsed = std::chrono::duration_cast<std::chrono::seconds>(end - begin).count();
@@ -41,15 +39,16 @@ int main(int argc, char *argv[])
 		std::cout << "Saving image..." << '\n';
 
 		time_t now = time(nullptr);
-		tm *time = localtime(&now);
+		tm *localTime = localtime(&now);
 
 		char filename[30];
-		strftime(filename, sizeof(filename), "image %d-%m-%Y %H-%M.bmp", time);
+		strftime(filename, sizeof(filename), "image %d-%m-%Y %H-%M.bmp", localTime);
 		std::ofstream out(filename, std::ofstream::out | std::ofstream::binary);
 		encodeBmp(renderer.getImage(), out);
 	}
 	catch (const std::exception &e)
 	{
-		std::cout << e.what() << '\n';
+		std::cerr << e.what() << '\n';
+		return 1;
 	}
 }
