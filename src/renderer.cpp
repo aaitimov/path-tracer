@@ -39,7 +39,11 @@ void Renderer::render(unsigned nSamples)
 		Random::seedForPixel(x, y);
 		for (int i = 1; i <= nSamples; i++)
 		{
-			Ray ray = m_camera.generateRay(x + rng.nextFloat(), y + rng.nextFloat());
+			// Sequenced explicitly: the evaluation order of function arguments is unspecified, which
+			// would make images differ between compilers.
+			float jitterX = rng.nextFloat();
+			float jitterY = rng.nextFloat();
+			Ray ray = m_camera.generateRay(x + jitterX, y + jitterY);
 
 			Color c = tracePath(ray);
 			m_image->setColor(x, y, (m_image->at(x, y) * (i - 1) + c) / i);

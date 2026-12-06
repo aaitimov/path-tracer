@@ -27,7 +27,12 @@ public:
 
 	result_type operator()()
 	{
-		std::uint64_t z = (m_state += 0x9e3779b97f4a7c15ULL);
+		return mix(m_state += 0x9e3779b97f4a7c15ULL);
+	}
+
+	/* The SplitMix64 output function: a strong 64 bit mixer. */
+	static std::uint64_t mix(std::uint64_t z)
+	{
 		z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
 		z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
 		return z ^ (z >> 31);
@@ -85,14 +90,11 @@ void Random::seed(std::uint64_t s)
 	generator().seed(s);
 }
 
-void Random::seedThread(std::uint64_t s)
-{
-	generator().seed(s);
-}
-
 void Random::seedForPixel(unsigned x, unsigned y)
 {
-	// Mix the base seed with the pixel so neighbouring pixels start from unrelated states.
-	SplitMix64 mixer(baseSeed().load() ^ ((static_cast<std::uint64_t>(x) << 32) | y));
-	generator().seed(mixer());
+	// Fold the base seed, x and y through the mixer one after another, so different (seed, x, y)
+	// triples do not collide and neighbouring pixels start from unrelated states.
+	std::uint64_t state = SplitMix64::mix(baseSeed().load() + 0x9e3779b97f4a7c15ULL * (static_cast<std::uint64_t>(x) + 1));
+	state = SplitMix64::mix(state ^ (0xc2b2ae3d27d4eb4fULL * (static_cast<std::uint64_t>(y) + 1)));
+	generator().seed(state);
 }

@@ -4,7 +4,7 @@
 /*
  * Random numbers. Every thread has its own generator, so there is no shared mutable state and no
  * locking. Seeding:
- *   - seed(s) sets the base seed and reseeds the calling thread;
+ *   - seed(s) sets the base seed and reseeds the calling thread (other threads are not affected);
  *   - seedForPixel(x, y) reseeds the calling thread from the base seed and a pixel, so what a pixel
  *     samples does not depend on which thread renders it or in what order. Renders with the same base
  *     seed are therefore identical regardless of scheduling.
@@ -21,9 +21,6 @@ public:
 
 	/* Sets the base seed and reseeds the calling thread's generator. */
 	static void seed(std::uint64_t s);
-
-	/* Reseeds only the calling thread's generator. */
-	static void seedThread(std::uint64_t s);
 
 	/* Reseeds the calling thread's generator from the base seed and a pixel coordinate. */
 	static void seedForPixel(unsigned x, unsigned y);

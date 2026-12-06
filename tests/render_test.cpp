@@ -159,14 +159,48 @@ bool identical(const Image &a, const Image &b)
 
 TEST_CASE("rendering with the same seed is reproducible, despite multithreading")
 {
-	auto first = renderCornellBox(99, 24, 8);
-	auto second = renderCornellBox(99, 24, 8);
+	auto first = renderCornellBox(99, 40, 8);
+	auto second = renderCornellBox(99, 40, 8);
 	CHECK(identical(first->getImage(), second->getImage()));
 }
 
 TEST_CASE("rendering with different seeds gives different images")
 {
-	auto first = renderCornellBox(1, 24, 8);
-	auto second = renderCornellBox(2, 24, 8);
+	auto first = renderCornellBox(1, 40, 8);
+	auto second = renderCornellBox(2, 40, 8);
 	CHECK_FALSE(identical(first->getImage(), second->getImage()));
+}
+
+TEST_CASE("a pixel of a threaded render equals the same pixel computed alone on this thread")
+{
+	// Proves a pixel's value depends only on (seed, x, y), not on which worker thread ran it or when.
+	const unsigned size = 40, spp = 8;
+	auto rendered = renderCornellBox(7, size, spp);
+
+	Random::seed(7);
+	auto scene = std::make_unique<Scene>();
+	buildCornellBox(*scene);
+	Renderer reference(cornellBoxCamera(size, size), std::move(scene));
+	Camera camera = cornellBoxCamera(size, size);
+
+	const unsigned pixels[][2] = {{0, 0}, {3, 5}, {20, 11}, {39, 39}, {17, 30}};
+	for (const auto &p : pixels)
+	{
+		Random::seedForPixel(p[0], p[1]);
+		Random rng;
+		Color average;
+		for (unsigned i = 1; i <= spp; i++)
+		{
+			float jitterX = rng.nextFloat();
+			float jitterY = rng.nextFloat();
+			Color c = reference.tracePath(camera.generateRay(p[0] + jitterX, p[1] + jitterY));
+			average = (average * static_cast<float>(i - 1) + c) / static_cast<float>(i);
+		}
+		const Color &expected = rendered->getImage().at(p[0], p[1]);
+		CAPTURE(p[0]);
+		CAPTURE(p[1]);
+		CHECK(average.r == expected.r);
+		CHECK(average.g == expected.g);
+		CHECK(average.b == expected.b);
+	}
 }
