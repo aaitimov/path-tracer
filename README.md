@@ -19,12 +19,15 @@ cmake --build build
 ./build/path-tracer
 ```
 
+(With multi-config generators such as Xcode or Visual Studio the binary is under `build/<Config>/`.)
+
 The program asks for the number of samples per pixel on stdin (e.g. `64`; more samples means less noise and a longer render). It writes a timestamped 512x512 `image DD-MM-YYYY HH-MM.bmp` to the current directory.
 
 ## Current state
 
 - Triangle meshes only, brute-force intersection (no BVH yet)
-- Diffuse and perfect-mirror materials
+- Diffuse materials only in practice: a specular code path exists but its reflection formula is buggy and the scene never uses it
+- No multiple importance sampling (next-event estimation only)
 - Scene, camera and resolution are hard-coded
 - No tests yet
 
