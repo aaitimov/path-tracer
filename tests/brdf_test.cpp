@@ -59,18 +59,23 @@ TEST_CASE("specular sample weight is colour divided by the lobe probability")
 	CHECK(weight.b == doctest::Approx(0.2f / 0.75f).epsilon(1e-4));
 }
 
-TEST_CASE("grazing specular hits give finite values")
+TEST_CASE("grazing specular hits give finite values and a bounded path weight")
 {
 	const Vec3f normal(0.f, 1.f, 0.f);
-	Material material(Color(1.f, 1.f, 1.f), 0.f, 1);
-	for (float y : {0.f, -1e-6f, -1e-3f})
+	Material material(Color(1.f, 0.5f, 0.25f), 0.25f, 1); // ks = 0.75
+	for (float y : {0.f, -1e-8f, -1e-6f, -1e-3f})
 	{
-		BRDFSample s = sampleSpecularBrdf(material, Ray(Vec3f(0.f), Vec3f(1.f, y, 0.f)), Vec3f(0.f), normal);
+		BRDFSample s = sampleSpecularBrdf(material, Ray(Vec3f(0.f), normalize(Vec3f(1.f, y, 0.f))), Vec3f(0.f), normal);
+		Color weight = s.brdf * (absDot(normal, s.reflected.direction) / s.pdf);
 		CAPTURE(y);
 		CHECK(std::isfinite(s.brdf.r));
-		CHECK(std::isfinite(s.brdf.g));
-		CHECK(std::isfinite(s.brdf.b));
 		CHECK(s.brdf.r >= 0.f);
+		// The path weight stays finite and never exceeds colour / ks.
+		CHECK(std::isfinite(weight.r));
+		CHECK(std::isfinite(weight.g));
+		CHECK(std::isfinite(weight.b));
+		CHECK(weight.r <= 1.f / 0.75f * 1.0001f);
+		CHECK(weight.g <= 0.5f / 0.75f * 1.0001f);
 	}
 }
 

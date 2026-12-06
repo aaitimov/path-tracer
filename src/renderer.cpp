@@ -75,7 +75,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			color = color + throughput * intersection->emission;
 		}
 
-		specularReflection = rng.nextFloat() <= material.getKs();
+		specularReflection = rng.nextFloat() < material.getKs();
 
 		float lightPdf = 0.0f;
 		// Light sampling
