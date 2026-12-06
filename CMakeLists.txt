@@ -43,8 +43,6 @@ add_library(pathtracer_core STATIC
 )
 target_include_directories(pathtracer_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm)
-# Zero-initialise glm vectors, as the previous hand-written Vec3 did.
-target_compile_definitions(pathtracer_core PUBLIC GLM_FORCE_CTOR_INIT)
 # Match the old makefile's -O2 for Release. CMake's default Release flags
 # (-O3 -DNDEBUG) are left in place, so user-supplied flags still apply.
 target_compile_options(pathtracer_core PUBLIC "$<$<CONFIG:Release>:-O2>")
@@ -71,5 +69,5 @@ endif()
 if(PT_CLANG_TIDY)
   find_program(CLANG_TIDY_EXE NAMES clang-tidy REQUIRED
     HINTS /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin)
-  set_target_properties(pathtracer_core path-tracer PROPERTIES CXX_CLANG_TIDY "${CLANG_TIDY_EXE}")
+  set_target_properties(pathtracer_core path-tracer PROPERTIES CXX_CLANG_TIDY "${CLANG_TIDY_EXE};--header-filter=^${CMAKE_SOURCE_DIR}/src/")
 endif()

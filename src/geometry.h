@@ -1,9 +1,12 @@
 #pragma once
 #include <cmath>
+// Zero-initialise glm vectors, matching the previous hand-written vector type. This must be
+// defined before any glm header is included, so it lives here rather than in the build system.
+#ifndef GLM_FORCE_CTOR_INIT
+#define GLM_FORCE_CTOR_INIT
+#endif
 #include <glm/glm.hpp>
 
-// glm::vec3 is value-initialised to zero because of GLM_FORCE_CTOR_INIT (set in CMake),
-// matching the behaviour of the previous hand-written vector type.
 using Vec3f = glm::vec3;
 
 inline float absDot(const Vec3f &a, const Vec3f &b)
