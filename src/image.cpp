@@ -144,6 +144,8 @@ void encodeBmp(const Image &image, std::ostream &out)
 	out.write((char *)bmpFileHeader, 14);
 	out.write((char *)bmpInfoHeader, 40);
 
+	const char padding[3] = {0, 0, 0};
+
 	// Pixels are stored bottom-up
 	for (int y = height - 1; y >= 0; y--)
 	{
@@ -154,7 +156,6 @@ void encodeBmp(const Image &image, std::ostream &out)
 			unsigned char bgr[3] = {colorComponentToByte(c.b), colorComponentToByte(c.g), colorComponentToByte(c.r)};
 			out.write((char *)bgr, 3);
 		}
-		const char padding[3] = {0, 0, 0};
 		out.write(padding, rowPadding);
 	}
 }

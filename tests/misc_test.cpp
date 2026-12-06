@@ -213,7 +213,8 @@ TEST_CASE("a thin occluder just short of the target still blocks")
 
 TEST_CASE("BMP rows are padded to 4 bytes when width * 3 is not a multiple of 4")
 {
-	const unsigned widths[] = {1, 2, 3, 5, 7};
+	// Includes widths whose rows need no padding (4, 8) to catch over-padding, and one past 255 bytes.
+	const unsigned widths[] = {1, 2, 3, 4, 5, 7, 8, 50, 101};
 	for (unsigned width : widths)
 	{
 		const unsigned height = 2;
@@ -234,7 +235,8 @@ TEST_CASE("BMP rows are padded to 4 bytes when width * 3 is not a multiple of 4"
 		const unsigned stride = (width * 3 + 3) / 4 * 4;
 		CAPTURE(width);
 		REQUIRE(bytes.size() == 54 + stride * height);
-		CHECK(static_cast<unsigned char>(bytes[2]) == bytes.size());
+		const unsigned declaredSize = static_cast<unsigned char>(bytes[2]) | static_cast<unsigned char>(bytes[3]) << 8 | static_cast<unsigned char>(bytes[4]) << 16 | static_cast<unsigned>(static_cast<unsigned char>(bytes[5])) << 24;
+		CHECK(declaredSize == bytes.size());
 
 		auto at = [&](unsigned row, unsigned offset) { return static_cast<unsigned char>(bytes[54 + row * stride + offset]); };
 		for (unsigned row = 0; row < height; row++)
