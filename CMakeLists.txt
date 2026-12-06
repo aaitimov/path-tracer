@@ -13,6 +13,7 @@ endif()
 find_package(Threads REQUIRED)
 
 option(PT_BUILD_TESTS "Build the unit tests" ON)
+option(PT_CLANG_TIDY "Run clang-tidy on the project sources while building" OFF)
 
 # Dependencies: glm prefers a system/package-manager install (find_package) and
 # falls back to a pinned release; doctest is always fetched.
@@ -62,4 +63,10 @@ if(PT_BUILD_TESTS)
 
   enable_testing()
   add_subdirectory(tests)
+endif()
+
+if(PT_CLANG_TIDY)
+  find_program(CLANG_TIDY_EXE NAMES clang-tidy REQUIRED
+    HINTS /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin)
+  set_target_properties(pathtracer_core path-tracer PROPERTIES CXX_CLANG_TIDY "${CLANG_TIDY_EXE}")
 endif()

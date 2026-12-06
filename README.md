@@ -21,6 +21,13 @@ Dependencies ([glm](https://github.com/g-truc/glm), [doctest](https://github.com
 ctest --test-dir build --output-on-failure
 ```
 
+## Lint and format
+
+```sh
+cmake -B build -DPT_CLANG_TIDY=ON   # runs clang-tidy during the build
+clang-format -i src/*.cpp src/*.h tests/*.cpp
+```
+
 ## Run
 
 ```sh

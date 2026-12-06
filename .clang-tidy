@@ -1,0 +1,11 @@
+Checks: >
+  -*,
+  bugs-*,
+  clang-analyzer-*,
+  performance-*,
+  cppcoreguidelines-virtual-class-destructor,
+  modernize-use-override,
+  modernize-use-nullptr,
+  -bugs-easily-swappable-parameters,
+  -bugs-narrowing-conversions
+HeaderFilterRegex: 'src/.*'
