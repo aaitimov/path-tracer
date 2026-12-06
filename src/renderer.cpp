@@ -17,8 +17,13 @@ BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const
 
 BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Vec3f &intersectionPoint, const Vec3f &normal)
 {
-	Ray reflected(intersectionPoint, normalize(ray.direction - normal * static_cast<float>(std::pow(dot(normal, ray.direction), material.getN())) * 2.f));
-	return BRDFSample(reflected, material.getColor() / dot(reflected.direction, normal), material.getKs());
+	// Perfect mirror. The BRDF of a delta lobe is colour / |cos| so that the path tracer's
+	// brdf * |cos| / pdf weight is colour / ks; the cosine is clamped so a grazing hit cannot give an
+	// infinite value (its |cos| factor then drives the weight to zero instead of NaN).
+	constexpr float kMinCosine = 1e-6f;
+	Ray reflected(intersectionPoint, glm::reflect(ray.direction, normal));
+	float cosine = std::max(absDot(reflected.direction, normal), kMinCosine);
+	return BRDFSample(reflected, material.getColor() / cosine, material.getKs());
 }
 
 Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
