@@ -141,3 +141,45 @@ TEST_CASE("scene intersection returns the nearest object")
 	CHECK(hit->t == doctest::Approx(2.f));
 	CHECK_FALSE(scene->getIntersection(Ray(Vec3f(0.f, 0.f, -1.f), Vec3f(0.f, 0.f, -1.f))).has_value());
 }
+
+namespace
+{
+// A large occluder in the z = 0 plane.
+std::unique_ptr<Scene> sceneWithWallAtZeroPlane()
+{
+	Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	auto scene = std::make_unique<Scene>();
+	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, 0.f), Vec3f(50.f, -50.f, 0.f), Vec3f(0.f, 50.f, 0.f), m).build());
+	return scene;
+}
+} // namespace
+
+TEST_CASE("visibility does not depend on the x-component of the segment")
+{
+	auto scene = sceneWithWallAtZeroPlane();
+	// Straight along z: direction.x == 0, so an x-based distance divides by zero.
+	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(0.2f, 0.2f, 1.f)));
+}
+
+TEST_CASE("an occluder beyond the target does not block")
+{
+	auto scene = sceneWithWallAtZeroPlane();
+	CHECK(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(0.2f, 0.2f, -0.5f)));
+	CHECK(scene->isPointVisible(Vec3f(0.2f, 0.2f, 1.f), Vec3f(0.2f, 0.2f, 0.5f)));
+}
+
+TEST_CASE("a target lying on the occluder's surface is visible")
+{
+	// Light samples sit on a surface that may be coplanar with other geometry (a ceiling light).
+	auto scene = sceneWithWallAtZeroPlane();
+	CHECK(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(0.2f, 0.2f, 0.f)));
+	CHECK(scene->isPointVisible(Vec3f(3.f, 4.f, -2.f), Vec3f(1.f, 1.f, 0.f)));
+}
+
+TEST_CASE("visibility is symmetric in direction of travel")
+{
+	auto scene = sceneWithWallAtZeroPlane();
+	CHECK_FALSE(scene->isPointVisible(Vec3f(1.f, 2.f, 3.f), Vec3f(-4.f, -1.f, -2.f)));
+	CHECK_FALSE(scene->isPointVisible(Vec3f(-4.f, -1.f, -2.f), Vec3f(1.f, 2.f, 3.f)));
+	CHECK(scene->isPointVisible(Vec3f(1.f, 2.f, 3.f), Vec3f(-4.f, -1.f, 2.f)));
+}
