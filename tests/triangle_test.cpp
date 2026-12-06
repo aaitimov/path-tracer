@@ -1,5 +1,7 @@
 #include <doctest/doctest.h>
 
+#include <cmath>
+
 #include "geometry.h"
 #include "material.h"
 #include "objects.h"
@@ -115,4 +117,54 @@ TEST_CASE("a slightly oblique ray still hits")
 	auto hit = t.getIntersection(Ray(Vec3f(-1.f, 0.5f, -2e-4f), Vec3f(1.f, 0.f, 1e-4f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(2.f).epsilon(1e-3));
+}
+
+TEST_CASE("the intersection normal always faces the incoming ray")
+{
+	Triangle t = makeTriangle(); // geometric normal is +z
+	auto front = t.getIntersection(Ray(Vec3f(0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, -1.f)));
+	REQUIRE(front.has_value());
+	CHECK(dot(front->normal, Vec3f(0.f, 0.f, -1.f)) < 0.f);
+	CHECK(front->normal.z == doctest::Approx(1.f));
+
+	// Hit from behind: the shading normal must flip so that bounces leave on the ray's side.
+	auto back = t.getIntersection(Ray(Vec3f(0.5f, 0.5f, -3.f), Vec3f(0.f, 0.f, 1.f)));
+	REQUIRE(back.has_value());
+	CHECK(dot(back->normal, Vec3f(0.f, 0.f, 1.f)) < 0.f);
+	CHECK(back->normal.z == doctest::Approx(-1.f));
+}
+
+TEST_CASE("every face of a closed box shades from the side the ray arrives on")
+{
+	// Faces with arbitrary winding, as in the hard-coded scene: orientation must not matter.
+	Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	auto mesh = TriangleMesh::Builder()
+					.addTriangle(Vec3f(-1.f, -1.f, 1.f), Vec3f(1.f, -1.f, 1.f), Vec3f(0.f, 1.f, 1.f), m)	// normal +z
+					.addTriangle(Vec3f(-1.f, -1.f, -1.f), Vec3f(0.f, 1.f, -1.f), Vec3f(1.f, -1.f, -1.f), m) // normal -z (opposite winding)
+					.build();
+	for (float z : {5.f, -5.f})
+	{
+		Vec3f dir(0.f, 0.f, z > 0 ? -1.f : 1.f);
+		auto hit = mesh->getIntersection(Ray(Vec3f(0.f, 0.f, z), dir));
+		REQUIRE(hit.has_value());
+		CHECK(dot(hit->normal, dir) < 0.f);
+	}
+}
+
+TEST_CASE("oriented normals for oblique rays from both sides, geometric normal unchanged")
+{
+	Triangle t = makeTriangle(); // geometric normal +z
+	const Vec3f origins[] = {Vec3f(0.2f, 0.3f, 2.f), Vec3f(1.f, 0.2f, 0.5f), Vec3f(0.3f, 0.3f, -1.f), Vec3f(0.1f, 1.f, -4.f)};
+	const Vec3f targets[] = {Vec3f(0.7f, 0.4f, 0.f), Vec3f(0.5f, 0.9f, 0.f), Vec3f(0.9f, 0.2f, 0.f), Vec3f(0.4f, 0.4f, 0.f)};
+	for (int i = 0; i < 4; i++)
+	{
+		Vec3f dir = normalize(targets[i] - origins[i]);
+		auto hit = t.getIntersection(Ray(origins[i], dir));
+		REQUIRE(hit.has_value());
+		CAPTURE(i);
+		CHECK(dot(hit->normal, dir) < 0.f);
+		CHECK(std::abs(hit->normal.z) == doctest::Approx(1.f));
+	}
+	// The stored geometric normal is not affected by which side was hit.
+	CHECK(t.getNormal().z == doctest::Approx(1.f));
 }
