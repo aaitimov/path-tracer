@@ -85,7 +85,7 @@ TEST_CASE("Cornell box render has the expected overall appearance")
 	{
 		RegionMedian left = regionMedian(img, 1, 8, 5, 24);
 		CHECK(left.r > 0.07);
-		CHECK(left.r < 0.25);
+		CHECK(left.r < 0.2);
 		CHECK(left.r > 10 * left.g);
 		CHECK(left.r > 10 * left.b);
 	}
@@ -93,8 +93,8 @@ TEST_CASE("Cornell box render has the expected overall appearance")
 	SUBCASE("right wall is green")
 	{
 		RegionMedian right = regionMedian(img, size - 5, 8, size - 1, 24);
-		CHECK(right.g > 0.017);
-		CHECK(right.g < 0.06);
+		CHECK(right.g > 0.02);
+		CHECK(right.g < 0.065);
 		CHECK(right.g > 5 * right.r);
 		CHECK(right.g > 5 * right.b);
 	}
@@ -106,25 +106,31 @@ TEST_CASE("Cornell box render has the expected overall appearance")
 		CHECK(light.luminance() < 10.0);
 	}
 
-	SUBCASE("floor is lit and roughly neutral (tinted a little by the walls)")
+	SUBCASE("floor is lit and tinted a little by the walls")
 	{
 		RegionMedian floor = regionMedian(img, 8, size - 6, 24, size - 1);
-		CHECK(floor.luminance() > 0.05);
-		CHECK(floor.luminance() < 0.16);
-		CHECK(floor.r < 1.6 * floor.g);
-		CHECK(floor.g < 1.6 * floor.r);
+		CHECK(floor.luminance() > 0.02);
+		CHECK(floor.luminance() < 0.09);
+		CHECK(floor.r < 2.5 * floor.g);
+		CHECK(floor.g < 2.5 * floor.r);
 	}
 
-	// Regression for normals not facing the ray: faces were then lit from the wrong side and came out
-	// nearly black (and paths bounced inside the geometry).
-	SUBCASE("both blocks are lit on their visible faces")
+	// Regression for normals not facing the ray (faces were lit from the wrong side) and for
+	// one-sided lighting (a light behind a surface must not light it). The ceiling light is behind the
+	// front block's camera-facing face, so that face receives only bounced light and is dark, while the
+	// top face sees the light directly.
+	SUBCASE("block faces are lit according to where the light is")
 	{
-		RegionMedian frontBlock = regionMedian(img, 16, 22, 23, 28);
+		RegionMedian frontFace = regionMedian(img, 16, 22, 23, 28);
+		RegionMedian topFace = regionMedian(img, 16, 20, 23, 21);
 		RegionMedian tallBlock = regionMedian(img, 9, 15, 15, 25);
-		CHECK(frontBlock.luminance() > 0.045);
-		CHECK(frontBlock.luminance() < 0.16);
-		CHECK(tallBlock.luminance() > 0.09);
-		CHECK(tallBlock.luminance() < 0.28);
+		CHECK(frontFace.luminance() > 0.004);
+		CHECK(frontFace.luminance() < 0.03);
+		CHECK(topFace.luminance() > 0.12);
+		CHECK(topFace.luminance() < 0.5);
+		CHECK(topFace.luminance() > 5 * frontFace.luminance());
+		CHECK(tallBlock.luminance() > 0.035);
+		CHECK(tallBlock.luminance() < 0.15);
 	}
 }
 
