@@ -210,3 +210,48 @@ TEST_CASE("a thin occluder just short of the target still blocks")
 	// Target on the z = 0 wall; the slab at z = -0.01 is 1% of the way short of it and must block.
 	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(0.2f, 0.2f, 0.f)));
 }
+
+TEST_CASE("BMP rows are padded to 4 bytes when width * 3 is not a multiple of 4")
+{
+	// Includes widths whose rows need no padding (4, 8) to catch over-padding, and one past 255 bytes.
+	const unsigned widths[] = {1, 2, 3, 4, 5, 7, 8, 50, 101};
+	for (unsigned width : widths)
+	{
+		const unsigned height = 2;
+		Image image(width, height);
+		for (unsigned y = 0; y < height; y++)
+		{
+			for (unsigned x = 0; x < width; x++)
+			{
+				// A distinct, gamma-safe value per pixel: 0 or 1 per channel.
+				image.setColor(x, y, Color((x + y) % 2 ? 1.f : 0.f, x % 2 ? 1.f : 0.f, y % 2 ? 1.f : 0.f));
+			}
+		}
+
+		std::ostringstream out(std::ios::binary);
+		encodeBmp(image, out);
+		const std::string bytes = out.str();
+
+		const unsigned stride = (width * 3 + 3) / 4 * 4;
+		CAPTURE(width);
+		REQUIRE(bytes.size() == 54 + stride * height);
+		const unsigned declaredSize = static_cast<unsigned char>(bytes[2]) | static_cast<unsigned char>(bytes[3]) << 8 | static_cast<unsigned char>(bytes[4]) << 16 | static_cast<unsigned>(static_cast<unsigned char>(bytes[5])) << 24;
+		CHECK(declaredSize == bytes.size());
+
+		auto at = [&](unsigned row, unsigned offset) { return static_cast<unsigned char>(bytes[54 + row * stride + offset]); };
+		for (unsigned row = 0; row < height; row++)
+		{
+			const unsigned y = height - 1 - row; // rows are stored bottom-up
+			for (unsigned x = 0; x < width; x++)
+			{
+				CHECK(at(row, x * 3 + 0) == (y % 2 ? 255 : 0));		  // blue
+				CHECK(at(row, x * 3 + 1) == (x % 2 ? 255 : 0));		  // green
+				CHECK(at(row, x * 3 + 2) == ((x + y) % 2 ? 255 : 0)); // red
+			}
+			for (unsigned pad = width * 3; pad < stride; pad++)
+			{
+				CHECK(at(row, pad) == 0);
+			}
+		}
+	}
+}
