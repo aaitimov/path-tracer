@@ -85,7 +85,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 
 		float lightPdf = 0.0f;
 		// Light sampling
-		if (!specularReflection)
+		if (!specularReflection && m_scene->numberOfLights() > 0)
 		{
 			const auto &randomLight = m_scene->chooseRandomLight();
 

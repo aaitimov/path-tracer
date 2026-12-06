@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <iostream>
 #include <exception>
+#include <stdexcept>
 #include "scene.h"
 
 void Scene::addObject(std::unique_ptr<TriangleMesh> objectPtr)
@@ -69,8 +70,12 @@ bool Scene::isPointVisible(const Vec3f &pointFrom, const Vec3f &point) const
 
 const Light &Scene::chooseRandomLight() const
 {
+	if (m_lights.empty())
+	{
+		throw std::logic_error("The scene has no light sources");
+	}
 	Random r;
-	return *m_lights[r.nextInt(0, m_lights.size() - 1)];
+	return *m_lights[r.nextInt(0, static_cast<int>(m_lights.size()) - 1)];
 }
 
 unsigned Scene::numberOfLights() const
