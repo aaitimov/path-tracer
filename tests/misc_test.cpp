@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -48,6 +49,7 @@ TEST_CASE("material derives ks from kd and validates kd")
 	CHECK_NOTHROW(Material(Color(1.f, 1.f, 1.f), 1.f, 1));
 	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), 1.5f, 1), std::invalid_argument);
 	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), -0.1f, 1), std::invalid_argument);
+	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), std::nanf(""), 1), std::invalid_argument);
 }
 
 TEST_CASE("seeding makes the random sequence repeatable")

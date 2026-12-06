@@ -37,7 +37,7 @@ void Renderer::render(unsigned nSamples)
 	m_image->forEach([&](unsigned x, unsigned y) {
 		// Seed per pixel so the result does not depend on which thread renders it, or when.
 		Random::seedForPixel(x, y);
-		for (int i = 1; i <= nSamples; i++)
+		for (unsigned i = 1; i <= nSamples; i++)
 		{
 			// Sequenced explicitly: the evaluation order of function arguments is unspecified, which
 			// would make images differ between compilers.
