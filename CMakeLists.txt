@@ -69,5 +69,5 @@ endif()
 if(PT_CLANG_TIDY)
   find_program(CLANG_TIDY_EXE NAMES clang-tidy REQUIRED
     HINTS /opt/homebrew/opt/llvm/bin /usr/local/opt/llvm/bin)
-  set_target_properties(pathtracer_core path-tracer PROPERTIES CXX_CLANG_TIDY "${CLANG_TIDY_EXE}")
+  set_target_properties(pathtracer_core path-tracer PROPERTIES CXX_CLANG_TIDY "${CLANG_TIDY_EXE};--header-filter=^${CMAKE_SOURCE_DIR}/src/")
 endif()

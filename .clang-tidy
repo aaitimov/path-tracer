@@ -8,7 +8,7 @@ Checks: >
   modernize-use-nullptr,
   -bugprone-easily-swappable-parameters,
   -bugprone-narrowing-conversions
-HeaderFilterRegex: 'src/.*'
+HeaderFilterRegex: '.*/src/[^/]*$'
 WarningsAsErrors: '*'
 CheckOptions:
   bugprone-signed-bitwise.IgnorePositiveIntegerLiterals: true
