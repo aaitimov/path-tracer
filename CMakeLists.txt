@@ -31,6 +31,7 @@ FetchContent_MakeAvailable(glm)
 add_library(pathtracer_core STATIC
   src/camera.cpp
   src/color.cpp
+  src/cornell_box.cpp
   src/image.cpp
   src/light.cpp
   src/material.cpp
