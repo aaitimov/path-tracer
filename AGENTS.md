@@ -1,0 +1,51 @@
+# AGENTS.md
+
+Guidance for AI coding agents (and humans) working in this repository.
+
+## What this is
+
+A small C++17 Monte Carlo path tracer. It renders a hard-coded Cornell box to a BMP. Triangle meshes only, brute-force intersection, diffuse materials. See `README.md` and the GitHub issues (#3 is the Phase 1 tracker, #4-#8 are later phases).
+
+## Commands
+
+```sh
+cmake -B build                          # configure (fetches glm and doctest)
+cmake --build build                     # build
+ctest --test-dir build --output-on-failure   # run tests
+echo 16 | ./build/path-tracer           # render; samples-per-pixel is read from stdin, so pipe it (it blocks otherwise)
+
+cmake -B build -DPT_CLANG_TIDY=ON -DCLANG_TIDY_EXE=clang-tidy-18   # clang-tidy build (warnings are errors); CI uses v18
+pre-commit run --all-files              # same lint job CI runs (pinned clang-format)
+```
+
+Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.bmp` files are gitignored; write them outside the repo or under `build/`.
+
+## Layout
+
+- `src/`: all code. `pathtracer_core` is a static library (everything except `main.cpp`); `main.cpp` holds the hard-coded scene and the CLI prompt.
+- `tests/`: doctest unit tests, linked against `pathtracer_core`.
+- `.github/workflows/ci.yml`: lint, build + test (Ubuntu, macOS), clang-tidy.
+
+## Code style
+
+- Formatting is enforced by clang-format (`.clang-format`: Allman braces, tabs, right-aligned pointers, no column limit). Run `pre-commit install` once to format on commit.
+- clang-tidy config is in `.clang-tidy` (bugprone, analyzer, performance, a few modernize rules). Different clang-tidy versions disagree; CI pins `clang-tidy-18`. Use `// NOLINT(check): reason` only with a reason.
+- `Vec3<T>::norm()` returns the squared length (a known trap, to be replaced by glm).
+- To hide the reformat commit from `git blame`: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+
+## Workflow (GitHub Flow)
+
+- Never push to `main`. It is protected: PR required, linear history, squash-merge only, and the four CI checks must pass (also for admins). Approvals required: 0.
+- One short-lived branch per change, prefixed `feat/`, `bug/`, `test/` or `chore/`. Small, granular commits. Reference the tracking issue (#3 for Phase 1) in the PR.
+- Bug fixes: add a failing test first, then the fix.
+- Commits are GPG-signed. If signing times out, ask the user to unlock their key (`! echo test | gpg --clearsign`); do not bypass signing.
+- AI agents end commit messages and PR descriptions with the attribution lines their harness specifies (e.g. a `Co-Authored-By` trailer).
+
+## Code review on PRs
+
+Every PR gets a review by a sub-agent (the code review skill; in Claude Code, `/review <PR#>`) before it is merged. Publish the result on the PR:
+
+1. One comment containing only the findings, starting with `**Code reviewer agent (Claude Sonnet 5.5)**`.
+2. A separate comment with the author's reply (what was fixed, what was not and why), starting with `**Claude Sonnet 5.5**`.
+
+The labels name the model that actually did the work (shown here as `Claude Sonnet 5.5`; substitute your own model name, capitalised the same way). Fix valid findings in a follow-up commit on the same branch, then squash-merge.
