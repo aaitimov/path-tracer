@@ -16,7 +16,7 @@ struct LightSample
 };
 class Light
 {
-public:
+  public:
 	virtual Color sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &normal, float &pdf, Ray &lightRay) const = 0;
 
 	virtual std::optional<Intersection> getIntersection(const Ray &ray) const = 0;
@@ -24,11 +24,11 @@ public:
 
 class AreaLight : public Light
 {
-private:
+  private:
 	std::unique_ptr<TriangleMesh> m_shape;
 	Color m_emissiveColor;
 
-public:
+  public:
 	AreaLight(std::unique_ptr<TriangleMesh> shape, const Color &emissiveColor);
 
 	Color sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const;
@@ -38,15 +38,15 @@ public:
 
 class PointLight : public Light
 {
-private:
+  private:
 	Vec3f m_point;
 	Color m_emissiveColor;
 	float m_intensity;
 
-public:
+  public:
 	PointLight(const Vec3f &point, const Color &emissiveColor, float intensity);
 
 	Color sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const;
-	
+
 	std::optional<Intersection> getIntersection(const Ray &ray) const;
 };

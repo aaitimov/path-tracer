@@ -4,7 +4,9 @@
 #include "random.h"
 
 AreaLight::AreaLight(std::unique_ptr<TriangleMesh> shape, const Color &emissiveColor)
-	: m_shape(std::move(shape)), m_emissiveColor(emissiveColor) {}
+	: m_shape(std::move(shape)), m_emissiveColor(emissiveColor)
+{
+}
 
 Color AreaLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const
 {
@@ -33,7 +35,9 @@ std::optional<Intersection> AreaLight::getIntersection(const Ray &ray) const
 }
 
 PointLight::PointLight(const Vec3f &point, const Color &emissiveColor, float intensity)
-	: m_point(point), m_emissiveColor(emissiveColor), m_intensity(intensity) {}
+	: m_point(point), m_emissiveColor(emissiveColor), m_intensity(intensity)
+{
+}
 
 Color PointLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const
 {

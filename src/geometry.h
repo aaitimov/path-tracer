@@ -10,9 +10,13 @@ class Vec3
 	T y;
 	T z;
 
-	Vec3() : x(0), y(0), z(0) {}
+	Vec3() : x(0), y(0), z(0)
+	{
+	}
 
-	Vec3(T x, T y, T z) : x(x), y(y), z(z) {}
+	Vec3(T x, T y, T z) : x(x), y(y), z(z)
+	{
+	}
 
 	Vec3 operator+(const Vec3 &b) const
 	{
@@ -80,11 +84,11 @@ T absDot(const Vec3<T> &v1, const Vec3<T> &v2)
 template <typename T>
 std::ostream &operator<<(std::ostream &stream, const Vec3<T> &v)
 {
-    stream << "(x: " << v.x
-           << "; y: " << v.y
-           << "; z: " << v.z
-           << ")";
-    return stream;
+	stream << "(x: " << v.x
+		   << "; y: " << v.y
+		   << "; z: " << v.z
+		   << ")";
+	return stream;
 }
 
 typedef Vec3<float> Vec3f;
@@ -94,8 +98,12 @@ struct Ray
 	Vec3f origin;
 	Vec3f direction;
 
-	Ray() {}
+	Ray()
+	{
+	}
 
 	Ray(const Vec3f &origin, const Vec3f &direction)
-		: origin(origin), direction(normalize(direction)) {}
+		: origin(origin), direction(normalize(direction))
+	{
+	}
 };

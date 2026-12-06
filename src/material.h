@@ -7,13 +7,13 @@
 class Material
 {
 
-private:
+  private:
 	Color m_color;
 	float m_kd;
 	float m_ks;
 	unsigned m_n;
 
-public:
+  public:
 	Material();
 
 	Material(const Color &color, float kd, unsigned n);
@@ -25,6 +25,6 @@ public:
 	float getKd() const;
 
 	float getKs() const;
-	
+
 	unsigned getN() const;
 };
