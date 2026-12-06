@@ -6,6 +6,8 @@
 #include "renderer.h"
 #include "camera.h"
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include "cornell_box.h"
 #include "input.h"
 
@@ -39,12 +41,21 @@ int main(int argc, char *argv[])
 		std::cout << "Saving image..." << '\n';
 
 		time_t now = time(nullptr);
-		tm *localTime = localtime(&now);
+		const tm *localTime = localtime(&now);
+		if (localTime == nullptr)
+		{
+			throw std::runtime_error("Could not determine the current time for the output file name");
+		}
 
 		char filename[30];
 		strftime(filename, sizeof(filename), "image %d-%m-%Y %H-%M.bmp", localTime);
 		std::ofstream out(filename, std::ofstream::out | std::ofstream::binary);
 		encodeBmp(renderer.getImage(), out);
+		out.flush();
+		if (!out)
+		{
+			throw std::runtime_error(std::string("Could not write ") + filename);
+		}
 	}
 	catch (const std::exception &e)
 	{
