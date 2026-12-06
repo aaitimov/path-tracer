@@ -4,7 +4,7 @@ A small C++17 Monte Carlo path tracer. It renders a Cornell box (hard-coded in `
 
 ## Build
 
-Requires CMake 3.16+ and a C++17 compiler.
+Requires CMake 3.24+ and a C++17 compiler.
 
 ```sh
 cmake -B build
@@ -12,6 +12,14 @@ cmake --build build
 ```
 
 `cmake -B build -DCMAKE_BUILD_TYPE=Debug` gives a debug build; the default is Release.
+
+Dependencies ([glm](https://github.com/g-truc/glm), [doctest](https://github.com/doctest/doctest)) are fetched automatically with CMake's FetchContent, or taken from a system install if `find_package` finds one. Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
+
+## Test
+
+```sh
+ctest --test-dir build --output-on-failure
+```
 
 ## Run
 
@@ -29,7 +37,7 @@ The program asks for the number of samples per pixel on stdin (e.g. `64`; more s
 - Diffuse materials only in practice: a specular code path exists but its reflection formula is buggy and the scene never uses it
 - No multiple importance sampling (next-event estimation only)
 - Scene, camera and resolution are hard-coded
-- No tests yet
+- Minimal test coverage so far
 
 Planned work (build tooling, tests, glm, scene files, acceleration structures, more materials, GPU) is tracked in GitHub issues.
 
