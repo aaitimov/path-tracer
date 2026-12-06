@@ -98,3 +98,21 @@ TEST_CASE("near-parallel rays (determinant below epsilon) are treated as misses"
 	Ray grazing(Vec3f(-1.f, 0.5f, -2e-12f), Vec3f(1.f, 0.f, 1e-12f));
 	CHECK_FALSE(t.getIntersection(grazing).has_value());
 }
+
+TEST_CASE("a perpendicular ray hits a very small triangle")
+{
+	// Edges of 5e-5 give |det| of 2.5e-9: the guard must be scale invariant, not an absolute threshold.
+	Triangle small(Vec3f(0.f, 0.f, 0.f), Vec3f(5e-5f, 0.f, 0.f), Vec3f(0.f, 5e-5f, 0.f), Material(Color(1.f, 1.f, 1.f), 1.f, 1));
+	auto hit = small.getIntersection(Ray(Vec3f(1e-5f, 1e-5f, 1.f), Vec3f(0.f, 0.f, -1.f)));
+	REQUIRE(hit.has_value());
+	CHECK(hit->t == doctest::Approx(1.f));
+}
+
+TEST_CASE("a slightly oblique ray still hits")
+{
+	// About 1e-4 rad to the plane: well above the parallel threshold, so it is a legitimate hit.
+	Triangle t = makeTriangle();
+	auto hit = t.getIntersection(Ray(Vec3f(-1.f, 0.5f, -2e-4f), Vec3f(1.f, 0.f, 1e-4f)));
+	REQUIRE(hit.has_value());
+	CHECK(hit->t == doctest::Approx(2.f).epsilon(1e-3));
+}

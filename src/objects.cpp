@@ -6,8 +6,10 @@
 
 namespace
 {
-// Rays whose |determinant| with the triangle is below this are treated as parallel to its plane.
-constexpr float kParallelEpsilon = 1e-8f;
+// Rays whose direction makes |cos| below this with the triangle normal are treated as parallel to
+// its plane. Using the cosine (rather than the raw determinant, which scales with the triangle's
+// size) keeps the test scale invariant. Ray directions are always normalised.
+constexpr float kParallelEpsilon = 1e-6f;
 } // namespace
 
 Triangle::Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, const Material &material)
@@ -28,7 +30,7 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 	Vec3f p = cross(ray.direction, m_e2);
 	float det = dot(m_e1, p);
 
-	if (std::abs(det) < kParallelEpsilon)
+	if (std::abs(dot(ray.direction, m_normal)) < kParallelEpsilon)
 	{
 		return std::nullopt;
 	}
