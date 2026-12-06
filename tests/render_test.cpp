@@ -48,7 +48,7 @@ RegionMedian regionMedian(const Image &image, unsigned x0, unsigned y0, unsigned
 }
 
 const unsigned size = 32;
-const unsigned samples = 16;
+const unsigned samples = 64;
 
 // Renders once and shares the result: doctest re-runs a test body for every subcase.
 const Image &smallCornellBoxRender()
@@ -77,15 +77,15 @@ TEST_CASE("Cornell box render has the expected overall appearance")
 	SUBCASE("overall brightness")
 	{
 		RegionMedian all = regionMedian(img, 0, 0, size, size);
-		CHECK(all.luminance() > 0.04);
-		CHECK(all.luminance() < 0.15);
+		CHECK(all.luminance() > 0.035);
+		CHECK(all.luminance() < 0.09);
 	}
 
 	SUBCASE("left wall is red")
 	{
 		RegionMedian left = regionMedian(img, 1, 8, 5, 24);
-		CHECK(left.r > 0.08);
-		CHECK(left.r < 0.4);
+		CHECK(left.r > 0.07);
+		CHECK(left.r < 0.25);
 		CHECK(left.r > 10 * left.g);
 		CHECK(left.r > 10 * left.b);
 	}
@@ -93,8 +93,8 @@ TEST_CASE("Cornell box render has the expected overall appearance")
 	SUBCASE("right wall is green")
 	{
 		RegionMedian right = regionMedian(img, size - 5, 8, size - 1, 24);
-		CHECK(right.g > 0.015);
-		CHECK(right.g < 0.08);
+		CHECK(right.g > 0.017);
+		CHECK(right.g < 0.06);
 		CHECK(right.g > 5 * right.r);
 		CHECK(right.g > 5 * right.b);
 	}
@@ -102,16 +102,28 @@ TEST_CASE("Cornell box render has the expected overall appearance")
 	SUBCASE("ceiling light is much brighter than the rest of the scene")
 	{
 		RegionMedian light = regionMedian(img, 13, 3, 19, 5);
-		CHECK(light.luminance() > 2.0);
-		CHECK(light.luminance() < 12.0);
+		CHECK(light.luminance() > 2.5);
+		CHECK(light.luminance() < 10.0);
 	}
 
-	SUBCASE("floor is dim and roughly neutral (tinted a little by the red wall)")
+	SUBCASE("floor is lit and roughly neutral (tinted a little by the walls)")
 	{
 		RegionMedian floor = regionMedian(img, 8, size - 6, 24, size - 1);
-		CHECK(floor.luminance() > 0.03);
-		CHECK(floor.luminance() < 0.2);
-		CHECK(floor.r < 2.5 * floor.g);
-		CHECK(floor.g < 2.5 * floor.r);
+		CHECK(floor.luminance() > 0.05);
+		CHECK(floor.luminance() < 0.16);
+		CHECK(floor.r < 1.6 * floor.g);
+		CHECK(floor.g < 1.6 * floor.r);
+	}
+
+	// Regression for normals not facing the ray: faces were then lit from the wrong side and came out
+	// nearly black (and paths bounced inside the geometry).
+	SUBCASE("both blocks are lit on their visible faces")
+	{
+		RegionMedian frontBlock = regionMedian(img, 16, 22, 23, 28);
+		RegionMedian tallBlock = regionMedian(img, 9, 15, 15, 25);
+		CHECK(frontBlock.luminance() > 0.045);
+		CHECK(frontBlock.luminance() < 0.16);
+		CHECK(tallBlock.luminance() > 0.09);
+		CHECK(tallBlock.luminance() < 0.28);
 	}
 }
