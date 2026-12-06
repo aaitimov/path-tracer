@@ -14,8 +14,8 @@ find_package(Threads REQUIRED)
 
 option(PT_BUILD_TESTS "Build the unit tests" ON)
 
-# Dependencies: use a system/package-manager install if one is found
-# (find_package), otherwise fetch a pinned release.
+# Dependencies: glm prefers a system/package-manager install (find_package) and
+# falls back to a pinned release; doctest is always fetched.
 include(FetchContent)
 FetchContent_Declare(glm
   GIT_REPOSITORY https://github.com/g-truc/glm.git
@@ -54,8 +54,9 @@ if(PT_BUILD_TESTS)
     GIT_REPOSITORY https://github.com/doctest/doctest.git
     GIT_TAG v2.4.11
     GIT_SHALLOW TRUE
-    FIND_PACKAGE_ARGS NAMES doctest
   )
+  # doctest 2.4.11 declares cmake_minimum_required(VERSION 3.0), which CMake 4+ rejects.
+  set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
   FetchContent_MakeAvailable(doctest)
   list(APPEND CMAKE_MODULE_PATH ${doctest_SOURCE_DIR}/scripts/cmake)
 

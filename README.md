@@ -13,7 +13,7 @@ cmake --build build
 
 `cmake -B build -DCMAKE_BUILD_TYPE=Debug` gives a debug build; the default is Release.
 
-Dependencies ([glm](https://github.com/g-truc/glm), [doctest](https://github.com/doctest/doctest)) are fetched automatically with CMake's FetchContent, or taken from a system install if `find_package` finds one. Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
+Dependencies ([glm](https://github.com/g-truc/glm), [doctest](https://github.com/doctest/doctest)) are fetched automatically with CMake's FetchContent (glm is taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
 
 ## Test
 
