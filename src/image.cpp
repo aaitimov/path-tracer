@@ -88,7 +88,9 @@ void encodeBmp(const Image &image, std::ostream &out)
 	unsigned width = image.getWidth();
 	unsigned height = image.getHeight();
 
-	unsigned fileSize = 54 + 3 * width * height;
+	// BMP rows are padded to a multiple of 4 bytes.
+	const unsigned rowPadding = (4 - (3 * width) % 4) % 4;
+	unsigned fileSize = 54 + (3 * width + rowPadding) * height;
 
 	unsigned char bmpFileHeader[14];
 	unsigned char bmpInfoHeader[40];
@@ -152,5 +154,7 @@ void encodeBmp(const Image &image, std::ostream &out)
 			unsigned char bgr[3] = {colorComponentToByte(c.b), colorComponentToByte(c.g), colorComponentToByte(c.r)};
 			out.write((char *)bgr, 3);
 		}
+		const char padding[3] = {0, 0, 0};
+		out.write(padding, rowPadding);
 	}
 }
