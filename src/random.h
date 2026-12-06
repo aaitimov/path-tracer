@@ -17,8 +17,6 @@ public:
 
 	float nextFloat(float min = 0.0, float max = 1.0f) const;
 
-	double nextDouble(double min = 0.0, double max = 1.0) const;
-
 	/* Sets the base seed and reseeds the calling thread's generator. */
 	static void seed(std::uint64_t s);
 
