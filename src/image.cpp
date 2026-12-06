@@ -78,9 +78,9 @@ void Image::forEach(std::function<void(unsigned, unsigned)> callback) const
 	// Thread Pool init with number of cores in cpu and a task queue. add tasks that execute callback for each pixel
 }
 
-inline unsigned char colorComponentToByte(float color, float gamma = 2.2)
+inline unsigned char colorComponentToByte(float color, float gamma = 2.2f)
 {
-	return static_cast<unsigned char>(pow(color, 1 / gamma) * 255);
+	return static_cast<unsigned char>(std::pow(color, 1.0f / gamma) * 255);
 }
 
 void encodeBmp(const Image &image, std::ostream &out)

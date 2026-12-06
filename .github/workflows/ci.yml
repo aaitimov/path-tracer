@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pre-commit
+      - run: pip install pre-commit==4.7.0
       - run: pre-commit run --all-files --show-diff-on-failure
 
   build-test:
@@ -39,6 +39,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang-tidy
-      - run: cmake -B build -DPT_CLANG_TIDY=ON -DPT_BUILD_TESTS=OFF
+      - run: sudo apt-get update && sudo apt-get install -y clang-tidy-18
+      - run: cmake -B build -DPT_CLANG_TIDY=ON -DCLANG_TIDY_EXE=clang-tidy-18 -DPT_BUILD_TESTS=OFF
       - run: cmake --build build --parallel
