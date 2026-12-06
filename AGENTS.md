@@ -12,9 +12,9 @@ A small C++17 Monte Carlo path tracer. It renders a hard-coded Cornell box to a 
 cmake -B build                          # configure (fetches glm and doctest)
 cmake --build build                     # build
 ctest --test-dir build --output-on-failure   # run tests
-./build/path-tracer                     # render; reads samples-per-pixel from stdin
+echo 16 | ./build/path-tracer           # render; samples-per-pixel is read from stdin, so pipe it (it blocks otherwise)
 
-cmake -B build -DPT_CLANG_TIDY=ON       # build with clang-tidy (warnings are errors)
+cmake -B build -DPT_CLANG_TIDY=ON -DCLANG_TIDY_EXE=clang-tidy-18   # clang-tidy build (warnings are errors); CI uses v18
 pre-commit run --all-files              # same lint job CI runs (pinned clang-format)
 ```
 
@@ -39,13 +39,13 @@ Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.
 - One short-lived branch per change, prefixed `feat/`, `bug/`, `test/` or `chore/`. Small, granular commits. Reference the tracking issue (#3 for Phase 1) in the PR.
 - Bug fixes: add a failing test first, then the fix.
 - Commits are GPG-signed. If signing times out, ask the user to unlock their key (`! echo test | gpg --clearsign`); do not bypass signing.
-- Commit messages and PR descriptions end with the attribution lines the harness specifies.
+- AI agents end commit messages and PR descriptions with the attribution lines their harness specifies (e.g. a `Co-Authored-By` trailer).
 
 ## Code review on PRs
 
-Every PR gets a review by a sub-agent (`/review <PR#>`) before it is merged. Publish the result on the PR:
+Every PR gets a review by a sub-agent (the code review skill; in Claude Code, `/review <PR#>`) before it is merged. Publish the result on the PR:
 
 1. One comment containing only the findings, starting with `**Code reviewer agent (Claude Sonnet 5.5)**`.
 2. A separate comment with the author's reply (what was fixed, what was not and why), starting with `**Claude Sonnet 5.5**`.
 
-Use the real model name of the session in both labels, capitalised as above. Fix valid findings in a follow-up commit on the same branch, then squash-merge.
+The labels name the model that actually did the work (shown here as `Claude Sonnet 5.5`; substitute your own model name, capitalised the same way). Fix valid findings in a follow-up commit on the same branch, then squash-merge.
