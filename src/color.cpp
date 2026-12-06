@@ -36,14 +36,20 @@ Color Color::operator/(float d) const
 	return Color(r / d, g / d, b / d);
 }
 
+namespace
+{
+// Clamps to [0, 1]. A NaN (which compares false with everything) maps to 0.
+float clamp01(float v)
+{
+	return !(v > 0.f) ? 0.f : (v > 1.f ? 1.f : v);
+}
+} // namespace
+
 void Color::clamp()
 {
-	r = r < 0 ? 0 : r > 1 ? 1
-						  : r;
-	g = g < 0 ? 0 : g > 1 ? 1
-						  : g;
-	b = b < 0 ? 0 : b > 1 ? 1
-						  : b;
+	r = clamp01(r);
+	g = clamp01(g);
+	b = clamp01(b);
 }
 
 bool Color::isBlack() const
