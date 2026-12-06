@@ -127,3 +127,46 @@ TEST_CASE("Cornell box render has the expected overall appearance")
 		CHECK(tallBlock.luminance() < 0.28);
 	}
 }
+
+namespace
+{
+std::unique_ptr<Renderer> renderCornellBox(unsigned seed, unsigned size, unsigned spp)
+{
+	Random::seed(seed);
+	auto scene = std::make_unique<Scene>();
+	buildCornellBox(*scene);
+	auto renderer = std::make_unique<Renderer>(cornellBoxCamera(size, size), std::move(scene));
+	renderer->render(spp);
+	return renderer;
+}
+
+bool identical(const Image &a, const Image &b)
+{
+	for (unsigned y = 0; y < a.getHeight(); y++)
+	{
+		for (unsigned x = 0; x < a.getWidth(); x++)
+		{
+			const Color &p = a.at(x, y), &q = b.at(x, y);
+			if (p.r != q.r || p.g != q.g || p.b != q.b)
+			{
+				return false;
+			}
+		}
+	}
+	return true;
+}
+} // namespace
+
+TEST_CASE("rendering with the same seed is reproducible, despite multithreading")
+{
+	auto first = renderCornellBox(99, 24, 8);
+	auto second = renderCornellBox(99, 24, 8);
+	CHECK(identical(first->getImage(), second->getImage()));
+}
+
+TEST_CASE("rendering with different seeds gives different images")
+{
+	auto first = renderCornellBox(1, 24, 8);
+	auto second = renderCornellBox(2, 24, 8);
+	CHECK_FALSE(identical(first->getImage(), second->getImage()));
+}
