@@ -2,7 +2,7 @@
 #include "random.h"
 #include <ctime>
 
-std::mt19937 Random::s_generator{time(0)};
+std::mt19937 Random::s_generator{static_cast<std::mt19937::result_type>(time(0))};
 
 float Random::nextFloat(float min, float max) const
 {
