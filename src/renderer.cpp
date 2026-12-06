@@ -35,6 +35,8 @@ void Renderer::render(unsigned nSamples)
 {
 	Random rng;
 	m_image->forEach([&](unsigned x, unsigned y) {
+		// Seed per pixel so the result does not depend on which thread renders it, or when.
+		Random::seedForPixel(x, y);
 		for (int i = 1; i <= nSamples; i++)
 		{
 			Ray ray = m_camera.generateRay(x + rng.nextFloat(), y + rng.nextFloat());
