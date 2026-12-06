@@ -1,10 +1,11 @@
 #include "image.h"
 #include <cmath>
+#include <cstddef>
 #include <thread>
 
 Image::Image(unsigned width, unsigned height) : m_width(width), m_height(height)
 {
-	m_values = new Color[width * height];
+	m_values = new Color[static_cast<std::size_t>(width) * height];
 }
 
 Image::~Image()
@@ -87,7 +88,7 @@ void encodeBmp(const Image &image, std::ostream &out)
 	unsigned width = image.getWidth();
 	unsigned height = image.getHeight();
 
-	int fileSize = 54 + 3 * width * height;
+	unsigned fileSize = 54 + 3 * width * height;
 
 	unsigned char bmpFileHeader[14];
 	unsigned char bmpInfoHeader[40];

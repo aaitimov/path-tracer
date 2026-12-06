@@ -128,7 +128,7 @@ int main(int argc, char *argv[])
 		std::ofstream out(filename, std::ofstream::out | std::ofstream::binary);
 		encodeBmp(renderer.getImage(), out);
 	}
-	catch (std::exception e)
+	catch (const std::exception &e)
 	{
 		std::cout << e.what() << '\n';
 	}

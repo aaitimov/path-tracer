@@ -1,11 +1,14 @@
 Checks: >
   -*,
-  bugs-*,
+  bugprone-*,
   clang-analyzer-*,
   performance-*,
   cppcoreguidelines-virtual-class-destructor,
   modernize-use-override,
   modernize-use-nullptr,
-  -bugs-easily-swappable-parameters,
-  -bugs-narrowing-conversions
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions
 HeaderFilterRegex: 'src/.*'
+WarningsAsErrors: '*'
+CheckOptions:
+  bugprone-signed-bitwise.IgnorePositiveIntegerLiterals: true

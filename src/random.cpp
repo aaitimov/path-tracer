@@ -2,6 +2,7 @@
 #include "random.h"
 #include <ctime>
 
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization,bugprone-random-generator-seed): reworked in bug/threaded-rng-race
 std::mt19937 Random::s_generator{static_cast<std::mt19937::result_type>(time(nullptr))};
 
 float Random::nextFloat(float min, float max) const
