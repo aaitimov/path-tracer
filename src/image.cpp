@@ -17,7 +17,7 @@ const Color &Image::at(unsigned x, unsigned y) const
 	return m_values[y * m_width + x];
 }
 
-void Image::setColor(unsigned x, unsigned y, Color c)
+void Image::setColor(unsigned x, unsigned y, const Color &c)
 {
 	m_values[y * m_width + x] = c;
 }
@@ -86,9 +86,6 @@ void encodeBmp(const Image &image, std::ostream &out)
 {
 	unsigned width = image.getWidth();
 	unsigned height = image.getHeight();
-
-	time_t now = time(0);
-	tm *time = localtime(&now);
 
 	int fileSize = 54 + 3 * width * height;
 

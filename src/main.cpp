@@ -95,14 +95,14 @@ int main(int argc, char *argv[])
 		int height = 512;
 		int samples;
 
-		std::cout << "Enter number of samples per pixel:" << std::endl;
+		std::cout << "Enter number of samples per pixel:" << '\n';
 		while (std::cin >> samples)
 		{
 			if (samples > 0)
 			{
 				break;
 			}
-			std::cout << "Number of mutations must be greater than zero." << std::endl;
+			std::cout << "Number of mutations must be greater than zero." << '\n';
 		}
 
 		Vec3f position(278.0f, 273.0f, -800.0f);
@@ -117,10 +117,10 @@ int main(int argc, char *argv[])
 
 		auto end = std::chrono::system_clock::now();
 		long timeElapsed = std::chrono::duration_cast<std::chrono::seconds>(end - begin).count();
-		std::cout << "Rendering took " << timeElapsed / 60 << " minutes and " << timeElapsed % 60 << " seconds." << std::endl;
-		std::cout << "Saving image..." << std::endl;
+		std::cout << "Rendering took " << timeElapsed / 60 << " minutes and " << timeElapsed % 60 << " seconds." << '\n';
+		std::cout << "Saving image..." << '\n';
 
-		time_t now = time(0);
+		time_t now = time(nullptr);
 		tm *time = localtime(&now);
 
 		char filename[30];
@@ -130,6 +130,6 @@ int main(int argc, char *argv[])
 	}
 	catch (std::exception e)
 	{
-		std::cout << e.what() << std::endl;
+		std::cout << e.what() << '\n';
 	}
 }

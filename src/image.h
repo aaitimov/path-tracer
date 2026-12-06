@@ -16,7 +16,7 @@ public:
 
 	const Color &at(unsigned x, unsigned y) const;
 
-	void setColor(unsigned x, unsigned y, Color c);
+	void setColor(unsigned x, unsigned y, const Color &c);
 
 	unsigned getWidth() const;
 
