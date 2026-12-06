@@ -1,7 +1,16 @@
+#include <cmath>
 #include <iostream>
 #include <limits>
 #include "objects.h"
 #include "random.h"
+
+namespace
+{
+// Rays whose direction makes |cos| below this with the triangle normal are treated as parallel to
+// its plane. Using the cosine (rather than the raw determinant, which scales with the triangle's
+// size) keeps the test scale invariant. Ray directions are always normalised.
+constexpr float kParallelEpsilon = 1e-6f;
+} // namespace
 
 Triangle::Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, const Material &material)
 	: m_a(a), m_b(b), m_c(c), m_material(material)
@@ -21,7 +30,7 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 	Vec3f p = cross(ray.direction, m_e2);
 	float det = dot(m_e1, p);
 
-	if (abs(det) < 0)
+	if (std::abs(dot(ray.direction, m_normal)) < kParallelEpsilon)
 	{
 		return std::nullopt;
 	}
