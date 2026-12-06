@@ -2,7 +2,11 @@ include(doctest)
 
 add_executable(unit_tests
   main.cpp
-  smoke_test.cpp
+  camera_test.cpp
+  misc_test.cpp
+  render_test.cpp
+  sample_test.cpp
+  triangle_test.cpp
 )
 target_link_libraries(unit_tests PRIVATE pathtracer_core doctest::doctest)
 
