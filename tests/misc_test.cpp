@@ -1,5 +1,7 @@
 #include <doctest/doctest.h>
 
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -48,6 +50,7 @@ TEST_CASE("material derives ks from kd and validates kd")
 	CHECK_NOTHROW(Material(Color(1.f, 1.f, 1.f), 1.f, 1));
 	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), 1.5f, 1), std::invalid_argument);
 	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), -0.1f, 1), std::invalid_argument);
+	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), std::nanf(""), 1), std::invalid_argument);
 }
 
 TEST_CASE("seeding makes the random sequence repeatable")
@@ -254,4 +257,31 @@ TEST_CASE("BMP rows are padded to 4 bytes when width * 3 is not a multiple of 4"
 			}
 		}
 	}
+}
+
+TEST_CASE("clamp maps NaN and out-of-range values into [0, 1]")
+{
+	Color c(std::nanf(""), -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity());
+	c.clamp();
+	CHECK(c.r == 0.f);
+	CHECK(c.g == 0.f);
+	CHECK(c.b == 1.f);
+}
+
+TEST_CASE("BMP bytes are rounded, not truncated, and NaN pixels are written as black")
+{
+	Image image(4, 1);
+	image.setColor(0, 0, Color(0.999f, 0.999f, 0.999f));
+	image.setColor(1, 0, Color(std::nanf(""), std::nanf(""), std::nanf("")));
+	image.setColor(2, 0, Color(1.f, 1.f, 1.f));
+	image.setColor(3, 0, Color(0.5f, 0.5f, 0.5f));
+
+	std::ostringstream out(std::ios::binary);
+	encodeBmp(image, out);
+	const std::string bytes = out.str();
+	auto px = [&](int x) { return static_cast<unsigned char>(bytes[54 + x * 3]); };
+	CHECK(px(0) == 255); // 0.999^(1/2.2) * 255 = 254.88
+	CHECK(px(1) == 0);
+	CHECK(px(2) == 255);
+	CHECK(px(3) == 186); // 0.5^(1/2.2) * 255 = 186.08
 }

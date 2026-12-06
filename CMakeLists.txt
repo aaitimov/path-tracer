@@ -33,6 +33,7 @@ add_library(pathtracer_core STATIC
   src/color.cpp
   src/cornell_box.cpp
   src/image.cpp
+  src/input.cpp
   src/light.cpp
   src/material.cpp
   src/objects.cpp

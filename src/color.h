@@ -22,8 +22,6 @@ struct Color
 
 	Color operator/(float d) const;
 
-	float getLuminance() const;
-
 	bool isBlack() const;
 
 	void clamp();

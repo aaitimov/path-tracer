@@ -5,6 +5,14 @@
 #include "random.h"
 #include "sample.h"
 
+namespace
+{
+// Distance secondary rays start off the surface. Absolute, tuned for scenes of a few hundred units
+// (float error at coordinates around 500 is about 6e-5); it should become scene-scale relative when
+// scenes come from files.
+constexpr float kSurfaceOffset = 1e-3f;
+} // namespace
+
 BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const Ray &ray, const Vec3f &intersectionPoint, const Vec3f &normal)
 {
 	Vec3f sample = cosineWeightedHemisphereSample(u1, u2);
@@ -37,7 +45,7 @@ void Renderer::render(unsigned nSamples)
 	m_image->forEach([&](unsigned x, unsigned y) {
 		// Seed per pixel so the result does not depend on which thread renders it, or when.
 		Random::seedForPixel(x, y);
-		for (int i = 1; i <= nSamples; i++)
+		for (unsigned i = 1; i <= nSamples; i++)
 		{
 			// Sequenced explicitly: the evaluation order of function arguments is unspecified, which
 			// would make images differ between compilers.
@@ -71,7 +79,10 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			return color;
 		}
 
-		Vec3f intersectionPoint = ray.origin + ray.direction * intersection->t;
+		// The hit point pushed slightly off the surface, on the side the ray arrived from (the normal
+		// faces the ray). Secondary rays start here so float error cannot place their origin behind the
+		// surface and make them hit the surface they just left.
+		Vec3f intersectionPoint = ray.origin + ray.direction * intersection->t + intersection->normal * kSurfaceOffset;
 		const Vec3f &normal = intersection->normal;
 		const Material &material = intersection->object.getMaterial();
 		const Color &objectColor = material.getColor();
@@ -85,7 +96,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 
 		float lightPdf = 0.0f;
 		// Light sampling
-		if (!specularReflection)
+		if (!specularReflection && m_scene->numberOfLights() > 0)
 		{
 			const auto &randomLight = m_scene->chooseRandomLight();
 
@@ -93,17 +104,12 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			Color emission = randomLight.sampleEmission(*m_scene, intersectionPoint, normal, lightPdf, lightRay);
 			lightPdf = lightPdf / m_scene->numberOfLights();
 
-			if (lightPdf > 0.0f && !emission.isBlack())
+			// One-sided: a light behind the surface (cos <= 0) must not light it. This used |cos|.
+			float cosSurface = dot(lightRay.direction, normal);
+			if (lightPdf > 0.0f && cosSurface > 0.0f && !emission.isBlack())
 			{
-				Color brdf = objectColor / M_PI * absDot(lightRay.direction, normal);
-
-				// float brdfPdf = M_2_PI;
-				float brdfPdf = absDot(lightRay.direction, normal) / M_PI;
-
-				if (brdfPdf > 0.0f && !brdf.isBlack())
-				{
-					color = color + throughput * emission * brdf / lightPdf;
-				}
+				Color brdf = objectColor / M_PI * cosSurface;
+				color = color + throughput * emission * brdf / lightPdf;
 			}
 		}
 

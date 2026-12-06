@@ -7,17 +7,6 @@
 
 struct Intersection;
 
-class Shape
-{
-public:
-	virtual ~Shape() = default;
-
-private:
-	virtual float area() const = 0;
-
-	virtual Vec3f normal(const Vec3f point) const = 0;
-};
-
 class Triangle
 {
 private:

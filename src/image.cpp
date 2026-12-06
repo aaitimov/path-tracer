@@ -80,7 +80,7 @@ void Image::forEach(std::function<void(unsigned, unsigned)> callback) const
 
 inline unsigned char colorComponentToByte(float color, float gamma = 2.2f)
 {
-	return static_cast<unsigned char>(std::pow(color, 1.0f / gamma) * 255);
+	return static_cast<unsigned char>(std::lround(std::pow(color, 1.0f / gamma) * 255.f));
 }
 
 void encodeBmp(const Image &image, std::ostream &out)

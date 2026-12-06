@@ -78,12 +78,6 @@ int Random::nextInt(int min, int max) const
 	return dist(generator());
 }
 
-double Random::nextDouble(double min, double max) const
-{
-	std::uniform_real_distribution<double> dist(min, max);
-	return dist(generator());
-}
-
 void Random::seed(std::uint64_t s)
 {
 	baseSeed().store(s);

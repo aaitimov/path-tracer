@@ -14,10 +14,17 @@ Color AreaLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, c
 	Vec3f pointSample = m_shape->samplePoint(lightNormal);
 	lightRay = Ray(surfacePoint, normalize(pointSample - surfacePoint));
 
+	// The light emits only on the side its normal faces; edge-on samples (cos = 0) are discarded too,
+	// since the solid angle pdf below divides by cos.
 	float cosTheta = dot(lightNormal, lightRay.direction * -1.f);
-	pdf = lengthSquared(pointSample - surfacePoint) / (m_shape->area() * std::abs(cosTheta));
+	if (cosTheta <= 0.f)
+	{
+		pdf = 0.f;
+		return Color();
+	}
+	pdf = lengthSquared(pointSample - surfacePoint) / (m_shape->area() * cosTheta);
 
-	if (cosTheta >= 0 && scene.isPointVisible(surfacePoint, pointSample))
+	if (scene.isPointVisible(surfacePoint, pointSample))
 	{
 		return m_emissiveColor;
 	}
@@ -42,8 +49,16 @@ PointLight::PointLight(const Vec3f &point, const Color &emissiveColor, float int
 Color PointLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const
 {
 	pdf = 1.f;
-	lightRay = Ray(surfaceNormal, m_point - surfacePoint);
+	lightRay = Ray(surfacePoint, m_point - surfacePoint);
+	if (!scene.isPointVisible(surfacePoint, m_point))
+	{
+		return Color();
+	}
 	float r2 = lengthSquared(m_point - surfacePoint);
+	if (r2 < 1e-12f)
+	{
+		return Color(); // the shaded point is at the light: the 1/r^2 falloff would be infinite
+	}
 	return m_emissiveColor * m_intensity * M_1_PI / (4 * r2);
 }
 

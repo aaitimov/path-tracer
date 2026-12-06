@@ -48,10 +48,10 @@ The program asks for the number of samples per pixel on stdin (e.g. `64`; more s
 ## Current state
 
 - Triangle meshes only, brute-force intersection (no BVH yet)
-- Diffuse materials only in practice: a specular code path exists but its reflection formula is buggy and the scene never uses it
+- Diffuse materials only in practice: a perfect-mirror code path exists and is unit tested, but the scene does not use it
 - No multiple importance sampling (next-event estimation only)
 - Scene, camera and resolution are hard-coded
-- Minimal test coverage so far
+- Unit tests plus a statistical render regression test; renders with the same seed are reproducible
 
 Planned work (build tooling, tests, glm, scene files, acceleration structures, more materials, GPU) is tracked in GitHub issues.
 

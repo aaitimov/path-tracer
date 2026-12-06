@@ -6,14 +6,6 @@
 
 class Scene;
 
-struct LightSample
-{
-	Ray ray;
-	Triangle surface;
-	Vec3f point;
-
-	LightSample(const Vec3f &point, const Ray &ray, const Triangle &surface);
-};
 class Light
 {
 public:

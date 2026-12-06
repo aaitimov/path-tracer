@@ -18,7 +18,7 @@ public:
 
 	Material(const Color &color, float kd, unsigned n);
 
-	Material(const Material &);
+	Material(const Material &) = default;
 
 	const Color &getColor() const;
 
