@@ -67,6 +67,8 @@ public:
 	class Builder;
 
 	std::optional<Intersection> getIntersection(const Ray &r) const;
+	/* True if any triangle is hit with tMin < t < tMax. Stops at the first such hit. */
+	bool hasIntersection(const Ray &r, float tMin, float tMax) const;
 
 	Vec3f samplePoint(Vec3f &normal) const;
 

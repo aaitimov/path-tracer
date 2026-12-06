@@ -38,8 +38,9 @@ std::optional<Intersection> Scene::getIntersection(const Ray &r) const
 
 namespace
 {
-// Occluders closer than this to the target are ignored, so a target lying on a surface (for example
-// a sample on a ceiling light that is coplanar with other geometry) is not shadowed by that surface.
+// Occluders closer than this to either end of the segment are ignored. At the target end a point lying
+// on a surface (a sample on a ceiling light that is coplanar with other geometry) is not shadowed by
+// it; at the start it keeps the surface the ray leaves from from shadowing itself.
 constexpr float kShadowEpsilon = 1e-3f;
 } // namespace
 
@@ -56,8 +57,9 @@ bool Scene::isPointVisible(const Vec3f &pointFrom, const Vec3f &point) const
 	float maxT = distance - kShadowEpsilon;
 	for (const auto &object : m_objects)
 	{
-		auto intersection = object->getIntersection(ray);
-		if (intersection.has_value() && intersection->t < maxT)
+		// Any hit will do (no nearest-hit search), and hits within epsilon of the start are the
+		// origin surface itself.
+		if (object->hasIntersection(ray, kShadowEpsilon, maxT))
 		{
 			return false;
 		}
