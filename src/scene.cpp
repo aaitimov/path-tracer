@@ -36,14 +36,28 @@ std::optional<Intersection> Scene::getIntersection(const Ray &r) const
 	return firstHit;
 }
 
+namespace
+{
+// Occluders closer than this to the target are ignored, so a target lying on a surface (for example
+// a sample on a ceiling light that is coplanar with other geometry) is not shadowed by that surface.
+constexpr float kShadowEpsilon = 1e-3f;
+} // namespace
+
 bool Scene::isPointVisible(const Vec3f &pointFrom, const Vec3f &point) const
 {
-	Ray ray(pointFrom, normalize(point - pointFrom));
-	float t = (point.x - ray.origin.x) / ray.direction.x;
-	for (auto i = 0; i < m_objects.size(); i++)
+	Vec3f toPoint = point - pointFrom;
+	float distance = glm::length(toPoint);
+	if (distance <= kShadowEpsilon)
 	{
-		auto intersection = m_objects[i]->getIntersection(ray);
-		if (intersection.has_value() && intersection->t < t)
+		return true;
+	}
+
+	Ray ray(pointFrom, toPoint / distance);
+	float maxT = distance - kShadowEpsilon;
+	for (const auto &object : m_objects)
+	{
+		auto intersection = object->getIntersection(ray);
+		if (intersection.has_value() && intersection->t < maxT)
 		{
 			return false;
 		}
