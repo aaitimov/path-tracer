@@ -1,5 +1,7 @@
 #include <doctest/doctest.h>
 
+#include <cmath>
+
 #include "geometry.h"
 #include "material.h"
 #include "objects.h"
@@ -147,4 +149,22 @@ TEST_CASE("every face of a closed box shades from the side the ray arrives on")
 		REQUIRE(hit.has_value());
 		CHECK(dot(hit->normal, dir) < 0.f);
 	}
+}
+
+TEST_CASE("oriented normals for oblique rays from both sides, geometric normal unchanged")
+{
+	Triangle t = makeTriangle(); // geometric normal +z
+	const Vec3f origins[] = {Vec3f(0.2f, 0.3f, 2.f), Vec3f(1.f, 0.2f, 0.5f), Vec3f(0.3f, 0.3f, -1.f), Vec3f(0.1f, 1.f, -4.f)};
+	const Vec3f targets[] = {Vec3f(0.7f, 0.4f, 0.f), Vec3f(0.5f, 0.9f, 0.f), Vec3f(0.9f, 0.2f, 0.f), Vec3f(0.4f, 0.4f, 0.f)};
+	for (int i = 0; i < 4; i++)
+	{
+		Vec3f dir = normalize(targets[i] - origins[i]);
+		auto hit = t.getIntersection(Ray(origins[i], dir));
+		REQUIRE(hit.has_value());
+		CAPTURE(i);
+		CHECK(dot(hit->normal, dir) < 0.f);
+		CHECK(std::abs(hit->normal.z) == doctest::Approx(1.f));
+	}
+	// The stored geometric normal is not affected by which side was hit.
+	CHECK(t.getNormal().z == doctest::Approx(1.f));
 }
