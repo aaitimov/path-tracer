@@ -93,6 +93,7 @@ TEST_CASE("Cornell box render has the expected overall appearance")
 	{
 		RegionMean light = regionMean(img, 13, 3, 19, 5);
 		CHECK(light.luminance() > 1.5);
+		CHECK(light.luminance() < 8.0);
 	}
 
 	SUBCASE("floor is dim and neutral")
@@ -100,6 +101,6 @@ TEST_CASE("Cornell box render has the expected overall appearance")
 		RegionMean floor = regionMean(img, 10, size - 5, 22, size - 1);
 		CHECK(floor.luminance() > 0.02);
 		CHECK(floor.luminance() < 0.10);
-		CHECK(floor.r == doctest::Approx(floor.g).epsilon(0.5));
+		CHECK(floor.r == doctest::Approx(floor.g).epsilon(0.3));
 	}
 }

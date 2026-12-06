@@ -2,14 +2,10 @@
 #include <iostream>
 #include <fstream>
 #include <chrono>
-#include "geometry.h"
 #include "scene.h"
 #include "renderer.h"
 #include "camera.h"
-#include "random.h"
-#include "objects.h"
 #include "cornell_box.h"
-#include "light.h"
 
 int main(int argc, char *argv[])
 {

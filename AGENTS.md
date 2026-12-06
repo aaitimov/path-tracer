@@ -22,7 +22,7 @@ Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.
 
 ## Layout
 
-- `src/`: all code. `pathtracer_core` is a static library (everything except `main.cpp`); `main.cpp` holds the hard-coded scene and the CLI prompt.
+- `src/`: all code. `pathtracer_core` is a static library (everything except `main.cpp`); `main.cpp` holds the CLI prompt and output. The hard-coded Cornell box scene and camera are in `src/cornell_box.cpp`.
 - `tests/`: doctest unit tests, linked against `pathtracer_core`.
 - `.github/workflows/ci.yml`: lint, build + test (Ubuntu, macOS), clang-tidy.
 

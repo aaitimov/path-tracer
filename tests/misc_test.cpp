@@ -44,6 +44,8 @@ TEST_CASE("material derives ks from kd and validates kd")
 	Material m(Color(1.f, 1.f, 1.f), 0.25f, 1);
 	CHECK(m.getKd() == doctest::Approx(0.25f));
 	CHECK(m.getKs() == doctest::Approx(0.75f));
+	CHECK_NOTHROW(Material(Color(1.f, 1.f, 1.f), 0.f, 1));
+	CHECK_NOTHROW(Material(Color(1.f, 1.f, 1.f), 1.f, 1));
 	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), 1.5f, 1), std::invalid_argument);
 	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), -0.1f, 1), std::invalid_argument);
 }
@@ -93,6 +95,9 @@ TEST_CASE("BMP encoding: header, size, bottom-up BGR rows with gamma")
 	CHECK(bytes[0] == 'B');
 	CHECK(bytes[1] == 'M');
 	CHECK(static_cast<unsigned char>(bytes[2]) == bytes.size());
+	CHECK(static_cast<unsigned char>(bytes[3]) == 0);
+	CHECK(static_cast<unsigned char>(bytes[4]) == 0);
+	CHECK(static_cast<unsigned char>(bytes[5]) == 0);
 	CHECK(static_cast<unsigned char>(bytes[10]) == 54);
 	CHECK(static_cast<unsigned char>(bytes[18]) == 4);	// width
 	CHECK(static_cast<unsigned char>(bytes[22]) == 2);	// height

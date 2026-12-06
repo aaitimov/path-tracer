@@ -58,7 +58,6 @@ void buildCornellBox(Scene &scene)
 			.build();
 	scene.addObject(std::move(tallBlock));
 
-	Color yellowEmission(1.0, 0.67, 0.21);
 	Material lightSourceMaterial = Material(Color(1.f, 1.f, 1.f), 1.0, 1);
 	std::unique_ptr<TriangleMesh> lightSourceShape =
 		TriangleMesh::Builder()

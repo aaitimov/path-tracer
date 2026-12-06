@@ -7,6 +7,7 @@ add_executable(unit_tests
   render_test.cpp
   sample_test.cpp
   triangle_test.cpp
+  vec3_test.cpp
 )
 target_link_libraries(unit_tests PRIVATE pathtracer_core doctest::doctest)
 
