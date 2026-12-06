@@ -10,12 +10,10 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-# Match the original makefile's optimisation level for release builds.
-set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")
-
 find_package(Threads REQUIRED)
 
-# Core renderer logic, built as a static library so tests can link against it.
+# Core renderer logic, built as a static library (the executable links it now;
+# tests will link it once they are added).
 add_library(pathtracer_core STATIC
   src/camera.cpp
   src/color.cpp
@@ -30,6 +28,9 @@ add_library(pathtracer_core STATIC
 )
 target_include_directories(pathtracer_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(pathtracer_core PUBLIC Threads::Threads)
+# Match the old makefile's -O2 for Release. CMake's default Release flags
+# (-O3 -DNDEBUG) are left in place, so user-supplied flags still apply.
+target_compile_options(pathtracer_core PUBLIC "$<$<CONFIG:Release>:-O2>")
 
 # The renderer executable.
 add_executable(path-tracer src/main.cpp)
