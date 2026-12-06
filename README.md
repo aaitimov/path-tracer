@@ -1,0 +1,35 @@
+# path-tracing
+
+A small C++17 Monte Carlo path tracer. It renders a Cornell box (hard-coded in `src/main.cpp`) to a BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
+
+## Build
+
+Requires CMake 3.16+ and a C++17 compiler.
+
+```sh
+cmake -B build
+cmake --build build
+```
+
+`cmake -B build -DCMAKE_BUILD_TYPE=Debug` gives a debug build; the default is Release.
+
+## Run
+
+```sh
+./build/path-tracer
+```
+
+The program asks for the number of samples per pixel on stdin (e.g. `64`; more samples means less noise and a longer render). It writes a timestamped 512x512 `image DD-MM-YYYY HH-MM.bmp` to the current directory.
+
+## Current state
+
+- Triangle meshes only, brute-force intersection (no BVH yet)
+- Diffuse and perfect-mirror materials
+- Scene, camera and resolution are hard-coded
+- No tests yet
+
+Planned work (build tooling, tests, glm, scene files, acceleration structures, more materials, GPU) is tracked in GitHub issues.
+
+## Contributing
+
+Short-lived branches prefixed `feat/`, `bug/`, `test/` or `chore/`, off `main`. Open a PR; `main` only accepts squash merges.
