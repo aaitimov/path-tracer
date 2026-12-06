@@ -28,7 +28,7 @@ cmake -B build -DPT_CLANG_TIDY=ON   # runs clang-tidy during the build
 clang-format -i src/*.cpp src/*.h tests/*.cpp
 ```
 
-Optionally install the git hooks (clang-format on staged C++ files plus basic hygiene checks):
+Optionally install the git hooks (a pinned clang-format on staged C++ files plus basic hygiene checks; pre-commit downloads clang-format itself, nothing else to install):
 
 ```sh
 pip install pre-commit   # or: brew install pre-commit

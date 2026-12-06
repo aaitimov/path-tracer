@@ -6,10 +6,8 @@ repos:
       - id: check-yaml
       - id: check-added-large-files
       - id: end-of-file-fixer
-  - repo: local
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v23.1.5
     hooks:
       - id: clang-format
-        name: clang-format
-        entry: clang-format -i
-        language: system
-        files: \.(cpp|h)$
+        types_or: [c, c++]
