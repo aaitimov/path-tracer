@@ -14,6 +14,12 @@ struct BRDFSample
 		: reflected(reflected), brdf(brdf), pdf(pdf) {};
 };
 
+/* Samples the diffuse lobe: cosine-weighted direction about the normal. */
+BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const Ray &ray, const Vec3f &intersectionPoint, const Vec3f &normal);
+
+/* Perfect mirror reflection of the ray about the normal (the normal must face the ray). */
+BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Vec3f &intersectionPoint, const Vec3f &normal);
+
 class Renderer
 {
 protected:
