@@ -55,6 +55,10 @@ Color PointLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, 
 		return Color();
 	}
 	float r2 = lengthSquared(m_point - surfacePoint);
+	if (r2 < 1e-12f)
+	{
+		return Color(); // the shaded point is at the light: the 1/r^2 falloff would be infinite
+	}
 	return m_emissiveColor * m_intensity * M_1_PI / (4 * r2);
 }
 
