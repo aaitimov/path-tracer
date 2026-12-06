@@ -5,7 +5,9 @@
 #include "sample.h"
 #include "material.h"
 
-Material::Material() : m_color(0, 0, 0), m_kd(1.0), m_ks(0.0), m_n(1) {}
+Material::Material() : m_color(0, 0, 0), m_kd(1.0), m_ks(0.0), m_n(1)
+{
+}
 
 Material::Material(const Color &color, float kd, unsigned n)
 	: m_color(color),

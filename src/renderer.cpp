@@ -22,7 +22,9 @@ BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Ve
 }
 
 Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
-	: m_image(std::make_unique<Image>(camera.getWidth(), camera.getHeight())), m_camera(camera), m_scene(std::move(scene)) {}
+	: m_image(std::make_unique<Image>(camera.getWidth(), camera.getHeight())), m_camera(camera), m_scene(std::move(scene))
+{
+}
 
 void Renderer::render(unsigned nSamples)
 {

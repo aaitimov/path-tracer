@@ -25,6 +25,6 @@ public:
 	float getKd() const;
 
 	float getKs() const;
-	
+
 	unsigned getN() const;
 };

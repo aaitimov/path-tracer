@@ -16,7 +16,7 @@ Vec3f uniformHemisphereSample(float u1, float u2)
 }
 
 /*
-Implementation of this is based on the description from the book by 
+Implementation of this is based on the description from the book by
 Matt Pharr and Greg Humphreys "Physically based rendering", 2010, page 668.
 */
 Vec3f cosineWeightedHemisphereSample(float u1, float u2)

@@ -35,7 +35,7 @@ public:
 
 	float area() const;
 
-	Vec3f samplePoint(Vec3f& normal) const;
+	Vec3f samplePoint(Vec3f &normal) const;
 };
 
 struct Intersection
@@ -46,21 +46,25 @@ struct Intersection
 	Color emission;
 
 	Intersection(float t, const Triangle &object, const Vec3f &normal)
-			: t(t), object(object), normal(normal) {}
+		: t(t), object(object), normal(normal)
+	{
+	}
 };
 
 class TriangleMesh
 {
 private:
 	std::vector<Triangle> m_triangles;
-	TriangleMesh() {}
+	TriangleMesh()
+	{
+	}
 
 public:
 	class Builder;
 
 	std::optional<Intersection> getIntersection(const Ray &r) const;
 
-	Vec3f samplePoint(Vec3f& normal) const;
+	Vec3f samplePoint(Vec3f &normal) const;
 
 	float area() const;
 };

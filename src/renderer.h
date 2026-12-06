@@ -11,7 +11,7 @@ struct BRDFSample
 	float pdf;
 
 	BRDFSample(const Ray &reflected, const Color &brdf, float pdf)
-			: reflected(reflected), brdf(brdf), pdf(pdf){};
+		: reflected(reflected), brdf(brdf), pdf(pdf) {};
 };
 
 class Renderer

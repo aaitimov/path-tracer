@@ -12,7 +12,7 @@ Triangle::Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, const Materia
 }
 
 /*
-	Implementation of Möller-Trumbore intersection algorithm. For details, refer to the article 
+	Implementation of Möller-Trumbore intersection algorithm. For details, refer to the article
 	by Tomas Möller and Ben Trumbore, "Fast, Minimum Storage Ray/Triangle Intersection",
 	1997.
 */
@@ -67,7 +67,7 @@ float Triangle::area() const
 	return cross(m_e1, m_e2).magnitude() * 0.5;
 }
 
-Vec3f Triangle::samplePoint(Vec3f& normal) const
+Vec3f Triangle::samplePoint(Vec3f &normal) const
 {
 	normal = m_normal;
 
@@ -108,7 +108,7 @@ std::optional<Intersection> TriangleMesh::getIntersection(const Ray &r) const
 	return firstHit;
 }
 
-Vec3f TriangleMesh::samplePoint(Vec3f& normal) const
+Vec3f TriangleMesh::samplePoint(Vec3f &normal) const
 {
 	Random rng;
 	auto face = m_triangles[rng.nextInt(0, m_triangles.size() - 1)];

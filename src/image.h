@@ -6,23 +6,23 @@
 class Image
 {
 private:
-  unsigned m_width, m_height;
-  Color *m_values;
+	unsigned m_width, m_height;
+	Color *m_values;
 
 public:
-  Image(unsigned width, unsigned height);
-  
-  ~Image();
+	Image(unsigned width, unsigned height);
 
-  const Color &at(unsigned x, unsigned y) const;
+	~Image();
 
-  void setColor(unsigned x, unsigned y, Color c);
+	const Color &at(unsigned x, unsigned y) const;
 
-  unsigned getWidth() const;
+	void setColor(unsigned x, unsigned y, Color c);
 
-  unsigned getHeight() const;
+	unsigned getWidth() const;
 
-  void forEach(std::function<void(unsigned, unsigned)> callback) const;
+	unsigned getHeight() const;
+
+	void forEach(std::function<void(unsigned, unsigned)> callback) const;
 };
 
 void encodeBmp(const Image &image, std::ostream &out);

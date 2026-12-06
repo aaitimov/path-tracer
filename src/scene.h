@@ -16,7 +16,7 @@ private:
 	std::vector<std::unique_ptr<Light>> m_lights;
 
 public:
-	Scene(){};
+	Scene() {};
 
 	void addObject(std::unique_ptr<TriangleMesh> objectPtr);
 
