@@ -18,7 +18,7 @@ Triangle::Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, const Materia
 */
 std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 {
-	Vec3 p = cross(ray.direction, m_e2);
+	Vec3f p = cross(ray.direction, m_e2);
 	float det = dot(m_e1, p);
 
 	if (abs(det) < 0)
@@ -26,7 +26,7 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 		return std::nullopt;
 	}
 
-	Vec3 t = ray.origin - m_a;
+	Vec3f t = ray.origin - m_a;
 	float u = dot(t, p) / det;
 
 	if (u < 0 || u > 1)
@@ -34,7 +34,7 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 		return std::nullopt;
 	}
 
-	Vec3 q = cross(t, m_e1);
+	Vec3f q = cross(t, m_e1);
 	float v = dot(ray.direction, q) / det;
 
 	if (v < 0 || u + v > 1)
@@ -64,7 +64,7 @@ const Material &Triangle::getMaterial() const
 
 float Triangle::area() const
 {
-	return cross(m_e1, m_e2).magnitude() * 0.5;
+	return glm::length(cross(m_e1, m_e2)) * 0.5f;
 }
 
 Vec3f Triangle::samplePoint(Vec3f &normal) const

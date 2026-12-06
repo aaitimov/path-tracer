@@ -43,6 +43,8 @@ add_library(pathtracer_core STATIC
 )
 target_include_directories(pathtracer_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm)
+# Zero-initialise glm vectors, as the previous hand-written Vec3 did.
+target_compile_definitions(pathtracer_core PUBLIC GLM_FORCE_CTOR_INIT)
 # Match the old makefile's -O2 for Release. CMake's default Release flags
 # (-O3 -DNDEBUG) are left in place, so user-supplied flags still apply.
 target_compile_options(pathtracer_core PUBLIC "$<$<CONFIG:Release>:-O2>")

@@ -17,7 +17,7 @@ BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const
 
 BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Vec3f &intersectionPoint, const Vec3f &normal)
 {
-	Ray reflected(intersectionPoint, normalize(ray.direction - normal * std::pow(dot(normal, ray.direction), material.getN()) * 2));
+	Ray reflected(intersectionPoint, normalize(ray.direction - normal * std::pow(dot(normal, ray.direction), static_cast<float>(material.getN())) * 2.f));
 	return BRDFSample(reflected, material.getColor() / dot(reflected.direction, normal), material.getKs());
 }
 

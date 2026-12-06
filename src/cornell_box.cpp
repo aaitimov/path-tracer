@@ -68,7 +68,7 @@ void buildCornellBox(Scene &scene)
 	scene.addObject(std::move(walls));
 
 	// Vec3f lightPoint(278.f, 548.5f, 279.5f);
-	// float intensity = (lightPoint - Vec3f(278.f, 0, 279.5f)).norm();
+	// float intensity = lengthSquared(lightPoint - Vec3f(278.f, 0, 279.5f));
 	// scene.addLightSource(std::unique_ptr<Light>(new PointLight(lightPoint, Color(1.0f, 1.0f, 1.0f), intensity)));
 
 	scene.addLightSource(std::unique_ptr<Light>(new AreaLight(std::move(lightSourceShape), Color(1.f, 1.f, 1.f) * 10)));
