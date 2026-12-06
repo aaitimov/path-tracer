@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include <optional>
+#include <vector>
 #include "material.h"
 #include "geometry.h"
 
