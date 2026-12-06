@@ -43,11 +43,11 @@ Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.
 
 ## Code review on PRs
 
-Every PR gets a review by a sub-agent (the code review skill; in Claude Code, `/review <PR#>`) before it is merged. Publish the result on the PR:
+Every PR gets a review by a sub-agent (the code review skill; in Claude Code, `/review <PR#>`) before it is merged. Publish the result on the PR, in this order:
 
-1. One comment containing only the findings, starting with `**Code reviewer agent (<model name>)**`.
-2. A separate comment with the author's reply (what was fixed, what was not and why), starting with `**<model name>**`.
+1. A comment containing only the findings, starting with `**Code reviewer agent (<model name>)**`, where `<model name>` is the model that ran the review sub-agent.
+2. Fix valid findings in a follow-up commit on the same branch.
+3. A separate comment with the author's reply (what was fixed, what was not and why), starting with `**<model name>**`, where `<model name>` is the model that wrote the fixes and the reply.
+4. Squash-merge once CI is green.
 
-`<model name>` is the name of the model that actually wrote the review or the reply, properly capitalised, e.g. `Claude Sonnet 5.5` (an example only: use whichever model you are, and do not copy a name from an earlier comment or session).
-
-Fix valid findings in a follow-up commit on the same branch, then squash-merge.
+Take `<model name>` from your own system context (the model line your harness gives you), properly capitalised as a product name. Never copy a model name from an earlier comment, a previous session or this file, because it changes when the model does.
