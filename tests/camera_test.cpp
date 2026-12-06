@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <stdexcept>
 
 #include "camera.h"
 #include "cornell_box.h"
@@ -108,4 +109,38 @@ TEST_CASE("camera rays match the pinhole model for arbitrary camera placements")
 			CHECK(ray.direction.z == doctest::Approx(expected.z).epsilon(1e-3).scale(1.0));
 		}
 	}
+}
+
+TEST_CASE("camera rays match the pinhole model for other fields of view and aspect ratios")
+{
+	const Vec3f position(1.f, 2.f, 3.f), target(-4.f, 0.5f, 9.f), up(0.f, 1.f, 0.f);
+	const struct
+	{
+		float fov;
+		unsigned w, h;
+	} configs[] = {{90.f, 30, 60}, {20.f, 100, 25}, {120.f, 17, 17}};
+	for (const auto &c : configs)
+	{
+		Camera camera(position, target, up, c.fov, c.w, c.h);
+		for (float px : {0.f, c.w / 2.f, c.w - 1.f})
+		{
+			for (float py : {0.f, c.h / 3.f, c.h - 1.f})
+			{
+				Ray ray = camera.generateRay(px, py);
+				Vec3f expected = expectedDirection(position, target, up, c.fov, c.w, c.h, px, py);
+				CHECK(ray.origin.x == doctest::Approx(position.x));
+				CHECK(lengthSquared(ray.direction) == doctest::Approx(1.f).epsilon(1e-4));
+				CHECK(dot(ray.direction, expected) == doctest::Approx(1.f).epsilon(1e-4));
+			}
+		}
+	}
+}
+
+TEST_CASE("degenerate camera setups are rejected")
+{
+	const Vec3f up(0.f, 1.f, 0.f);
+	CHECK_THROWS_AS(Camera(Vec3f(1.f, 1.f, 1.f), Vec3f(1.f, 1.f, 1.f), up, 40.f, 8, 8), std::invalid_argument);
+	CHECK_THROWS_AS(Camera(Vec3f(0.f, 5.f, 0.f), Vec3f(0.f, 0.f, 0.f), up, 40.f, 8, 8), std::invalid_argument); // looking straight down
+	CHECK_THROWS_AS(Camera(Vec3f(0.f, 0.f, 5.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 0.f), 40.f, 8, 8), std::invalid_argument);
+	CHECK_NOTHROW(Camera(Vec3f(0.f, 5.f, 0.1f), Vec3f(0.f, 0.f, 0.f), up, 40.f, 8, 8)); // nearly vertical is fine
 }
