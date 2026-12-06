@@ -1,0 +1,10 @@
+# Matches the existing code: Allman braces, tab indentation, right-aligned pointers.
+BasedOnStyle: Microsoft
+UseTab: Always
+IndentWidth: 4
+TabWidth: 4
+PointerAlignment: Right
+DerivePointerAlignment: false
+# The hard-coded scene builder has long one-line triangle definitions; don't reflow them.
+ColumnLimit: 0
+SortIncludes: Never
