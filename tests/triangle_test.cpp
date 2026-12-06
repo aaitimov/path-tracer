@@ -116,3 +116,35 @@ TEST_CASE("a slightly oblique ray still hits")
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(2.f).epsilon(1e-3));
 }
+
+TEST_CASE("the intersection normal always faces the incoming ray")
+{
+	Triangle t = makeTriangle(); // geometric normal is +z
+	auto front = t.getIntersection(Ray(Vec3f(0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, -1.f)));
+	REQUIRE(front.has_value());
+	CHECK(dot(front->normal, Vec3f(0.f, 0.f, -1.f)) < 0.f);
+	CHECK(front->normal.z == doctest::Approx(1.f));
+
+	// Hit from behind: the shading normal must flip so that bounces leave on the ray's side.
+	auto back = t.getIntersection(Ray(Vec3f(0.5f, 0.5f, -3.f), Vec3f(0.f, 0.f, 1.f)));
+	REQUIRE(back.has_value());
+	CHECK(dot(back->normal, Vec3f(0.f, 0.f, 1.f)) < 0.f);
+	CHECK(back->normal.z == doctest::Approx(-1.f));
+}
+
+TEST_CASE("every face of a closed box shades from the side the ray arrives on")
+{
+	// Faces with arbitrary winding, as in the hard-coded scene: orientation must not matter.
+	Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	auto mesh = TriangleMesh::Builder()
+					.addTriangle(Vec3f(-1.f, -1.f, 1.f), Vec3f(1.f, -1.f, 1.f), Vec3f(0.f, 1.f, 1.f), m)	// normal +z
+					.addTriangle(Vec3f(-1.f, -1.f, -1.f), Vec3f(0.f, 1.f, -1.f), Vec3f(1.f, -1.f, -1.f), m) // normal -z (opposite winding)
+					.build();
+	for (float z : {5.f, -5.f})
+	{
+		Vec3f dir(0.f, 0.f, z > 0 ? -1.f : 1.f);
+		auto hit = mesh->getIntersection(Ray(Vec3f(0.f, 0.f, z), dir));
+		REQUIRE(hit.has_value());
+		CHECK(dot(hit->normal, dir) < 0.f);
+	}
+}
