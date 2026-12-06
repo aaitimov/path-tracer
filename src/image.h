@@ -5,11 +5,11 @@
 
 class Image
 {
-  private:
+private:
 	unsigned m_width, m_height;
 	Color *m_values;
 
-  public:
+public:
 	Image(unsigned width, unsigned height);
 
 	~Image();

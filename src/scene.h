@@ -11,11 +11,11 @@ class Light;
 
 class Scene
 {
-  private:
+private:
 	std::vector<std::unique_ptr<TriangleMesh>> m_objects;
 	std::vector<std::unique_ptr<Light>> m_lights;
 
-  public:
+public:
 	Scene() {};
 
 	void addObject(std::unique_ptr<TriangleMesh> objectPtr);

@@ -5,7 +5,7 @@
 template <typename T>
 class Vec3
 {
-  public:
+public:
 	T x;
 	T y;
 	T z;

@@ -3,7 +3,7 @@
 
 class Camera
 {
-  private:
+private:
 	Vec3f m_position;
 	Vec3f m_forward;
 	Vec3f m_up;
@@ -13,7 +13,7 @@ class Camera
 	float m_fov;
 	float m_aspectRatio;
 
-  public:
+public:
 	Camera(Vec3f position, Vec3f target, Vec3f up, float fov, unsigned width, unsigned height);
 
 	Ray generateRay(float x, float y) const;
