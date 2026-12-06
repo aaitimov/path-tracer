@@ -1,0 +1,90 @@
+#include <doctest/doctest.h>
+
+#include "geometry.h"
+#include "material.h"
+#include "objects.h"
+#include "random.h"
+
+namespace
+{
+// Right triangle in the z = 0 plane with legs of length 2 (area 2), counter-clockwise seen from +z.
+Triangle makeTriangle()
+{
+	return Triangle(Vec3f(0.f, 0.f, 0.f), Vec3f(2.f, 0.f, 0.f), Vec3f(0.f, 2.f, 0.f), Material(Color(1.f, 1.f, 1.f), 1.f, 1));
+}
+} // namespace
+
+TEST_CASE("triangle area and normal")
+{
+	Triangle t = makeTriangle();
+	CHECK(t.area() == doctest::Approx(2.f));
+	CHECK(t.getNormal().x == doctest::Approx(0.f));
+	CHECK(t.getNormal().y == doctest::Approx(0.f));
+	CHECK(t.getNormal().z == doctest::Approx(1.f));
+}
+
+TEST_CASE("ray hits the triangle at the expected distance")
+{
+	Triangle t = makeTriangle();
+	auto hit = t.getIntersection(Ray(Vec3f(0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, -1.f)));
+	REQUIRE(hit.has_value());
+	CHECK(hit->t == doctest::Approx(3.f));
+}
+
+TEST_CASE("ray hits from the back side as well")
+{
+	Triangle t = makeTriangle();
+	auto hit = t.getIntersection(Ray(Vec3f(0.5f, 0.5f, -2.f), Vec3f(0.f, 0.f, 1.f)));
+	REQUIRE(hit.has_value());
+	CHECK(hit->t == doctest::Approx(2.f));
+}
+
+TEST_CASE("ray misses outside the triangle")
+{
+	Triangle t = makeTriangle();
+	CHECK_FALSE(t.getIntersection(Ray(Vec3f(1.5f, 1.5f, 3.f), Vec3f(0.f, 0.f, -1.f))).has_value());
+	CHECK_FALSE(t.getIntersection(Ray(Vec3f(-0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, -1.f))).has_value());
+}
+
+TEST_CASE("ray pointing away from the triangle misses")
+{
+	Triangle t = makeTriangle();
+	CHECK_FALSE(t.getIntersection(Ray(Vec3f(0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, 1.f))).has_value());
+}
+
+TEST_CASE("ray parallel to the triangle plane misses")
+{
+	Triangle t = makeTriangle();
+	CHECK_FALSE(t.getIntersection(Ray(Vec3f(-1.f, 0.5f, 1.f), Vec3f(1.f, 0.f, 0.f))).has_value());
+	CHECK_FALSE(t.getIntersection(Ray(Vec3f(-1.f, 0.5f, 0.f), Vec3f(1.f, 0.f, 0.f))).has_value());
+}
+
+TEST_CASE("sampled points lie inside the triangle")
+{
+	Triangle t = makeTriangle();
+	Random rng;
+	rng.seed(3);
+	for (int i = 0; i < 1000; i++)
+	{
+		Vec3f normal;
+		Vec3f p = t.samplePoint(normal);
+		CHECK(p.z == doctest::Approx(0.f));
+		CHECK(p.x >= -1e-5f);
+		CHECK(p.y >= -1e-5f);
+		CHECK(p.x + p.y <= 2.f + 1e-5f);
+		CHECK(normal.z == doctest::Approx(1.f));
+	}
+}
+
+TEST_CASE("mesh intersection returns the nearest triangle")
+{
+	Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	auto mesh = TriangleMesh::Builder()
+					.addTriangle(Vec3f(0.f, 0.f, 0.f), Vec3f(2.f, 0.f, 0.f), Vec3f(0.f, 2.f, 0.f), m)
+					.addTriangle(Vec3f(0.f, 0.f, 1.f), Vec3f(2.f, 0.f, 1.f), Vec3f(0.f, 2.f, 1.f), m)
+					.build();
+	auto hit = mesh->getIntersection(Ray(Vec3f(0.5f, 0.5f, 5.f), Vec3f(0.f, 0.f, -1.f)));
+	REQUIRE(hit.has_value());
+	CHECK(hit->t == doctest::Approx(4.f));
+	CHECK(mesh->area() == doctest::Approx(4.f));
+}
