@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Generates scenes/teapot.obj: the Utah teapot (Martin Newell, 1975), tessellated from its 32 bicubic
 Bezier patches. The patch data below is the classic public dataset (the same one three.js and the
-Graphics Gems/SPD teapot code use); the tessellation here is our own.
+Graphics Gems/SPD teapot code use); the numbers were taken from three.js's TeapotGeometry.js (MIT,
+Copyright 2010-2026 three.js authors). The tessellation here is this project's own.
 
 Usage: scripts/make_teapot.py [segments] > scenes/teapot.obj
 

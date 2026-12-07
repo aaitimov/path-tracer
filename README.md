@@ -95,6 +95,22 @@ Planned work (an acceleration structure, more materials and light transport, a G
 
 [docs/techniques.md](docs/techniques.md) lists the techniques used (path tracing, next-event estimation, Russian roulette, BVH with the surface area heuristic, ...) and the planned ones (multiple importance sampling, GGX microfacets), with where each is in the code and the papers and book chapters to read.
 
+## Background
+
+This began as my final-year university project in 2016, a Metropolis Light Transport demo, and building it taught me a lot about global illumination and physically based rendering. A couple of years after graduating I picked it up again for fun and started changing the code, then put it down again because of time and the complexity of the project. AI assistance made it possible to pick it up once more: since December 2026 it has been reworked with [Claude Code](https://claude.com/claude-code) into the path tracer described above, in small pull requests that are reviewed before they are merged. The original MLT renderer was hosted on Bitbucket, which appears to have been deleted; the history in this repository starts in November 2018.
+
 ## Contributing
 
 Short-lived branches prefixed `feat/`, `bug/`, `test/` or `chore/`, off `main`. Open a PR; `main` only accepts squash merges.
+
+## License
+
+BSD 2-Clause, see [LICENSE](LICENSE). In short: you may use, modify and redistribute this code, but you must keep the copyright notice (Copyright (c) 2016-2026 Anuar Aitimov) in the source and in the documentation that comes with a binary.
+
+## Third-party notices
+
+The libraries are downloaded by CMake when you build; none of their code is stored in this repository. Their licences: [glm](https://github.com/g-truc/glm) (The Happy Bunny License or MIT), [CLI11](https://github.com/CLIUtils/CLI11) (BSD 3-Clause), [nlohmann/json](https://github.com/nlohmann/json) (MIT) and, for the tests only, [doctest](https://github.com/doctest/doctest) (MIT). If you distribute a binary built from this code, include their notices.
+
+- **Utah teapot.** The patch data is Martin Newell's (1975). The numbers in `scripts/make_teapot.py` were taken from three.js's `TeapotGeometry.js` (MIT, Copyright 2010-2026 three.js authors); the tessellation code is this project's own.
+- **Cornell box.** The scenes are hand-made reconstructions of the box introduced by Goral, Torrance, Greenberg and Battaile in "Modeling the Interaction of Light Between Diffuse Surfaces" (SIGGRAPH 1984), not the exact original data.
+- **PBRT.** Many techniques follow *Physically Based Rendering* (Pharr, Jakob, Humphreys). To the author's knowledge no code or text is taken from it; [docs/techniques.md](docs/techniques.md) lists what each technique is based on.
