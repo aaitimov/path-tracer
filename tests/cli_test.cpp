@@ -41,6 +41,7 @@ TEST_CASE("no arguments give the defaults and do not read stdin")
 	CHECK(r.options.width == 512);
 	CHECK(r.options.height == 512);
 	CHECK(r.options.output.empty());
+	CHECK(r.options.scene == "cornell");
 	CHECK_FALSE(r.options.seed.has_value());
 }
 
@@ -99,4 +100,16 @@ TEST_CASE("the limits themselves are accepted")
 	REQUIRE_FALSE(r.exitCode.has_value());
 	CHECK(r.options.samples == 1000000);
 	CHECK(r.options.height == 16384);
+}
+
+TEST_CASE("--scene accepts the known scenes and rejects others")
+{
+	ParseOutcome r = parse({"--scene", "cornell-mirror-spheres"});
+	REQUIRE_FALSE(r.exitCode.has_value());
+	CHECK(r.options.scene == "cornell-mirror-spheres");
+	CHECK_FALSE(parse({"--scene", "cornell"}).exitCode.has_value());
+	ParseOutcome bad = parse({"--scene", "nope"});
+	REQUIRE(bad.exitCode.has_value());
+	CHECK(*bad.exitCode != 0);
+	CHECK_FALSE(bad.err.empty());
 }
