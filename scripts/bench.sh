@@ -13,11 +13,18 @@ SAMPLES="${PT_BENCH_SAMPLES:-16}"
 SIZE="${PT_BENCH_SIZE:-256}"
 SEED=1
 
-OUT="$(mktemp -d)/bench.bmp"
+WORK="$(mktemp -d)"
+OUT="$WORK/bench.bmp"
+ERR="$WORK/stderr.txt"
 TIMEFORMAT=%R
 best=""
 for i in $(seq "$RUNS"); do
-	t=$( { time "$BIN" -s "$SAMPLES" --width "$SIZE" --height "$SIZE" --seed "$SEED" -o "$OUT" >/dev/null; } 2>&1 )
+	# The binary's own stderr goes to a file so only the output of `time` is captured.
+	if ! t=$( { time "$BIN" -s "$SAMPLES" --width "$SIZE" --height "$SIZE" --seed "$SEED" -o "$OUT" >/dev/null 2>"$ERR"; } 2>&1 ); then
+		echo "run $i failed:" >&2
+		cat "$ERR" >&2
+		exit 1
+	fi
 	echo "run $i: ${t}s"
 	if [ -z "$best" ] || [ "$(echo "$t < $best" | bc -l)" = 1 ]; then best="$t"; fi
 done
