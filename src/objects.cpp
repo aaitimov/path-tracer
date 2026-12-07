@@ -137,6 +137,7 @@ TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Point3f &v1, con
 {
 	m_mesh->m_triangles.emplace_back(v1, v2, v3, material);
 	m_mesh->m_area += m_mesh->m_triangles.back().area();
+	m_mesh->m_cumulativeArea.push_back(m_mesh->m_area);
 	return *this;
 }
 
@@ -188,8 +189,15 @@ bool TriangleMesh::occluded(const Ray &r, float tMin, float tMax) const
 
 Point3f TriangleMesh::samplePoint(Normal3f &normal) const
 {
-	const Triangle &face = m_triangles[rng::nextInt(0, m_triangles.size() - 1)];
-	return face.samplePoint(normal);
+	// A triangle with probability proportional to its area (pick a point of [0, total area) and
+	// find the triangle whose slice of the running total contains it), so that every point of the
+	// surface is equally likely and the pdf is 1 / area. A zero-area triangle has an empty slice
+	// and is never picked.
+	const float target = rng::nextFloat() * m_area;
+	const auto slice = std::upper_bound(m_cumulativeArea.begin(), m_cumulativeArea.end(), target);
+	const std::size_t index = std::min(static_cast<std::size_t>(slice - m_cumulativeArea.begin()),
+									   m_triangles.size() - 1);
+	return m_triangles[index].samplePoint(normal);
 }
 
 float TriangleMesh::area() const
