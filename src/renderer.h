@@ -19,7 +19,11 @@ public:
 	/* Adds `samples` more samples to every pixel; the image is the mean of all samples so far.
 	 * Every call draws new random numbers, so calling it again refines the image (an interactive
 	 * viewer does that pass after pass). For a given seed, the same sequence of calls gives a
-	 * bit-identical image. */
+	 * bit-identical image.
+	 *
+	 * Not thread-safe: call it from one thread at a time (it uses all cores itself). The image is a
+	 * float running mean, which stops improving at about 16 million samples per pixel (2^24, a
+	 * few weeks of one sample per pass in a viewer); the sample counter wraps at 4 billion. */
 	void render(unsigned samples);
 
 	/* Throws the image away and starts again from no samples, and from the first random stream:
