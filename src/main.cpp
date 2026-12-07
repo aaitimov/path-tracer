@@ -3,6 +3,7 @@
 #include <fstream>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <iomanip>
 #include "scene.h"
 #include "renderer.h"
@@ -34,6 +35,10 @@ LoadedScene loadScene(const std::string &name)
 		}
 		loaded.camera = cornellBoxCameraSettings();
 		return loaded;
+	}
+	if (!std::filesystem::exists(name))
+	{
+		throw std::runtime_error("Unknown scene '" + name + "': it is not a built-in scene (cornell, cornell-mirror-spheres) and no such file exists");
 	}
 	return loadSceneFile(name);
 }
