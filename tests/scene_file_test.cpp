@@ -100,6 +100,120 @@ TEST_CASE("scene file: an OBJ mesh, found relative to the base directory")
 	std::filesystem::remove_all(dir);
 }
 
+namespace
+{
+// Writes a two-quad OBJ (quad "left" at x in [-3, -1], quad "right" at x in [1, 3], both at z = 5, seen from -z)
+// and returns the directory. `usemtl` lines can be left out through the arguments.
+std::filesystem::path writeTwoQuadObj(const std::string &name, const std::string &beforeLeft, const std::string &beforeRight)
+{
+	const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("pt_scene_file_test_" + name);
+	std::filesystem::create_directories(dir);
+	std::ofstream obj(dir / "two.obj");
+	obj << "v -3 -1 5\nv -1 -1 5\nv -1 1 5\nv -3 1 5\nv 1 -1 5\nv 3 -1 5\nv 3 1 5\nv 1 1 5\n";
+	obj << beforeLeft << "f 1 2 3 4\n"
+		<< beforeRight << "f 5 6 7 8\n";
+	return dir;
+}
+
+const char *const kTwoMaterials = R"("materials": {"red": {"color": [1, 0, 0]}, "green": {"color": [0, 1, 0]}, "grey": {"color": [0.5, 0.5, 0.5]}})";
+
+std::string meshScene(const std::string &mesh)
+{
+	return scene(std::string(kTwoMaterials) + R"(, "meshes": [)" + mesh + "]");
+}
+
+float redOf(const LoadedScene &loaded, float x)
+{
+	auto hit = loaded.scene->intersect(Ray(Vec3f(x, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
+	REQUIRE(hit.has_value());
+	return loaded.scene->material(hit->material).color().r;
+}
+} // namespace
+
+TEST_CASE("scene file: OBJ materials map to scene materials by name")
+{
+	const auto dir = writeTwoQuadObj("map", "usemtl left_wall\n", "usemtl right_wall\n");
+	LoadedScene loaded = parse(meshScene(R"({"obj": "two.obj", "materials": {"left_wall": "red", "right_wall": "green"}})"), dir.string());
+	CHECK(redOf(loaded, -2.f) == 1.f);
+	CHECK(redOf(loaded, 2.f) == 0.f);
+	std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("scene file: the default material covers faces that are not mapped")
+{
+	const auto dir = writeTwoQuadObj("default", "usemtl left_wall\n", "usemtl other\n");
+	LoadedScene loaded = parse(meshScene(R"({"obj": "two.obj", "material": "grey", "materials": {"left_wall": "red"}})"), dir.string());
+	CHECK(redOf(loaded, -2.f) == 1.f); // mapped
+	CHECK(redOf(loaded, 2.f) == 0.5f); // "other" is not mapped: the default
+	std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("scene file: faces before any usemtl take the default material")
+{
+	const auto dir = writeTwoQuadObj("nofirst", "", "usemtl right_wall\n");
+	LoadedScene loaded = parse(meshScene(R"({"obj": "two.obj", "material": "grey", "materials": {"right_wall": "green"}})"), dir.string());
+	CHECK(redOf(loaded, -2.f) == 0.5f);
+	CHECK(redOf(loaded, 2.f) == 0.f);
+	std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("scene file: an OBJ without usemtl works as before, with a single material")
+{
+	const auto dir = writeTwoQuadObj("plain", "", "");
+	LoadedScene loaded = parse(meshScene(R"({"obj": "two.obj", "material": "red"})"), dir.string());
+	CHECK(redOf(loaded, -2.f) == 1.f);
+	CHECK(redOf(loaded, 2.f) == 1.f);
+	std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("scene file: OBJ material problems are errors that say what to fix")
+{
+	const auto dir = writeTwoQuadObj("errors", "usemtl left_wall\n", "usemtl right_wall\n");
+	const auto errorIn = [&](const std::string &mesh) {
+		try
+		{
+			parse(meshScene(mesh), dir.string());
+		}
+		catch (const std::runtime_error &e)
+		{
+			return std::string(e.what());
+		}
+		return std::string();
+	};
+	// A name with no mapping and no default.
+	CHECK(mentions(errorIn(R"({"obj": "two.obj", "materials": {"left_wall": "red"}})"), "\"right_wall\" is not in \"materials\""));
+	// A mapping for a name the OBJ does not use: lists the ones it does.
+	const std::string unused = errorIn(R"({"obj": "two.obj", "materials": {"left_wal": "red", "right_wall": "green"}})");
+	CHECK(mentions(unused, "no material named \"left_wal\""));
+	CHECK(mentions(unused, "left_wall, right_wall"));
+	// A mapping to a scene material that does not exist.
+	CHECK(mentions(errorIn(R"({"obj": "two.obj", "materials": {"left_wall": "nope", "right_wall": "red"}})"), "unknown material \"nope\""));
+	// "materials" only makes sense for an OBJ.
+	CHECK(mentions(errorIn(R"({"triangles": [[[0, 0, 1], [1, 0, 1], [0, 1, 1]]], "materials": {"a": "red"}})"), "only a mesh from an \"obj\""));
+	// Inline triangles still need "material".
+	CHECK(mentions(errorIn(R"({"triangles": [[[0, 0, 1], [1, 0, 1], [0, 1, 1]]]})"), "missing \"material\""));
+	std::filesystem::remove_all(dir);
+
+	const auto noUsemtl = writeTwoQuadObj("nousemtl", "", "");
+	try
+	{
+		parse(meshScene(R"({"obj": "two.obj"})"), noUsemtl.string());
+		FAIL("expected an exception");
+	}
+	catch (const std::runtime_error &e)
+	{
+		CHECK(mentions(e.what(), "before any usemtl"));
+	}
+	std::filesystem::remove_all(noUsemtl);
+}
+
+TEST_CASE("scene file: an area light has no material names to map")
+{
+	CHECK(mentions(errorOf(R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0]},
+		"lights": [{"type": "area", "emission": [1, 1, 1], "obj": "two.obj", "materials": {"a": "b"}}]})"),
+				   "unknown key \"materials\""));
+}
+
 TEST_CASE("scene file: an area light is an emitter that rays can hit")
 {
 	LoadedScene loaded = parse(R"({
