@@ -110,10 +110,17 @@ void buildCornellBoxMirrorSpheres(Scene &scene)
 	addWallsAndLight(scene);
 }
 
+CameraSettings cornellBoxCameraSettings()
+{
+	CameraSettings settings;
+	settings.position = Vec3f(278.0f, 273.0f, -800.0f);
+	settings.target = Vec3f(278.0f, 273.0f, 0.0f);
+	settings.up = Vec3f(0.0f, 1.0f, 0.0f);
+	settings.fov = 39.5f;
+	return settings;
+}
+
 Camera cornellBoxCamera(unsigned width, unsigned height)
 {
-	Vec3f position(278.0f, 273.0f, -800.0f);
-	Vec3f target = Vec3f(278.0f, 273.0f, 0.0f);
-	Vec3f up = Vec3f(0.0f, 1.0f, 0.0f);
-	return Camera(position, target, up, 39.5, width, height);
+	return cornellBoxCameraSettings().makeCamera(width, height);
 }

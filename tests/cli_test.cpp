@@ -102,14 +102,12 @@ TEST_CASE("the limits themselves are accepted")
 	CHECK(r.options.height == 16384);
 }
 
-TEST_CASE("--scene accepts the known scenes and rejects others")
+TEST_CASE("--scene takes a built-in name or a file path")
 {
 	ParseOutcome r = parse({"--scene", "cornell-mirror-spheres"});
 	REQUIRE_FALSE(r.exitCode.has_value());
 	CHECK(r.options.scene == "cornell-mirror-spheres");
-	CHECK_FALSE(parse({"--scene", "cornell"}).exitCode.has_value());
-	ParseOutcome bad = parse({"--scene", "nope"});
-	REQUIRE(bad.exitCode.has_value());
-	CHECK(*bad.exitCode != 0);
-	CHECK_FALSE(bad.err.empty());
+	r = parse({"--scene", "scenes/room.json"});
+	REQUIRE_FALSE(r.exitCode.has_value());
+	CHECK(r.options.scene == "scenes/room.json");
 }

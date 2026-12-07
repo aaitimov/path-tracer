@@ -12,7 +12,32 @@
 #include <string>
 #include "cornell_box.h"
 #include "cli.h"
+#include "scene_file.h"
 #include "random.h"
+
+namespace
+{
+/* `name` is a built-in scene, or else the path of a JSON scene file. */
+LoadedScene loadScene(const std::string &name)
+{
+	if (name == "cornell" || name == "cornell-mirror-spheres")
+	{
+		LoadedScene loaded;
+		loaded.scene = std::make_unique<Scene>();
+		if (name == "cornell")
+		{
+			buildCornellBox(*loaded.scene);
+		}
+		else
+		{
+			buildCornellBoxMirrorSpheres(*loaded.scene);
+		}
+		loaded.camera = cornellBoxCameraSettings();
+		return loaded;
+	}
+	return loadSceneFile(name);
+}
+} // namespace
 
 int main(int argc, char *argv[])
 {
@@ -29,18 +54,8 @@ int main(int argc, char *argv[])
 			Random::seed(*options.seed);
 		}
 
-		std::unique_ptr<Scene> scene = std::make_unique<Scene>();
-		if (options.scene == "cornell-mirror-spheres")
-		{
-			buildCornellBoxMirrorSpheres(*scene);
-		}
-		else
-		{
-			buildCornellBox(*scene);
-		}
-
-		Camera camera = cornellBoxCamera(options.width, options.height);
-		Renderer renderer(camera, std::move(scene));
+		LoadedScene loaded = loadScene(options.scene);
+		Renderer renderer(loaded.camera.makeCamera(options.width, options.height), std::move(loaded.scene));
 
 		auto begin = std::chrono::steady_clock::now();
 
