@@ -47,8 +47,9 @@ below, with code. "PBRT" in the lists means this book.
   Rendering" (1994); PBRT, the section on microfacet models. For efficient sampling of GGX: Heitz,
   "Sampling the GGX Distribution of Visible Normals" (JCGT 2018).
 - **Why not Phong.** The renderer's very first materials were Phong-style (a diffuse plus specular
-  blend). Phong is not physically based: it is not energy conserving in general and not
-  reciprocal. Microfacet models fix this. BSDF (BRDF plus transmission, for glass) is a later
+  blend). The plain Phong model is not physically based: it is not energy conserving and
+  not reciprocal in general (modified variants fix some of this). Microfacet models are built on
+  physical reasoning and avoid these problems. BSDF (BRDF plus transmission, for glass) is a later
   topic. Read: PBRT, the chapter on reflection models.
 
 ## Geometry and speed
