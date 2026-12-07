@@ -50,7 +50,7 @@ pre-commit install
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
-| `--scene NAME` | `cornell` | `cornell`, or `cornell-mirror-spheres` (the short box replaced by two mirror spheres) |
+| `--scene NAME_OR_PATH` | `cornell` | `cornell`, `cornell-mirror-spheres` (the short box replaced by two mirror spheres), or the path of a JSON scene file ([format](docs/scene-format.md)) |
 | `--seed N` | random | Same seed and options give a bit-identical image |
 
 ## Example renders
@@ -74,7 +74,7 @@ The same room with the short box replaced by two perfect mirror spheres (`--scen
 - Triangle meshes and analytic spheres, brute-force intersection (no BVH yet)
 - Diffuse and perfect-mirror materials (the `cornell-mirror-spheres` scene uses the mirror)
 - No multiple importance sampling (next-event estimation only)
-- Scene and camera are hard-coded (image size is a command-line option)
+- Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; the two Cornell box scenes are still built in C++ (image size is a command-line option)
 - Unit tests plus a statistical render regression test; renders with the same seed are reproducible
 
 Planned work (build tooling, tests, glm, scene files, acceleration structures, more materials, GPU) is tracked in GitHub issues.
