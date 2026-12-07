@@ -8,6 +8,7 @@
 #include "geometry.h"
 
 struct Intersection;
+class Light;
 
 /* Aligned to 16 bytes (80 bytes in all). Without it a triangle is 76 bytes, so consecutive
  * triangles straddle cache lines unevenly and the render was about 10% slower (scripts/bench.sh,
@@ -49,6 +50,11 @@ struct Intersection
 	MaterialId material;
 	Normal3f normal;
 	Color emission;
+	/* True if the ray hit the side of the surface that its winding normal faces. `normal` above
+	 * always faces the ray, whichever side that is. */
+	bool frontFace = true;
+	/* The light that was hit, if it emits towards the ray (set by Light::intersect). */
+	const Light *light = nullptr;
 
 	Intersection(float t, MaterialId material, const Normal3f &normal)
 		: t(t), material(material), normal(normal)

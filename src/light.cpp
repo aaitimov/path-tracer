@@ -1,4 +1,5 @@
 #include "light.h"
+#include <cmath>
 #include <stdexcept>
 
 AreaLight::AreaLight(std::unique_ptr<TriangleMesh> shape, const Color &emissiveColor)
@@ -26,7 +27,7 @@ Color AreaLight::sampleEmission(const Scene &scene, const Point3f &surfacePoint,
 		pdf = 0.f;
 		return Color();
 	}
-	pdf = lengthSquared(pointSample - surfacePoint) / (m_shape->area() * cosTheta);
+	pdf = pdfSolidAngle(surfacePoint, pointSample, lightNormal);
 
 	if (scene.isPointVisible(surfacePoint, pointSample))
 	{
@@ -38,11 +39,34 @@ Color AreaLight::sampleEmission(const Scene &scene, const Point3f &surfacePoint,
 std::optional<Intersection> AreaLight::intersect(const Ray &ray) const
 {
 	auto intersection = m_shape->intersect(ray);
-	if (intersection.has_value())
+	// Only the side the winding normal faces emits (see sampleEmission).
+	if (intersection.has_value() && intersection->frontFace)
 	{
 		intersection->emission = m_emissiveColor;
+		intersection->light = this;
 	}
 	return intersection;
+}
+
+bool AreaLight::isDelta() const
+{
+	return false;
+}
+
+float AreaLight::pdfSolidAngle(const Point3f &from, const Point3f &point,
+							   const Normal3f &normal) const
+{
+	// Points are picked uniformly by area (density 1 / area); converting to solid angle at `from`
+	// multiplies by distance^2 / cos, with cos the angle between the light's normal and the
+	// direction towards `from`.
+	const Vec3f toFrom = from - point;
+	const float distanceSquared = lengthSquared(toFrom);
+	const float cosTheta = dot(normal, toFrom) / std::sqrt(distanceSquared);
+	if (!(cosTheta > 0.f))
+	{
+		return 0.f;
+	}
+	return distanceSquared / (m_shape->area() * cosTheta);
 }
 
 bool AreaLight::allMaterialIdsValid(std::size_t materialCount) const
@@ -75,6 +99,16 @@ Color PointLight::sampleEmission(const Scene &scene, const Point3f &surfacePoint
 std::optional<Intersection> PointLight::intersect(const Ray &ray) const
 {
 	return std::nullopt;
+}
+
+bool PointLight::isDelta() const
+{
+	return true;
+}
+
+float PointLight::pdfSolidAngle(const Point3f &, const Point3f &, const Normal3f &) const
+{
+	return 0.f;
 }
 
 bool PointLight::allMaterialIdsValid(std::size_t) const

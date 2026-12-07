@@ -22,10 +22,17 @@ below, with code. "PBRT" in the lists means this book.
   compensate, so the result stays unbiased without tracing endless paths. `tracePath`
   ("Russian roulette"). Read: Arvo and Kirk, "Particle Transport and Image Synthesis" (SIGGRAPH
   1990); PBRT, the section on Russian roulette.
-- **Multiple importance sampling (MIS)** *(planned)*. Combine light sampling with sampling the
-  surface's BRDF so that whichever works better for a given case dominates. Needed for glossy
-  surfaces lit by small lights. Read: Veach and Guibas, "Optimally Combining Sampling Techniques
-  for Monte Carlo Rendering" (SIGGRAPH 1995); Veach's thesis, chapter 9; PBRT, the MIS section.
+- **Multiple importance sampling (MIS).** A light can be found two ways: by sampling a point on it
+  (next-event estimation) or by a bounce that happens to hit it. Each way is good where the other
+  is bad (a small light is found reliably by sampling it, a glossy surface sends its bounces in
+  the useful directions). Both contributions are added, each multiplied by a weight so that the
+  weights for the same direction sum to 1; the weight here is the power heuristic with exponent
+  2. `src/mis.h`; the two sides are in `tracePath` ("Light sampling" and the emission found by a
+  bounce), and `Light::pdfSolidAngle` gives the probability a light assigns to a direction. For
+  the diffuse materials of the current scenes it changes the average image by nothing and the
+  noise by very little; it matters for glossy surfaces. A point light cannot be hit by a bounce,
+  so it is not weighted. Read: Veach and Guibas, "Optimally Combining Sampling Techniques for
+  Monte Carlo Rendering" (SIGGRAPH 1995); Veach's thesis, chapter 9; PBRT, the MIS section.
 
 ## Materials
 
