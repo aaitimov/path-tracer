@@ -76,7 +76,6 @@ add_library(pathtracer_core STATIC
   src/scene.cpp
   src/scene_file.cpp
 )
-target_compile_definitions(pathtracer_core PRIVATE PT_SCENES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/scenes")
 target_include_directories(pathtracer_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm CLI11::CLI11 nlohmann_json::nlohmann_json)
 

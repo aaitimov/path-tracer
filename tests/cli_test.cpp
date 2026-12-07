@@ -41,7 +41,7 @@ TEST_CASE("no arguments give the defaults and do not read stdin")
 	CHECK(r.options.width == 512);
 	CHECK(r.options.height == 512);
 	CHECK(r.options.output.empty());
-	CHECK(r.options.scene == "cornell");
+	CHECK(r.options.scene == "scenes/cornell.json");
 	CHECK_FALSE(r.options.seed.has_value());
 }
 
@@ -102,12 +102,9 @@ TEST_CASE("the limits themselves are accepted")
 	CHECK(r.options.height == 16384);
 }
 
-TEST_CASE("--scene takes a built-in name or a file path")
+TEST_CASE("--scene takes a file path")
 {
-	ParseOutcome r = parse({"--scene", "cornell-mirror-spheres"});
+	ParseOutcome r = parse({"--scene", "scenes/cornell-mirror-spheres.json"});
 	REQUIRE_FALSE(r.exitCode.has_value());
-	CHECK(r.options.scene == "cornell-mirror-spheres");
-	r = parse({"--scene", "scenes/room.json"});
-	REQUIRE_FALSE(r.exitCode.has_value());
-	CHECK(r.options.scene == "scenes/room.json");
+	CHECK(r.options.scene == "scenes/cornell-mirror-spheres.json");
 }

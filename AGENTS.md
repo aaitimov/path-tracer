@@ -22,7 +22,7 @@ Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.
 
 ## Layout
 
-- `src/`: all code. `pathtracer_core` is a static library (everything except `main.cpp`); `main.cpp` holds the program flow; `cli.cpp` parses options (CLI11); `scene_file.cpp` loads JSON scenes (nlohmann/json, format in `docs/scene-format.md`) and `obj.cpp` parses OBJ meshes. `--scene NAME` loads `scenes/NAME.json` (the Cornell box scenes live there; `tests/test_scenes.h` loads them for the tests).
+- `src/`: all code. `pathtracer_core` is a static library (everything except `main.cpp`); `main.cpp` holds the program flow; `cli.cpp` parses options (CLI11); `scene_file.cpp` loads JSON scenes (nlohmann/json, format in `docs/scene-format.md`) and `obj.cpp` parses OBJ meshes. `--scene PATH` loads a JSON scene (default `scenes/cornell.json`, relative to the working directory; `tests/test_scenes.h` loads the Cornell scenes for the tests).
 - `tests/`: doctest unit tests, linked against `pathtracer_core`.
 - `.github/workflows/ci.yml`: lint, build + test (Ubuntu, macOS), clang-tidy.
 

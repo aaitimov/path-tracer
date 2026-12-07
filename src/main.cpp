@@ -29,7 +29,7 @@ int main(int argc, char *argv[])
 			Random::seed(*options.seed);
 		}
 
-		LoadedScene loaded = loadSceneFile(resolveSceneName(options.scene));
+		LoadedScene loaded = loadSceneFile(options.scene);
 		Renderer renderer(loaded.camera.makeCamera(options.width, options.height), std::move(loaded.scene));
 
 		auto begin = std::chrono::steady_clock::now();
