@@ -50,20 +50,20 @@ pre-commit install
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
-| `--scene NAME_OR_PATH` | `cornell` | A scene in `scenes/` by name (`cornell`, or `cornell-mirror-spheres` with the short box replaced by two mirror spheres), or the path of any JSON scene file ([format](docs/scene-format.md)) |
+| `--scene PATH` | `scenes/cornell.json` | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box and a version with two mirror spheres in place of the short box. The default is relative to the working directory, so run from the repository root or pass a path |
 | `--seed N` | random | Same seed and options give a bit-identical image |
 
 ## Example renders
 
 512x512 at 10 and 1000 samples per pixel on an Apple M1: 10 spp takes about 1 second, 1000 spp about 1.5 to 2 minutes.
 
-The default scene, a Cornell box (`--scene cornell`):
+The default scene, a Cornell box (`scenes/cornell.json`):
 
 | 10 spp | 1000 spp |
 | --- | --- |
 | ![Cornell box, 10 samples per pixel](docs/images/cornell-10spp.png) | ![Cornell box, 1000 samples per pixel](docs/images/cornell-1000spp.png) |
 
-The same room with the short box replaced by two perfect mirror spheres (`--scene cornell-mirror-spheres`). The spheres reflect the walls, the ceiling light and the open side of the box (the black patches):
+The same room with the short box replaced by two perfect mirror spheres (`--scene scenes/cornell-mirror-spheres.json`). The spheres reflect the walls, the ceiling light and the open side of the box (the black patches):
 
 | 10 spp | 1000 spp |
 | --- | --- |
@@ -72,7 +72,7 @@ The same room with the short box replaced by two perfect mirror spheres (`--scen
 ## Current state
 
 - Triangle meshes and analytic spheres, brute-force intersection (no BVH yet)
-- Diffuse and perfect-mirror materials (the `cornell-mirror-spheres` scene uses the mirror)
+- Diffuse and perfect-mirror materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
 - No multiple importance sampling (next-event estimation only)
 - Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; both Cornell box scenes are files in `scenes/` (image size is a command-line option)
 - Unit tests plus a statistical render regression test; renders with the same seed are reproducible
