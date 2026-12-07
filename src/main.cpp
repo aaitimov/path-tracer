@@ -2,6 +2,7 @@
 #include <iostream>
 #include <fstream>
 #include <chrono>
+#include <iomanip>
 #include "scene.h"
 #include "renderer.h"
 #include "camera.h"
@@ -33,13 +34,19 @@ int main(int argc, char *argv[])
 		Camera camera = cornellBoxCamera(options.width, options.height);
 		Renderer renderer(camera, std::move(scene));
 
-		auto begin = std::chrono::system_clock::now();
+		auto begin = std::chrono::steady_clock::now();
 
 		renderer.render(options.samples);
 
-		auto end = std::chrono::system_clock::now();
-		long timeElapsed = std::chrono::duration_cast<std::chrono::seconds>(end - begin).count();
-		std::cout << "Rendering took " << timeElapsed / 60 << " minutes and " << timeElapsed % 60 << " seconds." << '\n';
+		auto end = std::chrono::steady_clock::now();
+		double seconds = std::chrono::duration<double>(end - begin).count();
+		std::cout << "Rendering took ";
+		if (seconds >= 60.0)
+		{
+			std::cout << static_cast<long>(seconds) / 60 << " minutes and ";
+			seconds -= static_cast<double>(static_cast<long>(seconds) / 60 * 60);
+		}
+		std::cout << std::fixed << std::setprecision(2) << seconds << " seconds." << '\n';
 		std::cout << "Saving image..." << '\n';
 
 		std::string filename = options.output;
