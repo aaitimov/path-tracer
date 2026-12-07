@@ -14,15 +14,14 @@ float checkedKd(float kd)
 }
 } // namespace
 
-Material::Material() : m_color(0, 0, 0), m_kd(1.0), m_ks(0.0), m_n(1)
+Material::Material() : m_color(0, 0, 0), m_kd(1.0), m_ks(0.0)
 {
 }
 
-Material::Material(const Color &color, float kd, unsigned n)
+Material::Material(const Color &color, float kd)
 	: m_color(color),
 	  m_kd(checkedKd(kd)),
-	  m_ks(1.0f - kd),
-	  m_n(n)
+	  m_ks(1.0f - kd)
 {
 }
 const Color &Material::color() const
@@ -38,9 +37,4 @@ float Material::kd() const
 float Material::ks() const
 {
 	return m_ks;
-}
-
-unsigned Material::getN() const
-{
-	return m_n;
 }

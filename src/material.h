@@ -15,12 +15,11 @@ private:
 	Color m_color;
 	float m_kd;
 	float m_ks;
-	unsigned m_n;
 
 public:
 	Material();
 
-	Material(const Color &color, float kd, unsigned n);
+	Material(const Color &color, float kd);
 
 	Material(const Material &) = default;
 
@@ -29,6 +28,4 @@ public:
 	float kd() const;
 
 	float ks() const;
-
-	unsigned getN() const;
 };

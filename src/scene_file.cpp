@@ -95,23 +95,14 @@ using MaterialTable = std::map<std::string, MaterialId>;
 Material readMaterial(const json &value, const std::string &where)
 {
 	requireObject(value, where);
-	checkKeys(value, {"color", "kd", "n"}, where);
+	checkKeys(value, {"color", "kd"}, where);
 	const Color color = readColor(member(value, "color", where), where + ".color");
 	const float kd = value.contains("kd") ? readNumber(value["kd"], where + ".kd") : 1.f;
 	if (!(kd >= 0.f && kd <= 1.f))
 	{
 		fail(where + ".kd", "must be between 0 and 1");
 	}
-	unsigned n = 1;
-	if (value.contains("n"))
-	{
-		if (!value["n"].is_number_unsigned())
-		{
-			fail(where + ".n", "expected a non-negative integer");
-		}
-		n = value["n"].get<unsigned>();
-	}
-	return Material(color, kd, n);
+	return Material(color, kd);
 }
 
 MaterialId lookUpMaterial(const json &name, const MaterialTable &materials, const std::string &where)
@@ -241,7 +232,7 @@ void readLight(const json &value, Scene &scene, const MaterialTable &materials, 
 	if (type == "area")
 	{
 		// The emitting shape is a mesh; its surface is a plain white diffuse (what a ray that hits the light sees).
-		const MaterialId shapeMaterial = scene.addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f, 1));
+		const MaterialId shapeMaterial = scene.addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
 		const Color emission = readColor(member(value, "emission", where), where + ".emission");
 		scene.addLightSource(std::make_unique<AreaLight>(readMesh(value, materials, shapeMaterial, baseDir, where), emission));
 	}
