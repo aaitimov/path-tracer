@@ -7,7 +7,6 @@
 #include <map>
 #include <optional>
 #include <stdexcept>
-#include <vector>
 #include <nlohmann/json.hpp>
 #include "light.h"
 #include "obj.h"
