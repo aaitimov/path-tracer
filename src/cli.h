@@ -10,9 +10,9 @@ struct RenderOptions
 	unsigned samples = 64;
 	unsigned width = 512;
 	unsigned height = 512;
-	std::string scene = "scenes/cornell.json"; /* path of a JSON scene file */
-	std::string output;						   /* empty: a timestamped file name in the current directory */
-	std::optional<std::uint64_t> seed;		   /* unset: seeded from std::random_device */
+	std::string scene;				   /* path of a JSON scene file (required) */
+	std::string output;				   /* empty: a timestamped file name in the current directory */
+	std::optional<std::uint64_t> seed; /* unset: seeded from std::random_device */
 };
 
 /*

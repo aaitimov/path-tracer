@@ -38,8 +38,8 @@ pre-commit install
 ## Run
 
 ```sh
-./build/path-tracer --samples 64
-./build/path-tracer -s 1000 --width 800 --height 800 --seed 42 -o render.bmp
+./build/path-tracer --scene scenes/cornell.json --samples 64
+./build/path-tracer --scene scenes/cornell.json -s 1000 --width 800 --height 800 --seed 42 -o render.bmp
 ./build/path-tracer --help
 ```
 
@@ -50,7 +50,7 @@ pre-commit install
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
-| `--scene PATH` | `scenes/cornell.json` | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box and a version with two mirror spheres in place of the short box. The default is relative to the working directory, so run from the repository root or pass a path |
+| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box and a version with two mirror spheres in place of the short box |
 | `--seed N` | random | Same seed and options give a bit-identical image |
 
 ## Example renders

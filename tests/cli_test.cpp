@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -16,8 +17,13 @@ struct ParseOutcome
 	std::string err;
 };
 
+/* Parses `args`, adding a scene file argument first unless the test gives its own (--scene is required). */
 ParseOutcome parse(std::vector<std::string> args)
 {
+	if (std::find(args.begin(), args.end(), "--scene") == args.end() && std::find(args.begin(), args.end(), "--help") == args.end())
+	{
+		args.insert(args.begin(), {"--scene", "any.json"});
+	}
 	args.insert(args.begin(), "path-tracer");
 	std::vector<const char *> argv;
 	for (const std::string &a : args)
@@ -33,7 +39,7 @@ ParseOutcome parse(std::vector<std::string> args)
 }
 } // namespace
 
-TEST_CASE("no arguments give the defaults and do not read stdin")
+TEST_CASE("only the scene given: the other options have defaults and nothing is read from stdin")
 {
 	ParseOutcome r = parse({});
 	CHECK_FALSE(r.exitCode.has_value());
@@ -41,7 +47,7 @@ TEST_CASE("no arguments give the defaults and do not read stdin")
 	CHECK(r.options.width == 512);
 	CHECK(r.options.height == 512);
 	CHECK(r.options.output.empty());
-	CHECK(r.options.scene == "scenes/cornell.json");
+	CHECK(r.options.scene == "any.json");
 	CHECK_FALSE(r.options.seed.has_value());
 }
 
@@ -107,4 +113,30 @@ TEST_CASE("--scene takes a file path")
 	ParseOutcome r = parse({"--scene", "scenes/cornell-mirror-spheres.json"});
 	REQUIRE_FALSE(r.exitCode.has_value());
 	CHECK(r.options.scene == "scenes/cornell-mirror-spheres.json");
+}
+
+TEST_CASE("--scene is required")
+{
+	ParseOutcome r = parse({"--scene"}); // a missing value
+	CHECK(r.exitCode.has_value());
+
+	// No --scene at all: parse() would add one, so call the parser directly.
+	const char *argv[] = {"path-tracer", "--samples", "5"};
+	RenderOptions options;
+	std::ostringstream out, err;
+	const std::optional<int> code = parseCommandLine(3, argv, options, out, err);
+	REQUIRE(code.has_value());
+	CHECK(*code != 0);
+	CHECK(err.str().find("--scene") != std::string::npos);
+}
+
+TEST_CASE("--help works without --scene")
+{
+	const char *argv[] = {"path-tracer", "--help"};
+	RenderOptions options;
+	std::ostringstream out, err;
+	const std::optional<int> code = parseCommandLine(2, argv, options, out, err);
+	REQUIRE(code.has_value());
+	CHECK(*code == 0);
+	CHECK(out.str().find("--scene") != std::string::npos);
 }

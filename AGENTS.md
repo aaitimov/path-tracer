@@ -12,7 +12,7 @@ A small C++17 Monte Carlo path tracer. It renders JSON scene files (a Cornell bo
 cmake -B build                          # configure (fetches glm and doctest)
 cmake --build build                     # build
 ctest --test-dir build --output-on-failure   # run tests
-./build/path-tracer -s 16 -o /tmp/out.bmp   # render; see --help for all options (--seed gives reproducible output)
+./build/path-tracer --scene scenes/cornell.json -s 16 -o /tmp/out.bmp   # render; see --help for all options (--seed gives reproducible output)
 
 cmake -B build -DPT_CLANG_TIDY=ON -DCLANG_TIDY_EXE=clang-tidy-18   # clang-tidy build (warnings are errors); CI uses v18
 pre-commit run --all-files              # same lint job CI runs (pinned clang-format)
