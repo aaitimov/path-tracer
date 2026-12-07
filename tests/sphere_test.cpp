@@ -6,6 +6,7 @@
 #include "geometry.h"
 #include "material.h"
 #include "objects.h"
+#include "random.h"
 #include "scene.h"
 #include "sphere.h"
 
@@ -109,4 +110,38 @@ TEST_CASE("a sphere casts shadows")
 	CHECK_FALSE(scene->isPointVisible(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 10.f)));
 	CHECK(scene->isPointVisible(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 3.f)));
 	CHECK(scene->isPointVisible(Vec3f(3.f, 0.f, 0.f), Vec3f(3.f, 0.f, 10.f)));
+}
+
+TEST_CASE("rays leaving a sphere surface never hit the sphere again")
+{
+	// The renderer starts secondary rays 1e-3 off the surface, on the side the incoming ray came from.
+	// Check that float error at Cornell box scale (coordinates around 500) cannot make them re-hit.
+	const float radius = 55.f;
+	const float offset = 1e-3f;
+	const Vec3f center(240.f, 55.f, 225.f);
+	Sphere s(center, radius, mirror());
+	Random rng;
+	Random::seed(1234);
+
+	int tested = 0;
+	for (int i = 0; i < 20000; i++)
+	{
+		// A random point on the sphere and a random direction in the outward hemisphere.
+		Vec3f n = normalize(Vec3f(rng.nextFloat() - 0.5f, rng.nextFloat() - 0.5f, rng.nextFloat() - 0.5f));
+		if (!(glm::length(n) > 0.f))
+		{
+			continue;
+		}
+		Vec3f d = normalize(Vec3f(rng.nextFloat() - 0.5f, rng.nextFloat() - 0.5f, rng.nextFloat() - 0.5f));
+		if (dot(d, n) <= 0.f)
+		{
+			d = -d;
+		}
+		Vec3f origin = center + n * radius + n * offset;
+		CAPTURE(i);
+		CHECK_FALSE(s.getIntersection(Ray(origin, d)).has_value());
+		CHECK_FALSE(s.hasIntersection(Ray(origin, d), 1e-3f, 1e9f));
+		tested++;
+	}
+	CHECK(tested > 19000);
 }

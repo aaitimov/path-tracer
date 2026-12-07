@@ -35,7 +35,9 @@ public:
 struct Intersection
 {
 	float t;
-	const Material *material; /* the material of the surface that was hit; owned by the scene */
+	/* The material of the surface that was hit. Points into the scene, so it is valid only while the scene
+	 * is neither modified nor destroyed (a render only reads it). */
+	const Material *material;
 	Vec3f normal;
 	Color emission;
 
