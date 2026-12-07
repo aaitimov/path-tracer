@@ -13,26 +13,26 @@ struct Intersection;
 class alignas(16) Triangle
 {
 private:
-	Vec3f m_a;
-	Vec3f m_b;
-	Vec3f m_c;
-	Vec3f m_normal;
+	Point3f m_a;
+	Point3f m_b;
+	Point3f m_c;
+	Normal3f m_normal;
 	Vec3f m_e1;
 	Vec3f m_e2;
 	MaterialId m_material;
 
 public:
-	Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, MaterialId material);
+	Triangle(const Point3f &a, const Point3f &b, const Point3f &c, MaterialId material);
 
 	std::optional<Intersection> intersect(const Ray &r) const;
 
-	const Vec3f &normal() const;
+	const Normal3f &normal() const;
 
 	MaterialId material() const;
 
 	float area() const;
 
-	Vec3f samplePoint(Vec3f &normal) const;
+	Point3f samplePoint(Normal3f &normal) const;
 };
 
 struct Intersection
@@ -41,10 +41,10 @@ struct Intersection
 	/* The material of the surface that was hit: an index into the table of the scene that was queried
 	 * (Scene::material). */
 	MaterialId material;
-	Vec3f normal;
+	Normal3f normal;
 	Color emission;
 
-	Intersection(float t, MaterialId material, const Vec3f &normal)
+	Intersection(float t, MaterialId material, const Normal3f &normal)
 		: t(t), material(material), normal(normal)
 	{
 	}
@@ -54,13 +54,13 @@ struct Intersection
 class Sphere
 {
 private:
-	Vec3f m_center;
+	Point3f m_center;
 	float m_radius;
 	MaterialId m_material;
 
 public:
 	/* Throws std::invalid_argument unless the radius is positive and finite. */
-	Sphere(const Vec3f &center, float radius, MaterialId material);
+	Sphere(const Point3f &center, float radius, MaterialId material);
 
 	/* The nearest hit with t > 0. The normal faces the ray. */
 	std::optional<Intersection> intersect(const Ray &ray) const;
@@ -90,7 +90,7 @@ public:
 	/* Shadow-ray query: true if any triangle is hit with tMin < t < tMax. Stops at the first such hit. */
 	bool occluded(const Ray &r, float tMin, float tMax) const;
 
-	Vec3f samplePoint(Vec3f &normal) const;
+	Point3f samplePoint(Normal3f &normal) const;
 
 	float area() const;
 
@@ -105,7 +105,7 @@ private:
 	std::unique_ptr<TriangleMesh> m_mesh{new TriangleMesh};
 
 public:
-	TriangleMesh::Builder &addTriangle(const Vec3f &v1, const Vec3f &v2, const Vec3f &v3, MaterialId material);
+	TriangleMesh::Builder &addTriangle(const Point3f &v1, const Point3f &v2, const Point3f &v3, MaterialId material);
 
 	std::unique_ptr<TriangleMesh> build();
 };

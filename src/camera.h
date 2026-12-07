@@ -4,7 +4,7 @@
 class Camera
 {
 private:
-	Vec3f m_position;
+	Point3f m_position;
 	Vec3f m_forward;
 	Vec3f m_up;
 	Vec3f m_right;
@@ -15,7 +15,7 @@ private:
 	float m_tanHalfFov;
 
 public:
-	Camera(Vec3f position, Vec3f target, Vec3f up, float fov, unsigned width, unsigned height);
+	Camera(Point3f position, Point3f target, Vec3f up, float fov, unsigned width, unsigned height);
 
 	Ray generateRay(float x, float y) const;
 

@@ -17,7 +17,7 @@ constexpr float kSurfaceOffset = 1e-3f;
 constexpr unsigned kMaxPathDepth = 1000;
 } // namespace
 
-BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const Ray &ray, const Vec3f &intersectionPoint, const Vec3f &normal)
+BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const Ray &ray, const Point3f &intersectionPoint, const Normal3f &normal)
 {
 	Vec3f sample = cosineWeightedHemisphereSample(u1, u2);
 	Vec3f newDirection = sampleToWorldCoordinates(sample, normal);
@@ -26,7 +26,7 @@ BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const
 	return BRDFSample(reflected, material.color() / kPi, pdf);
 }
 
-BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Vec3f &intersectionPoint, const Vec3f &normal)
+BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Point3f &intersectionPoint, const Normal3f &normal)
 {
 	// Perfect mirror. The BRDF of a delta lobe is colour / |cos| so that the path tracer's
 	// brdf * |cos| / pdf weight is colour / ks; the cosine is clamped so a grazing hit cannot give an
@@ -83,8 +83,8 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		// The hit point pushed slightly off the surface, on the side the ray arrived from (the normal
 		// faces the ray). Secondary rays start here so float error cannot place their origin behind the
 		// surface and make them hit the surface they just left.
-		Vec3f intersectionPoint = ray.origin + ray.direction * intersection->t + intersection->normal * kSurfaceOffset;
-		const Vec3f &normal = intersection->normal;
+		Point3f intersectionPoint = ray.origin + ray.direction * intersection->t + intersection->normal * kSurfaceOffset;
+		const Normal3f &normal = intersection->normal;
 		const Material &material = m_scene->material(intersection->material);
 		const Color &objectColor = material.color();
 

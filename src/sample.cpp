@@ -32,7 +32,7 @@ Vec3f cosineWeightedHemisphereSample(float u1, float u2)
 	return Vec3f(x, y, z);
 }
 
-Vec3f sampleToWorldCoordinates(const Vec3f &sample, const Vec3f &normal)
+Vec3f sampleToWorldCoordinates(const Vec3f &sample, const Normal3f &normal)
 {
 	Vec3f xAxis, zAxis;
 	if (std::abs(normal.x) > std::abs(normal.y))
