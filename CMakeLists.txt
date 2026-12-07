@@ -49,6 +49,16 @@ set(CLI11_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(CLI11_INSTALL OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(CLI11)
 
+FetchContent_Declare(nlohmann_json
+  GIT_REPOSITORY https://github.com/nlohmann/json.git
+  GIT_TAG v3.11.3
+  GIT_SHALLOW TRUE
+  FIND_PACKAGE_ARGS NAMES nlohmann_json
+)
+set(JSON_BuildTests OFF CACHE INTERNAL "")
+set(JSON_Install OFF CACHE INTERNAL "")
+FetchContent_MakeAvailable(nlohmann_json)
+
 # Core renderer logic, built as a static library (the executable links it now;
 # tests will link it once they are added).
 add_library(pathtracer_core STATIC
@@ -65,9 +75,10 @@ add_library(pathtracer_core STATIC
   src/renderer.cpp
   src/sample.cpp
   src/scene.cpp
+  src/scene_file.cpp
 )
 target_include_directories(pathtracer_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm CLI11::CLI11)
+target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm CLI11::CLI11 nlohmann_json::nlohmann_json)
 
 # The renderer executable.
 add_executable(path-tracer src/main.cpp)

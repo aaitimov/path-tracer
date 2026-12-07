@@ -21,8 +21,7 @@ std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOpt
 	app.add_option("--height", options.height, "Image height in pixels")
 		->check(CLI::Range(1u, kMaxDimension))
 		->capture_default_str();
-	app.add_option("--scene", options.scene, "Scene to render")
-		->check(CLI::IsMember({"cornell", "cornell-mirror-spheres"}))
+	app.add_option("--scene", options.scene, "Built-in scene (cornell, cornell-mirror-spheres) or the path of a JSON scene file")
 		->capture_default_str();
 	app.add_option("-o,--output", options.output, "Output BMP path (default: 'image DD-MM-YYYY HH-MM.bmp' in the current directory)");
 	app.add_option("--seed", options.seed, "Random seed; the same seed gives a bit-identical image (default: random)");

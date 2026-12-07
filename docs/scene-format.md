@@ -1,0 +1,41 @@
+# Scene file format
+
+A scene is one JSON object. Render it with `path-tracer --scene path/to/scene.json`. The image size, sample
+count and seed come from the command line, not from the file. Unknown keys are errors, so a typo is caught
+instead of ignored. Every error names the file and the place in it (for example `room.json: spheres[1].material`).
+
+Vectors and colours are arrays of 3 numbers. Colour components must not be negative.
+
+```json
+{
+  "camera": {"position": [278, 273, -800], "target": [278, 273, 0], "up": [0, 1, 0], "fov": 39.5},
+  "materials": {
+    "white":  {"color": [1, 1, 1]},
+    "mirror": {"color": [0.95, 0.95, 0.95], "kd": 0}
+  },
+  "spheres": [{"center": [135, 55, 115], "radius": 55, "material": "mirror"}],
+  "meshes": [
+    {"obj": "box.obj", "material": "white", "scale": 100, "translate": [0, 0, 200]},
+    {"triangles": [[[0, 0, 0], [556, 0, 0], [556, 0, 559]]], "material": "white"}
+  ],
+  "lights": [
+    {"type": "area", "emission": [10, 10, 10], "triangles": [[[343, 548.8, 332], [213, 548.8, 332], [213, 548.8, 227]]]},
+    {"type": "point", "position": [278, 500, 279], "color": [1, 1, 1], "intensity": 90000}
+  ]
+}
+```
+
+## Keys
+
+- `camera` (required): `position`, `target`, `up` (default `[0, 1, 0]`), `fov` (vertical, degrees, in (0, 180), default 40).
+- `materials`: name to `{color, kd, n}`. `kd` in [0, 1] is the diffuse share (default 1); the rest, `1 - kd`, is a perfect mirror,
+  so `kd: 0` is a mirror. `n` is accepted for compatibility and unused (default 1).
+- `spheres`: `center`, `radius` (> 0), `material` (a name from `materials`).
+- `meshes`: either `obj` (a path, relative to the scene file) or `triangles` (a list of `[a, b, c]` vertex triples), plus `material`.
+  Optional `scale` (a number, or `[x, y, z]`) and `translate` are applied in that order. Winding does not matter; surfaces are two-sided.
+- `lights` (at least one is required), each with a `type`:
+  - `area`: a mesh (`obj` or `triangles`, with `scale` and `translate`) that emits `emission` on the side its normal faces.
+    The light emits toward the side from which its vertices appear counter-clockwise, so wind a ceiling light to face down; a light wound the wrong way leaves the scene dark.
+  - `point`: `position`, `intensity` (> 0), `color` (default white).
+
+OBJ files: `v` and `f` statements only (see `src/obj.h`); polygons are fan-triangulated.
