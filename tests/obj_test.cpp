@@ -1,0 +1,114 @@
+#include <doctest/doctest.h>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include "obj.h"
+
+namespace
+{
+ObjData parse(const std::string &text)
+{
+	std::istringstream in(text);
+	return parseObj(in, "test.obj");
+}
+
+std::string errorOf(const std::string &text)
+{
+	try
+	{
+		parse(text);
+	}
+	catch (const std::runtime_error &e)
+	{
+		return e.what();
+	}
+	return "";
+}
+} // namespace
+
+TEST_CASE("obj: a triangle")
+{
+	const ObjData d = parse("# comment\nv 0 0 0\nv 1 0 0\nv 0 1.5 -2\nf 1 2 3\n");
+	REQUIRE(d.positions.size() == 3);
+	CHECK(d.positions[2] == Vec3f(0.f, 1.5f, -2.f));
+	REQUIRE(d.triangles.size() == 1);
+	CHECK(d.triangles[0] == std::array<unsigned, 3>{0, 1, 2});
+}
+
+TEST_CASE("obj: corner formats v, v/vt, v//vn and v/vt/vn")
+{
+	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\nf 1 2 3\nf 1/1 2/1 3/1\nf 1//1 2//1 3//1\nf 1/1/1 2/1/1 3/1/1\n");
+	REQUIRE(d.triangles.size() == 4);
+	for (const auto &t : d.triangles)
+	{
+		CHECK(t == std::array<unsigned, 3>{0, 1, 2});
+	}
+}
+
+TEST_CASE("obj: a quad is fan-triangulated")
+{
+	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n");
+	REQUIRE(d.triangles.size() == 2);
+	CHECK(d.triangles[0] == std::array<unsigned, 3>{0, 1, 2});
+	CHECK(d.triangles[1] == std::array<unsigned, 3>{0, 2, 3});
+}
+
+TEST_CASE("obj: negative indices count back from the latest vertex")
+{
+	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\n");
+	REQUIRE(d.triangles.size() == 1);
+	CHECK(d.triangles[0] == std::array<unsigned, 3>{0, 1, 2});
+}
+
+TEST_CASE("obj: other statements, blank lines, CRLF and trailing comments are ignored")
+{
+	const ObjData d = parse("mtllib a.mtl\r\no thing\r\ng group\r\ns off\r\n\r\nv 0 0 0 # origin\r\nv 1 0 0\r\nv 0 1 0\r\nusemtl red\r\nf 1 2 3\r\n");
+	CHECK(d.positions.size() == 3);
+	CHECK(d.triangles.size() == 1);
+}
+
+TEST_CASE("obj: the optional w coordinate of a vertex is accepted")
+{
+	const ObjData d = parse("v 1 2 3 1.0\n");
+	REQUIRE(d.positions.size() == 1);
+	CHECK(d.positions[0] == Vec3f(1.f, 2.f, 3.f));
+}
+
+TEST_CASE("obj: errors name the source and the line")
+{
+	const std::string e = errorOf("v 0 0 0\nv 1 0\n");
+	CHECK(e.find("test.obj") != std::string::npos);
+	CHECK(e.find("line 2") != std::string::npos);
+}
+
+TEST_CASE("obj: malformed input is rejected")
+{
+	CHECK_FALSE(errorOf("v 0 0 x\n").empty());			 // not a number
+	CHECK_FALSE(errorOf("v 0 0 nan\n").empty());		 // not finite
+	CHECK_FALSE(errorOf("v 0 0 0 1 2\n").empty());		 // too many numbers
+	CHECK_FALSE(errorOf("v 0 0 0\nf 1 1\n").empty());	 // fewer than 3 corners
+	CHECK_FALSE(errorOf("v 0 0 0\nf 1 1 2\n").empty());	 // index past the last vertex
+	CHECK_FALSE(errorOf("v 0 0 0\nf 0 1 1\n").empty());	 // OBJ indices start at 1
+	CHECK_FALSE(errorOf("v 0 0 0\nf -2 1 1\n").empty()); // negative index before the first vertex
+	CHECK_FALSE(errorOf("v 0 0 0\nf 1 a 1\n").empty());	 // not an index
+	CHECK_FALSE(errorOf("v 0 0 0\nf /1 1 1\n").empty()); // empty position index
+	CHECK_FALSE(errorOf("v 0 0 0\nf 1 1 1x\n").empty()); // trailing characters
+}
+
+TEST_CASE("obj: a face may only use vertices defined before it")
+{
+	CHECK_FALSE(errorOf("f 1 2 3\nv 0 0 0\nv 1 0 0\nv 0 1 0\n").empty());
+}
+
+TEST_CASE("obj: a missing file is an error that names the path")
+{
+	try
+	{
+		loadObjFile("/nonexistent/dir/model.obj");
+		FAIL("expected an exception");
+	}
+	catch (const std::runtime_error &e)
+	{
+		CHECK(std::string(e.what()).find("/nonexistent/dir/model.obj") != std::string::npos);
+	}
+}
