@@ -27,9 +27,16 @@ Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
 
 void Renderer::render(unsigned nSamples)
 {
+	if (nSamples == 0)
+	{
+		return;
+	}
+	const unsigned before = m_samples;
+	const unsigned pass = m_passes;
 	m_image->forEach([&](unsigned x, unsigned y) {
-		// Seed per pixel so the result does not depend on which thread renders it, or when.
-		rng::seedForPixel(x, y);
+		// Seed per pixel and pass so the result does not depend on which thread renders it, or
+		// when, and so a later pass draws new numbers instead of repeating the first one's.
+		rng::seedForPixel(x, y, pass);
 		for (unsigned i = 1; i <= nSamples; i++)
 		{
 			// Sequenced explicitly: the evaluation order of function arguments is unspecified,
@@ -41,9 +48,35 @@ void Renderer::render(unsigned nSamples)
 			Ray ray = m_camera.generateRay(x + jitterX - 0.5f, y + jitterY - 0.5f);
 
 			Color c = tracePath(ray);
-			m_image->set(x, y, (m_image->at(x, y) * (i - 1) + c) / i);
+			// The running mean: this is sample number `before + i` of the pixel.
+			const unsigned n = before + i;
+			m_image->set(x, y, (m_image->at(x, y) * (n - 1) + c) / n);
 		}
 	});
+	m_samples += nSamples;
+	++m_passes;
+}
+
+void Renderer::reset()
+{
+	m_image->clear();
+	m_samples = 0;
+	m_passes = 0;
+}
+
+void Renderer::setCamera(const Camera &camera)
+{
+	m_camera = camera;
+	if (camera.width() != m_image->width() || camera.height() != m_image->height())
+	{
+		m_image = std::make_unique<Image>(camera.width(), camera.height());
+	}
+	reset();
+}
+
+unsigned Renderer::samples() const
+{
+	return m_samples;
 }
 
 // The techniques used here (path tracing, next-event estimation, Russian roulette) and what to read

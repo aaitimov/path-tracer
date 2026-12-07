@@ -28,6 +28,11 @@ unsigned Image::width() const
 	return m_width;
 }
 
+void Image::clear()
+{
+	std::fill(m_values.begin(), m_values.end(), Color(0.f, 0.f, 0.f));
+}
+
 unsigned Image::height() const
 {
 	return m_height;
