@@ -13,7 +13,7 @@ class Light;
 class Scene
 {
 private:
-	std::vector<std::unique_ptr<TriangleMesh>> m_objects;
+	std::vector<TriangleMesh> m_objects;
 	std::vector<Material> m_materials;
 	std::vector<Sphere> m_spheres;
 	std::vector<std::unique_ptr<Light>> m_lights;

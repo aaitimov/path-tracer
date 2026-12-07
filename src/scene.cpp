@@ -12,11 +12,15 @@ MaterialId Scene::addMaterial(const Material &material)
 
 void Scene::addObject(std::unique_ptr<TriangleMesh> objectPtr)
 {
+	if (objectPtr == nullptr)
+	{
+		throw std::invalid_argument("A null mesh cannot be added to the scene");
+	}
 	if (!objectPtr->allMaterialIdsValid(m_materials.size()))
 	{
 		throw std::invalid_argument("A mesh uses a material that is not in the scene");
 	}
-	m_objects.push_back(std::move(objectPtr));
+	m_objects.push_back(std::move(*objectPtr));
 }
 
 void Scene::addSphere(const Sphere &sphere)
@@ -49,9 +53,9 @@ std::optional<Intersection> Scene::getIntersection(const Ray &r) const
 			firstHit.emplace(intersection.value());
 		}
 	}
-	for (const auto &object : m_objects)
+	for (const TriangleMesh &object : m_objects)
 	{
-		auto intersection = object->getIntersection(r);
+		auto intersection = object.getIntersection(r);
 		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(intersection.value());
@@ -87,11 +91,11 @@ bool Scene::isPointVisible(const Vec3f &pointFrom, const Vec3f &point) const
 
 	Ray ray(pointFrom, toPoint / distance);
 	float maxT = distance - kShadowEpsilon;
-	for (const auto &object : m_objects)
+	for (const TriangleMesh &object : m_objects)
 	{
 		// Any hit will do (no nearest-hit search), and hits within epsilon of the start are the
 		// origin surface itself.
-		if (object->hasIntersection(ray, kShadowEpsilon, maxT))
+		if (object.hasIntersection(ray, kShadowEpsilon, maxT))
 		{
 			return false;
 		}
