@@ -27,3 +27,24 @@ TEST_CASE("Image::forEach visits every pixel exactly once, whatever the size")
 		}
 	}
 }
+
+TEST_CASE("a copied Image is independent of the original")
+{
+	// Image used to own a raw array with no copy rules, so a copy shared it and freed it twice.
+	Image original(4, 3);
+	original.setColor(2, 1, Color(0.25f, 0.5f, 0.75f));
+	{
+		Image copy = original;
+		CHECK(copy.getWidth() == 4);
+		CHECK(copy.getHeight() == 3);
+		CHECK(copy.at(2, 1).g == 0.5f);
+		copy.setColor(2, 1, Color(1.f, 1.f, 1.f));
+		CHECK(original.at(2, 1).g == 0.5f); // not shared
+	}
+	CHECK(original.at(2, 1).b == 0.75f); // still alive after the copy is gone
+
+	Image assigned(1, 1);
+	assigned = original;
+	CHECK(assigned.getWidth() == 4);
+	CHECK(assigned.at(2, 1).r == 0.25f);
+}
