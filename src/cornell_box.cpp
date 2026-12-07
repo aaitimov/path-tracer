@@ -4,15 +4,15 @@
 
 namespace
 {
-/* The material of both blocks. */
-Material blockMaterial()
+/* The white diffuse material of the blocks and of the back wall, floor and ceiling. */
+Material whiteDiffuse()
 {
 	return Material(Color(1.f, 1.f, 1.f), 1.f, 1);
 }
 
 void addShortBlock(Scene &scene)
 {
-	const Material blockMaterial = ::blockMaterial();
+	const Material blockMaterial = whiteDiffuse();
 	std::unique_ptr<TriangleMesh> shortBlock =
 		TriangleMesh::Builder()
 			.addTriangle(Vec3f(82.0f, 165.0f, 225.0f), Vec3f(240.0f, 165.0f, 272.0f), Vec3f(290.0f, 165.0f, 114.0f), blockMaterial)
@@ -31,7 +31,7 @@ void addShortBlock(Scene &scene)
 
 void addTallBlock(Scene &scene)
 {
-	const Material blockMaterial = ::blockMaterial();
+	const Material blockMaterial = whiteDiffuse();
 	std::unique_ptr<TriangleMesh> tallBlock =
 		TriangleMesh::Builder()
 			.addTriangle(Vec3f(423.0f, 330.0f, 247.0f), Vec3f(265.0f, 330.0f, 296.0f), Vec3f(314.0f, 330.0f, 456.0f), blockMaterial)
@@ -51,13 +51,11 @@ void addTallBlock(Scene &scene)
 /* The walls, floor, ceiling and the ceiling area light. */
 void addWallsAndLight(Scene &scene)
 {
-	Color white(1.f, 1.f, 1.f);
-
 	// Material leftWallMaterial(Color(0.75f, 0.25f, 0.25f), 1.f, 1);
 	// Material rightWallMaterial(Color(0.25f, 0.25f, 0.75f), 1.f, 1);
 	Material leftWallMaterial(Color(0.67f, 0.025f, 0.025f), 1.f, 1);
 	Material rightWallMaterial(Color(0.025f, 0.236f, 0.025f), 1.f, 1);
-	Material whiteMaterial(white, 1.0f, 1);
+	const Material whiteMaterial = whiteDiffuse();
 
 	std::unique_ptr<TriangleMesh> walls =
 		TriangleMesh::Builder()
