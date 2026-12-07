@@ -69,9 +69,10 @@ SplitMix64 &generator()
 
 float rng::floatFromBits(std::uint64_t bits, float min, float max)
 {
-	// 24 random bits are exactly the float's mantissa width, so this is a multiple of 2^-24 in [0, 1 - 2^-24].
-	// (std::uniform_real_distribution<float> can round up to exactly max, which broke tests like
-	// `nextFloat() < ks` for ks = 1 and made cosine-weighted samples land on the horizon.)
+	// 24 random bits are exactly the float's mantissa width, so this is a multiple of 2^-24 in [0,
+	// 1 - 2^-24]. (std::uniform_real_distribution<float> can round up to exactly max, which broke
+	// tests like `nextFloat() < ks` for ks = 1 and made cosine-weighted samples land on the
+	// horizon.)
 	const float unit = static_cast<float>(bits >> 40) * 0x1p-24f;
 	const float value = min + (max - min) * unit;
 	// min + (max - min) * unit can still round up to max for wide ranges.
@@ -99,7 +100,8 @@ void rng::seedForPixel(unsigned x, unsigned y)
 {
 	// Fold the base seed, x and y through the mixer one after another, so different (seed, x, y)
 	// triples do not collide and neighbouring pixels start from unrelated states.
-	std::uint64_t state = SplitMix64::mix(baseSeed().load() + 0x9e3779b97f4a7c15ULL * (static_cast<std::uint64_t>(x) + 1));
+	std::uint64_t state = SplitMix64::mix(
+		baseSeed().load() + 0x9e3779b97f4a7c15ULL * (static_cast<std::uint64_t>(x) + 1));
 	state = SplitMix64::mix(state ^ (0xc2b2ae3d27d4eb4fULL * (static_cast<std::uint64_t>(y) + 1)));
 	generator().seed(state);
 }

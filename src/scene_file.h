@@ -5,7 +5,8 @@
 #include "camera.h"
 #include "scene.h"
 
-/* The camera as written in a scene file. The image size is chosen at render time, so it is not part of it. */
+/* The camera as written in a scene file. The image size is chosen at render time, so it is not part
+ * of it. */
 struct CameraSettings
 {
 	Point3f position;
@@ -23,9 +24,10 @@ struct LoadedScene
 };
 
 /*
- * Reads a JSON scene description (see docs/scene-format.md). Relative "obj" paths are resolved against `baseDir`.
- * Throws std::runtime_error with a message naming `source` and the offending part of the file on any problem:
- * bad JSON, unknown keys, a wrong type, an unknown material name, a missing OBJ file, no light source.
+ * Reads a JSON scene description (see docs/scene-format.md). Relative "obj" paths are resolved
+ * against `baseDir`. Throws std::runtime_error with a message naming `source` and the offending
+ * part of the file on any problem: bad JSON, unknown keys, a wrong type, an unknown material name,
+ * a missing OBJ file, no light source.
  */
 LoadedScene parseScene(std::istream &in, const std::string &source, const std::string &baseDir);
 

@@ -11,11 +11,12 @@ namespace
 // size) keeps the test scale invariant. Ray directions are always normalised.
 constexpr float kParallelEpsilon = 1e-6f;
 
-// Barycentric coordinates may fall this far outside [0, 1] and still count as a hit. Float error can put a
-// ray that passes exactly through an edge or vertex just outside of both triangles sharing it; with
-// zero tolerance such rays slip through the crack (about 1 in 100 rays aimed at an edge), and a path that
-// ends up inside a closed box never leaves it. The coordinates are relative to the triangle, so this is
-// scale invariant. Neighbours overlap by this tiny amount instead of leaving a gap.
+// Barycentric coordinates may fall this far outside [0, 1] and still count as a hit. Float error
+// can put a ray that passes exactly through an edge or vertex just outside of both triangles
+// sharing it; with zero tolerance such rays slip through the crack (about 1 in 100 rays aimed at an
+// edge), and a path that ends up inside a closed box never leaves it. The coordinates are relative
+// to the triangle, so this is scale invariant. Neighbours overlap by this tiny amount instead of
+// leaving a gap.
 constexpr float kEdgeEpsilon = 1e-5f;
 } // namespace
 
@@ -41,8 +42,8 @@ std::optional<Intersection> Triangle::intersect(const Ray &ray) const
 		return std::nullopt;
 	}
 
-	// The ray meets the triangle's plane at t = dot(a - origin, normal) / cosine. Reject planes behind the
-	// ray by comparing signs, without the division or any of the cross products below.
+	// The ray meets the triangle's plane at t = dot(a - origin, normal) / cosine. Reject planes
+	// behind the ray by comparing signs, without the division or any of the cross products below.
 	const float planeOffset = dot(m_a - ray.origin, m_normal);
 	if ((planeOffset > 0.f) != (cosine > 0.f) || planeOffset == 0.f)
 	{
@@ -55,7 +56,8 @@ std::optional<Intersection> Triangle::intersect(const Ray &ray) const
 	Vec3f t = ray.origin - m_a;
 	float u = dot(t, p) / det;
 
-	// One comparison per test (|u - 0.5| <= 0.5 + eps is u in [-eps, 1 + eps]); written as <= so NaN is rejected.
+	// One comparison per test (|u - 0.5| <= 0.5 + eps is u in [-eps, 1 + eps]); written as <= so
+	// NaN is rejected.
 	if (!(std::abs(u - 0.5f) <= 0.5f + kEdgeEpsilon))
 	{
 		return std::nullopt;
@@ -72,8 +74,8 @@ std::optional<Intersection> Triangle::intersect(const Ray &ray) const
 	float tRay = dot(m_e2, q) / det;
 	if (tRay > 0)
 	{
-		// Orient the normal towards the incoming ray so that shading and bounce directions are always
-		// on the side the ray arrived from, whatever the triangle's winding.
+		// Orient the normal towards the incoming ray so that shading and bounce directions are
+		// always on the side the ray arrived from, whatever the triangle's winding.
 		const Normal3f normal = dot(m_normal, ray.direction) < 0.f ? m_normal : -m_normal;
 		return std::optional<Intersection>(Intersection(tRay, m_material, normal));
 	}
@@ -112,7 +114,8 @@ Point3f Triangle::samplePoint(Normal3f &normal) const
 	return m_a + m_e1 * r1 + m_e2 * r2;
 }
 
-TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Point3f &v1, const Point3f &v2, const Point3f &v3, MaterialId material)
+TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Point3f &v1, const Point3f &v2,
+														  const Point3f &v3, MaterialId material)
 {
 	m_mesh->m_triangles.emplace_back(v1, v2, v3, material);
 	m_mesh->m_area += m_mesh->m_triangles.back().area();
@@ -173,7 +176,8 @@ Sphere::Sphere(const Point3f &center, float radius, MaterialId material)
 
 namespace
 {
-/* Solves |origin + t * direction - center| = radius for a unit direction. False if the ray's line misses. */
+/* Solves |origin + t * direction - center| = radius for a unit direction. False if the ray's line
+ * misses. */
 bool sphereRoots(const Ray &ray, const Point3f &center, float radius, float &t0, float &t1)
 {
 	const Vec3f oc = ray.origin - center;
@@ -230,5 +234,6 @@ MaterialId Sphere::material() const
 
 bool TriangleMesh::allMaterialIdsValid(std::size_t materialCount) const
 {
-	return std::all_of(m_triangles.begin(), m_triangles.end(), [materialCount](const Triangle &t) { return t.material() < materialCount; });
+	return std::all_of(m_triangles.begin(), m_triangles.end(),
+					   [materialCount](const Triangle &t) { return t.material() < materialCount; });
 }

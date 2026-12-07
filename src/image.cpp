@@ -8,7 +8,8 @@
 #include <thread>
 #include <vector>
 
-Image::Image(unsigned width, unsigned height) : m_width(width), m_height(height), m_values(static_cast<std::size_t>(width) * height)
+Image::Image(unsigned width, unsigned height)
+	: m_width(width), m_height(height), m_values(static_cast<std::size_t>(width) * height)
 {
 }
 
@@ -34,14 +35,15 @@ unsigned Image::height() const
 
 void Image::forEach(std::function<void(unsigned, unsigned)> callback) const
 {
-	// One worker per hardware thread, each taking the next unrendered row from a shared counter. Rows
-	// differ a lot in cost, so fixed bands left some threads idle while others were still working.
-	// Callers that need reproducible output must not depend on which thread gets which pixel.
-	// hardware_concurrency() may return 0 when the core count is unknown; fall back to the four threads
-	// this used to use rather than rendering on one.
+	// One worker per hardware thread, each taking the next unrendered row from a shared counter.
+	// Rows differ a lot in cost, so fixed bands left some threads idle while others were still
+	// working. Callers that need reproducible output must not depend on which thread gets which
+	// pixel. hardware_concurrency() may return 0 when the core count is unknown; fall back to the
+	// four threads this used to use rather than rendering on one.
 	constexpr unsigned kFallbackWorkers = 4;
 	const unsigned hardwareThreads = std::thread::hardware_concurrency();
-	const unsigned workers = std::max(1u, std::min(hardwareThreads == 0 ? kFallbackWorkers : hardwareThreads, m_height));
+	const unsigned workers =
+		std::max(1u, std::min(hardwareThreads == 0 ? kFallbackWorkers : hardwareThreads, m_height));
 	// 64 bit so the counter cannot wrap, whatever the height.
 	std::atomic<std::uint64_t> nextRow{0};
 
@@ -144,7 +146,8 @@ void encodeBmp(const Image &image, std::ostream &out)
 		{
 			Color c = image.at(x, y);
 			c.clamp();
-			unsigned char bgr[3] = {colorComponentToByte(c.b), colorComponentToByte(c.g), colorComponentToByte(c.r)};
+			unsigned char bgr[3] = {colorComponentToByte(c.b), colorComponentToByte(c.g),
+									colorComponentToByte(c.r)};
 			out.write((char *)bgr, 3);
 		}
 		out.write(padding, rowPadding);

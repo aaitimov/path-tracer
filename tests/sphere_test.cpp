@@ -83,7 +83,8 @@ TEST_CASE("a sphere needs a positive, finite radius")
 {
 	CHECK_THROWS_AS(Sphere(Vec3f(0.f), 0.f, kMirror), std::invalid_argument);
 	CHECK_THROWS_AS(Sphere(Vec3f(0.f), -1.f, kMirror), std::invalid_argument);
-	CHECK_THROWS_AS(Sphere(Vec3f(0.f), std::numeric_limits<float>::quiet_NaN(), kMirror), std::invalid_argument);
+	CHECK_THROWS_AS(Sphere(Vec3f(0.f), std::numeric_limits<float>::quiet_NaN(), kMirror),
+					std::invalid_argument);
 }
 
 TEST_CASE("the scene returns the nearest of a sphere and a triangle")
@@ -91,7 +92,10 @@ TEST_CASE("the scene returns the nearest of a sphere and a triangle")
 	auto scene = std::make_unique<Scene>();
 	scene->addMaterial(mirror()); // kMirror
 	const MaterialId white = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
-	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, 8.f), Vec3f(50.f, -50.f, 8.f), Vec3f(0.f, 50.f, 8.f), white).build());
+	scene->addObject(TriangleMesh::Builder()
+						 .addTriangle(Vec3f(-50.f, -50.f, 8.f), Vec3f(50.f, -50.f, 8.f),
+									  Vec3f(0.f, 50.f, 8.f), white)
+						 .build());
 	scene->addSphere(unitSphere());
 
 	auto hit = scene->intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
@@ -118,8 +122,9 @@ TEST_CASE("a sphere casts shadows")
 
 TEST_CASE("rays leaving a sphere surface never hit the sphere again")
 {
-	// The renderer starts secondary rays 1e-3 off the surface, on the side the incoming ray came from.
-	// Check that float error at Cornell box scale (coordinates around 500) cannot make them re-hit.
+	// The renderer starts secondary rays 1e-3 off the surface, on the side the incoming ray came
+	// from. Check that float error at Cornell box scale (coordinates around 500) cannot make them
+	// re-hit.
 	const float radius = 55.f;
 	const float offset = 1e-3f;
 	const Vec3f center(240.f, 55.f, 225.f);
@@ -130,12 +135,14 @@ TEST_CASE("rays leaving a sphere surface never hit the sphere again")
 	for (int i = 0; i < 20000; i++)
 	{
 		// A random point on the sphere and a random direction in the outward hemisphere.
-		Vec3f n = normalize(Vec3f(rng::nextFloat() - 0.5f, rng::nextFloat() - 0.5f, rng::nextFloat() - 0.5f));
+		Vec3f n = normalize(
+			Vec3f(rng::nextFloat() - 0.5f, rng::nextFloat() - 0.5f, rng::nextFloat() - 0.5f));
 		if (!(glm::length(n) > 0.f))
 		{
 			continue;
 		}
-		Vec3f d = normalize(Vec3f(rng::nextFloat() - 0.5f, rng::nextFloat() - 0.5f, rng::nextFloat() - 0.5f));
+		Vec3f d = normalize(
+			Vec3f(rng::nextFloat() - 0.5f, rng::nextFloat() - 0.5f, rng::nextFloat() - 0.5f));
 		if (dot(d, n) <= 0.f)
 		{
 			d = -d;

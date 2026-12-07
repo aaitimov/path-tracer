@@ -9,13 +9,13 @@
 
 using Vec3f = glm::vec3; // a direction, an offset or any other 3-vector
 
-// The same type under names that say what a value means. The compiler does not tell them apart; they are
-// there so that a signature like Sphere(Point3f center, ...) documents its arguments.
+// The same type under names that say what a value means. The compiler does not tell them apart;
+// they are there so that a signature like Sphere(Point3f center, ...) documents its arguments.
 using Point3f = Vec3f;	// a position
 using Normal3f = Vec3f; // a surface normal (unit length)
 
-/* pi and 1/pi as doubles (M_PI and M_1_PI are POSIX, not standard C++). Expressions that mix them with floats
- * are evaluated in double, as before, so renders stay bit-identical. */
+/* pi and 1/pi as doubles (M_PI and M_1_PI are POSIX, not standard C++). Expressions that mix them
+ * with floats are evaluated in double, as before, so renders stay bit-identical. */
 inline constexpr double kPi = 3.14159265358979323846;
 inline constexpr double kInvPi = 0.31830988618379067154;
 
@@ -38,5 +38,7 @@ struct Ray
 	Ray() {}
 
 	Ray(const Point3f &origin, const Vec3f &direction)
-		: origin(origin), direction(glm::normalize(direction)) {}
+		: origin(origin), direction(glm::normalize(direction))
+	{
+	}
 };

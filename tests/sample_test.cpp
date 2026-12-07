@@ -51,9 +51,9 @@ TEST_CASE("uniform hemisphere samples have E[cos theta] = 1/2")
 
 TEST_CASE("sampleToWorldCoordinates maps the local up axis onto the normal")
 {
-	const Vec3f normals[] = {
-		normalize(Vec3f(0.f, 1.f, 0.f)), normalize(Vec3f(1.f, 0.f, 0.f)), normalize(Vec3f(0.f, 0.f, -1.f)),
-		normalize(Vec3f(1.f, 2.f, 3.f)), normalize(Vec3f(-3.f, 0.5f, 0.2f)), normalize(Vec3f(0.f, -1.f, 0.f))};
+	const Vec3f normals[] = {normalize(Vec3f(0.f, 1.f, 0.f)),	 normalize(Vec3f(1.f, 0.f, 0.f)),
+							 normalize(Vec3f(0.f, 0.f, -1.f)),	 normalize(Vec3f(1.f, 2.f, 3.f)),
+							 normalize(Vec3f(-3.f, 0.5f, 0.2f)), normalize(Vec3f(0.f, -1.f, 0.f))};
 	for (const Vec3f &n : normals)
 	{
 		Vec3f up = sampleToWorldCoordinates(Vec3f(0.f, 1.f, 0.f), n);

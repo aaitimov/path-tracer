@@ -9,7 +9,9 @@ namespace
 {
 std::unique_ptr<TriangleMesh> triangleWithMaterial(MaterialId id)
 {
-	return TriangleMesh::Builder().addTriangle(Vec3f(-1.f, -1.f, 5.f), Vec3f(1.f, -1.f, 5.f), Vec3f(0.f, 1.f, 5.f), id).build();
+	return TriangleMesh::Builder()
+		.addTriangle(Vec3f(-1.f, -1.f, 5.f), Vec3f(1.f, -1.f, 5.f), Vec3f(0.f, 1.f, 5.f), id)
+		.build();
 }
 } // namespace
 
@@ -40,10 +42,11 @@ TEST_CASE("material registry: triangles may share one material")
 {
 	Scene scene;
 	const MaterialId white = scene.addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
-	const auto mesh = TriangleMesh::Builder()
-						  .addTriangle(Vec3f(0.f, 0.f, 0.f), Vec3f(1.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), white)
-						  .addTriangle(Vec3f(0.f, 0.f, 1.f), Vec3f(1.f, 0.f, 1.f), Vec3f(0.f, 1.f, 1.f), white)
-						  .build();
+	const auto mesh =
+		TriangleMesh::Builder()
+			.addTriangle(Vec3f(0.f, 0.f, 0.f), Vec3f(1.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), white)
+			.addTriangle(Vec3f(0.f, 0.f, 1.f), Vec3f(1.f, 0.f, 1.f), Vec3f(0.f, 1.f, 1.f), white)
+			.build();
 	CHECK(mesh->allMaterialIdsValid(1));
 	CHECK_FALSE(mesh->allMaterialIdsValid(0));
 }
@@ -56,15 +59,20 @@ TEST_CASE("material registry: a mesh, sphere or light that uses a missing materi
 	CHECK_THROWS_AS(scene.addObject(triangleWithMaterial(1)), std::invalid_argument);
 	CHECK_NOTHROW(scene.addSphere(Sphere(Vec3f(0.f, 0.f, 5.f), 1.f, 0)));
 	CHECK_THROWS_AS(scene.addSphere(Sphere(Vec3f(0.f, 0.f, 5.f), 1.f, 1)), std::invalid_argument);
-	CHECK_NOTHROW(scene.addLightSource(std::make_unique<AreaLight>(triangleWithMaterial(0), Color(1.f, 1.f, 1.f))));
-	CHECK_THROWS_AS(scene.addLightSource(std::make_unique<AreaLight>(triangleWithMaterial(7), Color(1.f, 1.f, 1.f))), std::invalid_argument);
-	CHECK_NOTHROW(scene.addLightSource(std::make_unique<PointLight>(Vec3f(0.f, 4.f, 0.f), Color(1.f, 1.f, 1.f), 1.f)));
+	CHECK_NOTHROW(scene.addLightSource(
+		std::make_unique<AreaLight>(triangleWithMaterial(0), Color(1.f, 1.f, 1.f))));
+	CHECK_THROWS_AS(scene.addLightSource(
+						std::make_unique<AreaLight>(triangleWithMaterial(7), Color(1.f, 1.f, 1.f))),
+					std::invalid_argument);
+	CHECK_NOTHROW(scene.addLightSource(
+		std::make_unique<PointLight>(Vec3f(0.f, 4.f, 0.f), Color(1.f, 1.f, 1.f), 1.f)));
 }
 
 TEST_CASE("material registry: a rejected object is not added")
 {
 	Scene scene;
-	CHECK_THROWS_AS(scene.addObject(triangleWithMaterial(0)), std::invalid_argument); // the table is empty
+	CHECK_THROWS_AS(scene.addObject(triangleWithMaterial(0)),
+					std::invalid_argument); // the table is empty
 	CHECK_FALSE(scene.intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f))).has_value());
 }
 

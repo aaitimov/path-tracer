@@ -16,8 +16,9 @@ struct RenderOptions
 };
 
 /*
- * Parses argv into `options`. Returns nullopt when the render should go ahead. Otherwise the program
- * should exit with the returned code: 0 after --help (usage goes to `out`), non-zero after an invalid
- * command line (the message goes to `err`).
+ * Parses argv into `options`. Returns nullopt when the render should go ahead. Otherwise the
+ * program should exit with the returned code: 0 after --help (usage goes to `out`), non-zero after
+ * an invalid command line (the message goes to `err`).
  */
-std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOptions &options, std::ostream &out, std::ostream &err);
+std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOptions &options,
+									std::ostream &out, std::ostream &err);

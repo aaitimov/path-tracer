@@ -64,7 +64,8 @@ TEST_CASE("symmetric pixels give mirrored directions")
 namespace
 {
 // Reference ray direction built straight from the pinhole camera definition.
-Vec3f expectedDirection(const Vec3f &position, const Vec3f &target, const Vec3f &up, float fovDegrees, unsigned width, unsigned height, float px, float py)
+Vec3f expectedDirection(const Vec3f &position, const Vec3f &target, const Vec3f &up,
+						float fovDegrees, unsigned width, unsigned height, float px, float py)
 {
 	Vec3f look = normalize(target - position);
 	Vec3f right = normalize(cross(look, up));
@@ -95,7 +96,12 @@ TEST_CASE("camera rays match the pinhole model for arbitrary camera placements")
 	for (const Setup &s : setups)
 	{
 		Camera camera(s.position, s.target, up, 50.f, w, h);
-		const float pixels[][2] = {{0.f, 0.f}, {w - 1.f, 0.f}, {0.f, h - 1.f}, {w - 1.f, h - 1.f}, {w / 2.f - 0.5f, h / 2.f - 0.5f}, {10.f, 30.f}};
+		const float pixels[][2] = {{0.f, 0.f},
+								   {w - 1.f, 0.f},
+								   {0.f, h - 1.f},
+								   {w - 1.f, h - 1.f},
+								   {w / 2.f - 0.5f, h / 2.f - 0.5f},
+								   {10.f, 30.f}};
 		for (const auto &p : pixels)
 		{
 			Ray ray = camera.generateRay(p[0], p[1]);
@@ -139,8 +145,13 @@ TEST_CASE("camera rays match the pinhole model for other fields of view and aspe
 TEST_CASE("degenerate camera setups are rejected")
 {
 	const Vec3f up(0.f, 1.f, 0.f);
-	CHECK_THROWS_AS(Camera(Vec3f(1.f, 1.f, 1.f), Vec3f(1.f, 1.f, 1.f), up, 40.f, 8, 8), std::invalid_argument);
-	CHECK_THROWS_AS(Camera(Vec3f(0.f, 5.f, 0.f), Vec3f(0.f, 0.f, 0.f), up, 40.f, 8, 8), std::invalid_argument); // looking straight down
-	CHECK_THROWS_AS(Camera(Vec3f(0.f, 0.f, 5.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 0.f), 40.f, 8, 8), std::invalid_argument);
-	CHECK_NOTHROW(Camera(Vec3f(0.f, 5.f, 0.1f), Vec3f(0.f, 0.f, 0.f), up, 40.f, 8, 8)); // nearly vertical is fine
+	CHECK_THROWS_AS(Camera(Vec3f(1.f, 1.f, 1.f), Vec3f(1.f, 1.f, 1.f), up, 40.f, 8, 8),
+					std::invalid_argument);
+	CHECK_THROWS_AS(Camera(Vec3f(0.f, 5.f, 0.f), Vec3f(0.f, 0.f, 0.f), up, 40.f, 8, 8),
+					std::invalid_argument); // looking straight down
+	CHECK_THROWS_AS(
+		Camera(Vec3f(0.f, 0.f, 5.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 0.f), 40.f, 8, 8),
+		std::invalid_argument);
+	CHECK_NOTHROW(Camera(Vec3f(0.f, 5.f, 0.1f), Vec3f(0.f, 0.f, 0.f), up, 40.f, 8,
+						 8)); // nearly vertical is fine
 }

@@ -83,10 +83,11 @@ TEST_CASE("sampled points lie inside the triangle")
 TEST_CASE("mesh intersection returns the nearest triangle")
 {
 	const MaterialId m = kMaterial;
-	auto mesh = TriangleMesh::Builder()
-					.addTriangle(Vec3f(0.f, 0.f, 0.f), Vec3f(2.f, 0.f, 0.f), Vec3f(0.f, 2.f, 0.f), m)
-					.addTriangle(Vec3f(0.f, 0.f, 1.f), Vec3f(2.f, 0.f, 1.f), Vec3f(0.f, 2.f, 1.f), m)
-					.build();
+	auto mesh =
+		TriangleMesh::Builder()
+			.addTriangle(Vec3f(0.f, 0.f, 0.f), Vec3f(2.f, 0.f, 0.f), Vec3f(0.f, 2.f, 0.f), m)
+			.addTriangle(Vec3f(0.f, 0.f, 1.f), Vec3f(2.f, 0.f, 1.f), Vec3f(0.f, 2.f, 1.f), m)
+			.build();
 	auto hit = mesh->intersect(Ray(Vec3f(0.5f, 0.5f, 5.f), Vec3f(0.f, 0.f, -1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(4.f));
@@ -96,8 +97,8 @@ TEST_CASE("mesh intersection returns the nearest triangle")
 TEST_CASE("near-parallel rays (determinant below epsilon) are treated as misses")
 {
 	// The ray travels almost exactly in the plane of the triangle. Mathematically it crosses the
-	// plane at t = 2 inside the triangle, but |det| is ~4e-12, so the hit is numerically meaningless
-	// and must be rejected by the parallel-ray guard.
+	// plane at t = 2 inside the triangle, but |det| is ~4e-12, so the hit is numerically
+	// meaningless and must be rejected by the parallel-ray guard.
 	Triangle t = makeTriangle();
 	Ray grazing(Vec3f(-1.f, 0.5f, -2e-12f), Vec3f(1.f, 0.f, 1e-12f));
 	CHECK_FALSE(t.intersect(grazing).has_value());
@@ -105,7 +106,8 @@ TEST_CASE("near-parallel rays (determinant below epsilon) are treated as misses"
 
 TEST_CASE("a perpendicular ray hits a very small triangle")
 {
-	// Edges of 5e-5 give |det| of 2.5e-9: the guard must be scale invariant, not an absolute threshold.
+	// Edges of 5e-5 give |det| of 2.5e-9: the guard must be scale invariant, not an absolute
+	// threshold.
 	Triangle small(Vec3f(0.f, 0.f, 0.f), Vec3f(5e-5f, 0.f, 0.f), Vec3f(0.f, 5e-5f, 0.f), kMaterial);
 	auto hit = small.intersect(Ray(Vec3f(1e-5f, 1e-5f, 1.f), Vec3f(0.f, 0.f, -1.f)));
 	REQUIRE(hit.has_value());
@@ -141,8 +143,10 @@ TEST_CASE("every face of a closed box shades from the side the ray arrives on")
 	// Faces with arbitrary winding, as in the hard-coded scene: orientation must not matter.
 	const MaterialId m = kMaterial;
 	auto mesh = TriangleMesh::Builder()
-					.addTriangle(Vec3f(-1.f, -1.f, 1.f), Vec3f(1.f, -1.f, 1.f), Vec3f(0.f, 1.f, 1.f), m)	// normal +z
-					.addTriangle(Vec3f(-1.f, -1.f, -1.f), Vec3f(0.f, 1.f, -1.f), Vec3f(1.f, -1.f, -1.f), m) // normal -z (opposite winding)
+					.addTriangle(Vec3f(-1.f, -1.f, 1.f), Vec3f(1.f, -1.f, 1.f),
+								 Vec3f(0.f, 1.f, 1.f), m) // normal +z
+					.addTriangle(Vec3f(-1.f, -1.f, -1.f), Vec3f(0.f, 1.f, -1.f),
+								 Vec3f(1.f, -1.f, -1.f), m) // normal -z (opposite winding)
 					.build();
 	for (float z : {5.f, -5.f})
 	{
@@ -156,8 +160,10 @@ TEST_CASE("every face of a closed box shades from the side the ray arrives on")
 TEST_CASE("oriented normals for oblique rays from both sides, geometric normal unchanged")
 {
 	Triangle t = makeTriangle(); // geometric normal +z
-	const Vec3f origins[] = {Vec3f(0.2f, 0.3f, 2.f), Vec3f(1.f, 0.2f, 0.5f), Vec3f(0.3f, 0.3f, -1.f), Vec3f(0.1f, 1.f, -4.f)};
-	const Vec3f targets[] = {Vec3f(0.7f, 0.4f, 0.f), Vec3f(0.5f, 0.9f, 0.f), Vec3f(0.9f, 0.2f, 0.f), Vec3f(0.4f, 0.4f, 0.f)};
+	const Vec3f origins[] = {Vec3f(0.2f, 0.3f, 2.f), Vec3f(1.f, 0.2f, 0.5f),
+							 Vec3f(0.3f, 0.3f, -1.f), Vec3f(0.1f, 1.f, -4.f)};
+	const Vec3f targets[] = {Vec3f(0.7f, 0.4f, 0.f), Vec3f(0.5f, 0.9f, 0.f), Vec3f(0.9f, 0.2f, 0.f),
+							 Vec3f(0.4f, 0.4f, 0.f)};
 	for (int i = 0; i < 4; i++)
 	{
 		Vec3f dir = normalize(targets[i] - origins[i]);
@@ -173,15 +179,17 @@ TEST_CASE("oriented normals for oblique rays from both sides, geometric normal u
 
 TEST_CASE("rays aimed at the edge two triangles share hit at least one of them")
 {
-	// A slanted wall made of two triangles, like a side of the Cornell box blocks. Rays that pass exactly
-	// through the shared diagonal must not slip through the crack between the triangles (float error
-	// used to make both reject it), because the path then ends up inside a closed box.
+	// A slanted wall made of two triangles, like a side of the Cornell box blocks. Rays that pass
+	// exactly through the shared diagonal must not slip through the crack between the triangles
+	// (float error used to make both reject it), because the path then ends up inside a closed box.
 	const MaterialId m = kMaterial;
-	const Vec3f a(265.f, 330.f, 296.f), b(265.f, 0.f, 296.f), c(314.f, 0.f, 456.f), d(314.f, 330.f, 456.f);
+	const Vec3f a(265.f, 330.f, 296.f), b(265.f, 0.f, 296.f), c(314.f, 0.f, 456.f),
+		d(314.f, 330.f, 456.f);
 	Triangle t1(a, b, c, m);
 	Triangle t2(c, d, a, m);
 
-	const Vec3f cameras[] = {Vec3f(278.f, 273.f, -800.f), Vec3f(100.f, 50.f, -300.f), Vec3f(-200.f, 400.f, 100.f)};
+	const Vec3f cameras[] = {Vec3f(278.f, 273.f, -800.f), Vec3f(100.f, 50.f, -300.f),
+							 Vec3f(-200.f, 400.f, 100.f)};
 	int misses = 0;
 	const int steps = 20000;
 	for (const Vec3f &camera : cameras)
@@ -205,13 +213,16 @@ TEST_CASE("rays aimed at a vertex shared by triangles hit at least one of them")
 	const MaterialId m = kMaterial;
 	// A fan of four triangles around the origin in the z = 0 plane.
 	const Vec3f o(0.f, 0.f, 0.f);
-	const Vec3f p[] = {Vec3f(100.f, 0.f, 0.f), Vec3f(0.f, 100.f, 0.f), Vec3f(-100.f, 0.f, 0.f), Vec3f(0.f, -100.f, 0.f)};
-	const Triangle fan[] = {Triangle(o, p[0], p[1], m), Triangle(o, p[1], p[2], m), Triangle(o, p[2], p[3], m), Triangle(o, p[3], p[0], m)};
+	const Vec3f p[] = {Vec3f(100.f, 0.f, 0.f), Vec3f(0.f, 100.f, 0.f), Vec3f(-100.f, 0.f, 0.f),
+					   Vec3f(0.f, -100.f, 0.f)};
+	const Triangle fan[] = {Triangle(o, p[0], p[1], m), Triangle(o, p[1], p[2], m),
+							Triangle(o, p[2], p[3], m), Triangle(o, p[3], p[0], m)};
 
 	int misses = 0;
 	for (int i = 0; i < 2000; i++)
 	{
-		const Vec3f origin(0.01f * static_cast<float>(i - 1000), 0.007f * static_cast<float>(i - 1000), -50.f - static_cast<float>(i));
+		const Vec3f origin(0.01f * static_cast<float>(i - 1000),
+						   0.007f * static_cast<float>(i - 1000), -50.f - static_cast<float>(i));
 		Ray ray(origin, o - origin);
 		bool hit = false;
 		for (const Triangle &t : fan)

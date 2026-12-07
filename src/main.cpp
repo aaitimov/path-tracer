@@ -16,7 +16,8 @@ int main(int argc, char *argv[])
 	try
 	{
 		RenderOptions options;
-		if (std::optional<int> exitCode = parseCommandLine(argc, argv, options, std::cout, std::cerr))
+		if (std::optional<int> exitCode =
+				parseCommandLine(argc, argv, options, std::cout, std::cerr))
 		{
 			return *exitCode;
 		}
@@ -27,7 +28,8 @@ int main(int argc, char *argv[])
 		}
 
 		LoadedScene loaded = loadSceneFile(options.scene);
-		Renderer renderer(loaded.camera.makeCamera(options.width, options.height), std::move(loaded.scene));
+		Renderer renderer(loaded.camera.makeCamera(options.width, options.height),
+						  std::move(loaded.scene));
 
 		auto begin = std::chrono::steady_clock::now();
 
@@ -52,7 +54,8 @@ int main(int argc, char *argv[])
 			const tm *localTime = localtime(&now);
 			if (localTime == nullptr)
 			{
-				throw std::runtime_error("Could not determine the current time for the output file name");
+				throw std::runtime_error(
+					"Could not determine the current time for the output file name");
 			}
 
 			char buffer[30];
