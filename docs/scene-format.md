@@ -32,6 +32,10 @@ Vectors and colours are arrays of 3 numbers. Colour components must not be negat
   so `kd: 0` is a mirror.
 - `spheres`: `center`, `radius` (> 0), `material` (a name from `materials`).
 - `meshes`: either `obj` (a path, relative to the scene file) or `triangles` (a list of `[a, b, c]` vertex triples), plus `material`.
+  An `obj` mesh may also have `materials`, a map from the material names the OBJ file gives with `usemtl` to scene material names
+  (`"materials": {"wall": "white", "door": "wood"}`). Faces whose name is not in the map, and faces before any `usemtl`, use `material`,
+  which is then optional: it is an error if such faces exist and there is no default. A name in the map that the OBJ does not use is an
+  error that lists the names it does use. The `.mtl` file named by `mtllib` is never read.
   Optional `scale` (a number, or `[x, y, z]`) and `translate` are applied in that order. Winding does not matter; surfaces are two-sided.
 - `lights` (at least one is required), each with a `type`:
   - `area`: a mesh (`obj` or `triangles`, with `scale` and `translate`) that emits `emission` on the side its normal faces.
