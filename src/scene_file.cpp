@@ -98,14 +98,23 @@ using MaterialTable = std::map<std::string, MaterialId>;
 Material readMaterial(const json &value, const std::string &where)
 {
 	requireObject(value, where);
-	checkKeys(value, {"color", "kd"}, where);
-	const Color color = readColor(member(value, "color", where), where + ".color");
-	const float kd = value.contains("kd") ? readNumber(value["kd"], where + ".kd") : 1.f;
-	if (!(kd >= 0.f && kd <= 1.f))
+	checkKeys(value, {"type", "color"}, where);
+	const json &typeValue = member(value, "type", where);
+	if (!typeValue.is_string())
 	{
-		fail(where + ".kd", "must be between 0 and 1");
+		fail(where + ".type", "expected a string");
 	}
-	return Material(color, kd);
+	const Color color = readColor(member(value, "color", where), where + ".color");
+	const std::string type = typeValue.get<std::string>();
+	if (type == "diffuse")
+	{
+		return Material::diffuse(color);
+	}
+	if (type == "mirror")
+	{
+		return Material::mirror(color);
+	}
+	fail(where + ".type", "unknown material type \"" + type + "\" (use \"diffuse\" or \"mirror\")");
 }
 
 MaterialId lookUpMaterial(const json &name, const MaterialTable &materials,
@@ -313,7 +322,7 @@ void readLight(const json &value, Scene &scene, const MaterialTable &materials,
 	{
 		// The emitting shape is a mesh; its surface is a plain white diffuse (what a ray that hits
 		// the light sees).
-		const MaterialId shapeMaterial = scene.addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
+		const MaterialId shapeMaterial = scene.addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
 		const Color emission = readColor(member(value, "emission", where), where + ".emission");
 		scene.addLightSource(std::make_unique<AreaLight>(
 			readMesh(value, materials, shapeMaterial, baseDir, where), emission));

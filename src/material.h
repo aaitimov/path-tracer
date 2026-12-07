@@ -1,31 +1,39 @@
 #pragma once
 #include <cstdint>
-#include <memory>
 #include "color.h"
-#include "geometry.h"
-#include "random.h"
 
 /* Index of a material in the scene's material table (Scene::addMaterial). */
 using MaterialId = std::uint32_t;
 
+/* How a surface reflects light.
+ *
+ * A surface is of one type. Diffuse scatters light equally in all directions (matt paint, chalk).
+ * Mirror reflects it in the one mirror direction. More types (glossy, ...) are added here. */
 class Material
 {
+public:
+	enum class Type
+	{
+		Diffuse,
+		Mirror
+	};
 
 private:
+	Type m_type;
 	Color m_color;
-	float m_kd;
-	float m_ks;
+
+	Material(Type type, const Color &color);
 
 public:
-	Material();
+	/* A perfectly diffuse (Lambertian) surface. `albedo` is the share of the light it reflects,
+	 * per colour channel. */
+	static Material diffuse(const Color &albedo);
 
-	Material(const Color &color, float kd);
+	/* A perfect mirror. `reflectance` is the share of the light it reflects, per colour channel
+	 * (1 is an ideal mirror). */
+	static Material mirror(const Color &reflectance);
 
-	Material(const Material &) = default;
+	Type type() const;
 
 	const Color &color() const;
-
-	float kd() const;
-
-	float ks() const;
 };
