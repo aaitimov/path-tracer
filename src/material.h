@@ -12,7 +12,7 @@ using MaterialId = std::uint32_t;
 class Material
 {
 public:
-	enum class Type
+	enum class Type : std::uint8_t
 	{
 		Diffuse,
 		Mirror

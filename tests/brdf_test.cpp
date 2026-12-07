@@ -97,7 +97,7 @@ TEST_CASE(
 	// With u1 = 1 (or the largest float below 1) the sample used to lie exactly in the tangent
 	// plane: cos = 0, so pdf = 0 and the path tracer's brdf * cos / pdf became NaN, which turned a
 	// pixel black.
-	const const Material material = Material::diffuse(Color(0.8f, 0.8f, 0.8f));
+	const Material material = Material::diffuse(Color(0.8f, 0.8f, 0.8f));
 	const Vec3f normal(0.f, 1.f, 0.f);
 	const float belowOne = std::nextafter(1.f, 0.f);
 	for (float u1 : {1.f, belowOne, 0.9999f, 0.f})
