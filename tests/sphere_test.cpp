@@ -13,7 +13,7 @@ namespace
 {
 Material mirror()
 {
-	return Material(Color(0.5f, 0.6f, 0.7f), 0.f, 1);
+	return Material(Color(0.5f, 0.6f, 0.7f), 0.f);
 }
 
 // The id the mirror gets in a scene whose first material it is. Spheres alone never look it up.
@@ -90,7 +90,7 @@ TEST_CASE("the scene returns the nearest of a sphere and a triangle")
 {
 	auto scene = std::make_unique<Scene>();
 	scene->addMaterial(mirror()); // kMirror
-	const MaterialId white = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f, 1));
+	const MaterialId white = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
 	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, 8.f), Vec3f(50.f, -50.f, 8.f), Vec3f(0.f, 50.f, 8.f), white).build());
 	scene->addSphere(unitSphere());
 

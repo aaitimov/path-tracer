@@ -123,6 +123,7 @@ TEST_CASE("scene file: problems are reported with the place in the file")
 	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1], "kd": 2}})")), "materials.m.kd"));
 	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [-1, 1, 1]}})")), "must not be negative"));
 	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1], "gloss": 1}})")), "unknown key \"gloss\""));
+	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1], "n": 1}})")), "unknown key \"n\"")); // the old Phong exponent is gone
 	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1]}}, "spheres": [{"center": [0, 0, 0], "radius": -1, "material": "m"}])")), "spheres[0]"));
 	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"material": "m"}])")), "exactly one of"));
 	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"triangles": [], "material": "m"}])")), "no triangles"));

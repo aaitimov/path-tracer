@@ -43,14 +43,14 @@ TEST_CASE("color clamp and isBlack")
 
 TEST_CASE("material derives ks from kd and validates kd")
 {
-	Material m(Color(1.f, 1.f, 1.f), 0.25f, 1);
+	Material m(Color(1.f, 1.f, 1.f), 0.25f);
 	CHECK(m.kd() == doctest::Approx(0.25f));
 	CHECK(m.ks() == doctest::Approx(0.75f));
-	CHECK_NOTHROW(Material(Color(1.f, 1.f, 1.f), 0.f, 1));
-	CHECK_NOTHROW(Material(Color(1.f, 1.f, 1.f), 1.f, 1));
-	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), 1.5f, 1), std::invalid_argument);
-	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), -0.1f, 1), std::invalid_argument);
-	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), std::nanf(""), 1), std::invalid_argument);
+	CHECK_NOTHROW(Material(Color(1.f, 1.f, 1.f), 0.f));
+	CHECK_NOTHROW(Material(Color(1.f, 1.f, 1.f), 1.f));
+	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), 1.5f), std::invalid_argument);
+	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), -0.1f), std::invalid_argument);
+	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), std::nanf("")), std::invalid_argument);
 }
 
 TEST_CASE("seeding makes the random sequence repeatable")
@@ -122,7 +122,7 @@ TEST_CASE("BMP encoding: header, size, bottom-up BGR rows with gamma")
 TEST_CASE("scene visibility: an occluder between two points blocks them")
 {
 	auto scene = std::make_unique<Scene>();
-	const MaterialId m = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f, 1));
+	const MaterialId m = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
 	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-5.f, -5.f, 0.f), Vec3f(5.f, -5.f, 0.f), Vec3f(0.f, 5.f, 0.f), m).build());
 
 	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(1.f, 0.2f, 1.f)));
@@ -133,7 +133,7 @@ TEST_CASE("scene visibility: an occluder between two points blocks them")
 TEST_CASE("scene intersection returns the nearest object")
 {
 	auto scene = std::make_unique<Scene>();
-	const MaterialId m = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f, 1));
+	const MaterialId m = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
 	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-5.f, -5.f, 2.f), Vec3f(5.f, -5.f, 2.f), Vec3f(0.f, 5.f, 2.f), m).build());
 	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-5.f, -5.f, 1.f), Vec3f(5.f, -5.f, 1.f), Vec3f(0.f, 5.f, 1.f), m).build());
 
@@ -149,7 +149,7 @@ namespace
 std::unique_ptr<Scene> sceneWithWallAtZeroPlane()
 {
 	auto scene = std::make_unique<Scene>();
-	const MaterialId m = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f, 1));
+	const MaterialId m = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
 	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, 0.f), Vec3f(50.f, -50.f, 0.f), Vec3f(0.f, 50.f, 0.f), m).build());
 	return scene;
 }

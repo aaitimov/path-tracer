@@ -28,8 +28,8 @@ Vectors and colours are arrays of 3 numbers. Colour components must not be negat
 ## Keys
 
 - `camera` (required): `position`, `target`, `up` (default `[0, 1, 0]`), `fov` (vertical, degrees, in (0, 180), default 40).
-- `materials`: name to `{color, kd, n}`. `kd` in [0, 1] is the diffuse share (default 1); the rest, `1 - kd`, is a perfect mirror,
-  so `kd: 0` is a mirror. `n` is accepted for compatibility and unused (default 1).
+- `materials`: name to `{color, kd}`. `kd` in [0, 1] is the diffuse share (default 1); the rest, `1 - kd`, is a perfect mirror,
+  so `kd: 0` is a mirror.
 - `spheres`: `center`, `radius` (> 0), `material` (a name from `materials`).
 - `meshes`: either `obj` (a path, relative to the scene file) or `triangles` (a list of `[a, b, c]` vertex triples), plus `material`.
   Optional `scale` (a number, or `[x, y, z]`) and `translate` are applied in that order. Winding does not matter; surfaces are two-sided.
