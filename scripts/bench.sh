@@ -12,6 +12,7 @@ RUNS="${2:-5}"
 SAMPLES="${PT_BENCH_SAMPLES:-16}"
 SIZE="${PT_BENCH_SIZE:-256}"
 SEED=1
+SCENE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scenes/cornell.json"
 
 WORK="$(mktemp -d)"
 OUT="$WORK/bench.bmp"
@@ -20,7 +21,7 @@ TIMEFORMAT=%R
 best=""
 for i in $(seq "$RUNS"); do
 	# The binary's own stderr goes to a file so only the output of `time` is captured.
-	if ! t=$( { time "$BIN" -s "$SAMPLES" --width "$SIZE" --height "$SIZE" --seed "$SEED" -o "$OUT" >/dev/null 2>"$ERR"; } 2>&1 ); then
+	if ! t=$( { time "$BIN" --scene "$SCENE" -s "$SAMPLES" --width "$SIZE" --height "$SIZE" --seed "$SEED" -o "$OUT" >/dev/null 2>"$ERR"; } 2>&1 ); then
 		echo "run $i failed:" >&2
 		cat "$ERR" >&2
 		exit 1
