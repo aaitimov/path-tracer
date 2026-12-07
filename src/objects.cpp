@@ -11,6 +11,13 @@ namespace
 // its plane. Using the cosine (rather than the raw determinant, which scales with the triangle's
 // size) keeps the test scale invariant. Ray directions are always normalised.
 constexpr float kParallelEpsilon = 1e-6f;
+
+// Barycentric coordinates may fall this far outside [0, 1] and still count as a hit. Float error can put a
+// ray that passes exactly through an edge or vertex just outside of both triangles sharing it; with
+// zero tolerance such rays slip through the crack (about 1 in 100 rays aimed at an edge), and a path that
+// ends up inside a closed box never leaves it. The coordinates are relative to the triangle, so this is
+// scale invariant. Neighbours overlap by this tiny amount instead of leaving a gap.
+constexpr float kEdgeEpsilon = 1e-5f;
 } // namespace
 
 Triangle::Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, const Material &material)
@@ -49,7 +56,7 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 	Vec3f t = ray.origin - m_a;
 	float u = dot(t, p) / det;
 
-	if (u < 0 || u > 1)
+	if (u < -kEdgeEpsilon || u > 1 + kEdgeEpsilon)
 	{
 		return std::nullopt;
 	}
@@ -57,7 +64,7 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 	Vec3f q = cross(t, m_e1);
 	float v = dot(ray.direction, q) / det;
 
-	if (v < 0 || u + v > 1)
+	if (v < -kEdgeEpsilon || u + v > 1 + kEdgeEpsilon)
 	{
 		return std::nullopt;
 	}

@@ -168,3 +168,55 @@ TEST_CASE("oriented normals for oblique rays from both sides, geometric normal u
 	// The stored geometric normal is not affected by which side was hit.
 	CHECK(t.getNormal().z == doctest::Approx(1.f));
 }
+
+TEST_CASE("rays aimed at the edge two triangles share hit at least one of them")
+{
+	// A slanted wall made of two triangles, like a side of the Cornell box blocks. Rays that pass exactly
+	// through the shared diagonal must not slip through the crack between the triangles (float error
+	// used to make both reject it), because the path then ends up inside a closed box.
+	const Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	const Vec3f a(265.f, 330.f, 296.f), b(265.f, 0.f, 296.f), c(314.f, 0.f, 456.f), d(314.f, 330.f, 456.f);
+	Triangle t1(a, b, c, m);
+	Triangle t2(c, d, a, m);
+
+	const Vec3f cameras[] = {Vec3f(278.f, 273.f, -800.f), Vec3f(100.f, 50.f, -300.f), Vec3f(-200.f, 400.f, 100.f)};
+	int misses = 0;
+	const int steps = 20000;
+	for (const Vec3f &camera : cameras)
+	{
+		for (int i = 1; i < steps; i++)
+		{
+			const float s = static_cast<float>(i) / steps;
+			const Vec3f onEdge = a + (c - a) * s; // the diagonal shared by both triangles
+			Ray ray(camera, onEdge - camera);
+			if (!t1.getIntersection(ray).has_value() && !t2.getIntersection(ray).has_value())
+			{
+				misses++;
+			}
+		}
+	}
+	CHECK(misses == 0);
+}
+
+TEST_CASE("rays aimed at a vertex shared by triangles hit at least one of them")
+{
+	const Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	// A fan of four triangles around the origin in the z = 0 plane.
+	const Vec3f o(0.f, 0.f, 0.f);
+	const Vec3f p[] = {Vec3f(100.f, 0.f, 0.f), Vec3f(0.f, 100.f, 0.f), Vec3f(-100.f, 0.f, 0.f), Vec3f(0.f, -100.f, 0.f)};
+	const Triangle fan[] = {Triangle(o, p[0], p[1], m), Triangle(o, p[1], p[2], m), Triangle(o, p[2], p[3], m), Triangle(o, p[3], p[0], m)};
+
+	int misses = 0;
+	for (int i = 0; i < 2000; i++)
+	{
+		const Vec3f origin(0.01f * static_cast<float>(i - 1000), 0.007f * static_cast<float>(i - 1000), -50.f - static_cast<float>(i));
+		Ray ray(origin, o - origin);
+		bool hit = false;
+		for (const Triangle &t : fan)
+		{
+			hit = hit || t.getIntersection(ray).has_value();
+		}
+		misses += hit ? 0 : 1;
+	}
+	CHECK(misses == 0);
+}
