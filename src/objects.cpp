@@ -66,7 +66,7 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 		// Orient the normal towards the incoming ray so that shading and bounce directions are always
 		// on the side the ray arrived from, whatever the triangle's winding.
 		const Vec3f normal = dot(m_normal, ray.direction) < 0.f ? m_normal : -m_normal;
-		return std::optional<Intersection>(Intersection(tRay, *this, normal));
+		return std::optional<Intersection>(Intersection(tRay, m_material, normal));
 	}
 	else
 	{

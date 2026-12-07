@@ -6,6 +6,7 @@
 #include "random.h"
 #include "objects.h"
 #include "light.h"
+#include "sphere.h"
 
 class Light;
 
@@ -13,12 +14,15 @@ class Scene
 {
 private:
 	std::vector<std::unique_ptr<TriangleMesh>> m_objects;
+	std::vector<Sphere> m_spheres;
 	std::vector<std::unique_ptr<Light>> m_lights;
 
 public:
 	Scene() {};
 
 	void addObject(std::unique_ptr<TriangleMesh> objectPtr);
+
+	void addSphere(const Sphere &sphere);
 
 	/* Returns light source ID */
 	int addLightSource(std::unique_ptr<Light> lightSourcePtr);

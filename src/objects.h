@@ -35,12 +35,14 @@ public:
 struct Intersection
 {
 	float t;
-	Triangle object;
+	/* The material of the surface that was hit. Points into the scene, so it is valid only while the scene
+	 * is neither modified nor destroyed (a render only reads it). */
+	const Material *material;
 	Vec3f normal;
 	Color emission;
 
-	Intersection(float t, const Triangle &object, const Vec3f &normal)
-		: t(t), object(object), normal(normal)
+	Intersection(float t, const Material &material, const Vec3f &normal)
+		: t(t), material(&material), normal(normal)
 	{
 	}
 };
