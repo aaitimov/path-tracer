@@ -28,7 +28,7 @@ Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.
 
 ## Code style
 
-- Formatting is enforced by clang-format (`.clang-format`: Allman braces, tabs, right-aligned pointers, no column limit). Run `pre-commit install` once to format on commit.
+- Formatting is enforced by clang-format (`.clang-format`: Allman braces, tabs, right-aligned pointers, 100-column limit). Run `pre-commit install` once to format on commit.
 - clang-tidy config is in `.clang-tidy` (bugprone, analyzer, performance, a few modernize rules). Different clang-tidy versions disagree; CI pins `clang-tidy-18`. Use `// NOLINT(check): reason` only with a reason.
 - `Vec3<T>::norm()` returns the squared length (a known trap, to be replaced by glm).
 - To hide the reformat commit from `git blame`: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
