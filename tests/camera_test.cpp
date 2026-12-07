@@ -155,3 +155,21 @@ TEST_CASE("degenerate camera setups are rejected")
 	CHECK_NOTHROW(Camera(Vec3f(0.f, 5.f, 0.1f), Vec3f(0.f, 0.f, 0.f), up, 40.f, 8,
 						 8)); // nearly vertical is fine
 }
+
+TEST_CASE("the coordinate system is right-handed, like OpenGL: looking down -z, image right is +x")
+{
+	// docs/conventions.md. A camera at +z looking at the origin looks down -z. With y up, the
+	// right side of the image is then +x and the left side -x (a left-handed system, as in
+	// Direct3D, has them the other way round).
+	const Camera camera(Point3f(0.f, 0.f, 5.f), Point3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 40.f,
+						kSize, kSize);
+	const Ray toRight = camera.generateRay(kSize - 1.f, kCentre);
+	const Ray toTop = camera.generateRay(kCentre, 0.f);
+	CHECK(toRight.direction.x > 0.f);
+	CHECK(toTop.direction.y > 0.f);
+	CHECK(toRight.direction.z < 0.f); // looking down -z
+	// Seen from the other side (looking down +z), the same world x points to the image's left.
+	const Camera behind(Point3f(0.f, 0.f, -5.f), Point3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 40.f,
+						kSize, kSize);
+	CHECK(behind.generateRay(kSize - 1.f, kCentre).direction.x < 0.f);
+}
