@@ -60,7 +60,7 @@ const Image &smallCornellBoxRender()
 		r->render(samples);
 		return r;
 	}();
-	return renderer->getImage();
+	return renderer->image();
 }
 } // namespace
 
@@ -146,9 +146,9 @@ std::unique_ptr<Renderer> renderCornellBox(unsigned seed, unsigned size, unsigne
 
 bool identical(const Image &a, const Image &b)
 {
-	for (unsigned y = 0; y < a.getHeight(); y++)
+	for (unsigned y = 0; y < a.height(); y++)
 	{
-		for (unsigned x = 0; x < a.getWidth(); x++)
+		for (unsigned x = 0; x < a.width(); x++)
 		{
 			const Color &p = a.at(x, y), &q = b.at(x, y);
 			if (p.r != q.r || p.g != q.g || p.b != q.b)
@@ -165,14 +165,14 @@ TEST_CASE("rendering with the same seed is reproducible, despite multithreading"
 {
 	auto first = renderCornellBox(99, 40, 8);
 	auto second = renderCornellBox(99, 40, 8);
-	CHECK(identical(first->getImage(), second->getImage()));
+	CHECK(identical(first->image(), second->image()));
 }
 
 TEST_CASE("rendering with different seeds gives different images")
 {
 	auto first = renderCornellBox(1, 40, 8);
 	auto second = renderCornellBox(2, 40, 8);
-	CHECK_FALSE(identical(first->getImage(), second->getImage()));
+	CHECK_FALSE(identical(first->image(), second->image()));
 }
 
 TEST_CASE("a pixel of a threaded render equals the same pixel computed alone on this thread")
@@ -198,7 +198,7 @@ TEST_CASE("a pixel of a threaded render equals the same pixel computed alone on 
 			Color c = reference.tracePath(camera.generateRay(p[0] + jitterX, p[1] + jitterY));
 			average = (average * static_cast<float>(i - 1) + c) / static_cast<float>(i);
 		}
-		const Color &expected = rendered->getImage().at(p[0], p[1]);
+		const Color &expected = rendered->image().at(p[0], p[1]);
 		CAPTURE(p[0]);
 		CAPTURE(p[1]);
 		CHECK(average.r == expected.r);

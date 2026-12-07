@@ -123,7 +123,7 @@ TEST_CASE("rendering a scene without lights does not crash and stays finite")
 	{
 		for (unsigned x = 0; x < 4; x++)
 		{
-			CHECK(std::isfinite(renderer.getImage().at(x, y).r));
+			CHECK(std::isfinite(renderer.image().at(x, y).r));
 		}
 	}
 }
@@ -146,7 +146,7 @@ TEST_CASE("a point light behind a surface does not light that surface")
 		{
 			CAPTURE(x);
 			CAPTURE(y);
-			CHECK(renderer.getImage().at(x, y).g == doctest::Approx(0.f).scale(1.0).epsilon(1e-6));
+			CHECK(renderer.image().at(x, y).g == doctest::Approx(0.f).scale(1.0).epsilon(1e-6));
 		}
 	}
 }
@@ -161,7 +161,7 @@ TEST_CASE("a point light in front of a surface does light it")
 	scene->addLightSource(std::make_unique<PointLight>(Vec3f(0.f, 5.f, 0.f), Color(1.f, 1.f, 1.f), 500.f));
 	Renderer renderer(Camera(Vec3f(0.f, 5.f, -5.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 40.f, 8, 8), std::move(scene));
 	renderer.render(4);
-	CHECK(renderer.getImage().at(4, 5).g > 0.001f);
+	CHECK(renderer.image().at(4, 5).g > 0.001f);
 }
 
 TEST_CASE("a point light coinciding with the shaded point gives no emission instead of inf")

@@ -20,8 +20,8 @@ TEST_CASE("material registry: ids are handed out in order and look up the materi
 	const MaterialId mirror = scene.addMaterial(Material(Color(1.f, 1.f, 1.f), 0.f, 1));
 	CHECK(red == 0);
 	CHECK(mirror == 1);
-	CHECK(scene.material(red).getColor().r == 1.f);
-	CHECK(scene.material(mirror).getKs() == 1.f);
+	CHECK(scene.material(red).color().r == 1.f);
+	CHECK(scene.material(mirror).ks() == 1.f);
 }
 
 TEST_CASE("material registry: a hit carries the id of the surface it hit")
@@ -33,7 +33,7 @@ TEST_CASE("material registry: a hit carries the id of the surface it hit")
 	auto hit = scene.intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->material == green);
-	CHECK(scene.material(hit->material).getColor().g == 1.f);
+	CHECK(scene.material(hit->material).color().g == 1.f);
 }
 
 TEST_CASE("material registry: triangles may share one material")

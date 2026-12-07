@@ -23,9 +23,9 @@ TEST_CASE("triangle area and normal")
 {
 	Triangle t = makeTriangle();
 	CHECK(t.area() == doctest::Approx(2.f));
-	CHECK(t.getNormal().x == doctest::Approx(0.f));
-	CHECK(t.getNormal().y == doctest::Approx(0.f));
-	CHECK(t.getNormal().z == doctest::Approx(1.f));
+	CHECK(t.normal().x == doctest::Approx(0.f));
+	CHECK(t.normal().y == doctest::Approx(0.f));
+	CHECK(t.normal().z == doctest::Approx(1.f));
 }
 
 TEST_CASE("ray hits the triangle at the expected distance")
@@ -168,7 +168,7 @@ TEST_CASE("oriented normals for oblique rays from both sides, geometric normal u
 		CHECK(std::abs(hit->normal.z) == doctest::Approx(1.f));
 	}
 	// The stored geometric normal is not affected by which side was hit.
-	CHECK(t.getNormal().z == doctest::Approx(1.f));
+	CHECK(t.normal().z == doctest::Approx(1.f));
 }
 
 TEST_CASE("rays aimed at the edge two triangles share hit at least one of them")

@@ -49,8 +49,8 @@ TEST_CASE("scene file: a minimal scene")
 	CHECK(loaded.camera.up == Vec3f(0.f, 1.f, 0.f));
 	CHECK(loaded.camera.fov == 50.f);
 	Camera camera = loaded.camera.makeCamera(8, 4);
-	CHECK(camera.getWidth() == 8);
-	CHECK(camera.getHeight() == 4);
+	CHECK(camera.width() == 8);
+	CHECK(camera.height() == 4);
 }
 
 TEST_CASE("scene file: a sphere and a triangle mesh, with materials by name")
@@ -64,12 +64,12 @@ TEST_CASE("scene file: a sphere and a triangle mesh, with materials by name")
 	auto sphereHit = loaded.scene->intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(sphereHit.has_value());
 	CHECK(sphereHit->t == doctest::Approx(2.f));
-	CHECK(loaded.scene->material(sphereHit->material).getKd() == 0.f);
+	CHECK(loaded.scene->material(sphereHit->material).kd() == 0.f);
 	auto floorHit = loaded.scene->intersect(Ray(Vec3f(0.f, 0.f, 2.f), Vec3f(0.f, -1.f, 0.f)));
 	REQUIRE(floorHit.has_value());
 	CHECK(floorHit->t == doctest::Approx(1.f));
-	CHECK(loaded.scene->material(floorHit->material).getKd() == 1.f);
-	CHECK(loaded.scene->material(floorHit->material).getColor().r == doctest::Approx(0.7f));
+	CHECK(loaded.scene->material(floorHit->material).kd() == 1.f);
+	CHECK(loaded.scene->material(floorHit->material).color().r == doctest::Approx(0.7f));
 }
 
 TEST_CASE("scene file: scale and translate apply to a mesh")
