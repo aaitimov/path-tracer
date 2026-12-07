@@ -305,23 +305,23 @@ TEST_CASE("an area light emits to its front side only, also when a ray hits it")
 	CHECK(back->light == nullptr);
 }
 
-TEST_CASE("mis: light sampling, BRDF sampling and their weighted sum estimate the same lighting")
+namespace
 {
-	// The integral of (emission * f * cos) over the directions towards the light, for a diffuse
-	// point close below a square light, found three ways. Each strategy alone is an unbiased
-	// estimate; if the light's pdf for a direction disagreed with how sampleEmission picks it, the
-	// weighted sum would not match them.
+// The integral of (emission * f * cos) over the directions towards the light, for a point close
+// below a square light, found three ways. Each strategy alone is an unbiased estimate; if the
+// light's pdf for a direction disagreed with how sampleEmission picks it, or the material's pdf
+// with how sampleBrdf picks, the weighted sum would not match them.
+void checkStrategiesAgree(const Material &material, const Vec3f &wo, double tolerance)
+{
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
 	scene.addLightSource(std::make_unique<AreaLight>(unevenLightQuad(), Color(1.f, 1.f, 1.f)));
-	const Material material = Material::diffuse(Color(1.f, 1.f, 1.f));
 	const Point3f point(0.3f, 9.f, -0.2f);
 	const Normal3f normal(0.f, 1.f, 0.f);
-	const Vec3f wo = normal;
 	const Light &light = scene.chooseRandomLight(); // the only light
 
 	rng::seed(2024);
-	const int samples = 80000;
+	const int samples = 150000;
 	double viaLight = 0.0, viaBrdf = 0.0, viaMis = 0.0;
 	for (int i = 0; i < samples; ++i)
 	{
@@ -358,6 +358,20 @@ TEST_CASE("mis: light sampling, BRDF sampling and their weighted sum estimate th
 	viaBrdf /= samples;
 	viaMis /= samples;
 	CHECK(viaLight > 0.0);
-	CHECK(viaBrdf == doctest::Approx(viaLight).epsilon(0.02));
-	CHECK(viaMis == doctest::Approx(viaLight).epsilon(0.02));
+	CHECK(viaBrdf == doctest::Approx(viaLight).epsilon(tolerance));
+	CHECK(viaMis == doctest::Approx(viaLight).epsilon(tolerance));
+}
+} // namespace
+
+TEST_CASE("mis: light sampling, BRDF sampling and their weighted sum agree, for a diffuse surface")
+{
+	checkStrategiesAgree(Material::diffuse(Color(1.f, 1.f, 1.f)), Vec3f(0.f, 1.f, 0.f), 0.02);
+}
+
+TEST_CASE("mis: light sampling, BRDF sampling and their weighted sum agree, for a glossy surface")
+{
+	// Seen from the side, so the reflection of the light lands near the middle of it.
+	const Vec3f wo = normalize(Vec3f(0.3f, 1.f, 0.1f));
+	checkStrategiesAgree(Material::glossy(Color(1.f, 1.f, 1.f), 0.5f), wo, 0.03);
+	checkStrategiesAgree(Material::glossy(Color(0.9f, 0.6f, 0.3f), 0.8f), wo, 0.03);
 }

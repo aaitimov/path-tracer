@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <random>
+#include <stdexcept>
 
 #include "brdf.h"
 #include "geometry.h"
@@ -174,4 +175,155 @@ TEST_CASE("brdf: the average sample weight of a diffuse surface is its colour")
 	CHECK(sum.r / n == doctest::Approx(0.8f).epsilon(1e-3));
 	CHECK(sum.g / n == doctest::Approx(0.4f).epsilon(1e-3));
 	CHECK(sum.b / n == doctest::Approx(0.2f).epsilon(1e-3));
+}
+
+TEST_CASE("glossy: the roughness must be above 0 and at most 1")
+{
+	CHECK_NOTHROW(Material::glossy(Color(1.f, 1.f, 1.f), 0.2f));
+	CHECK_NOTHROW(Material::glossy(Color(1.f, 1.f, 1.f), 1.f));
+	CHECK_THROWS_AS(Material::glossy(Color(1.f, 1.f, 1.f), 0.f), std::invalid_argument);
+	CHECK_THROWS_AS(Material::glossy(Color(1.f, 1.f, 1.f), 1.5f), std::invalid_argument);
+	CHECK_THROWS_AS(Material::glossy(Color(1.f, 1.f, 1.f), std::nanf("")), std::invalid_argument);
+	CHECK(Material::glossy(Color(1.f, 1.f, 1.f), 0.3f).roughness() == doctest::Approx(0.3f));
+	CHECK(Material::glossy(Color(1.f, 1.f, 1.f), 0.3f).type() == Material::Type::Glossy);
+	CHECK_FALSE(isDelta(Material::glossy(Color(1.f, 1.f, 1.f), 0.3f)));
+}
+
+TEST_CASE("glossy: the pdf is a density that matches the sampler")
+{
+	// The share of samples that end up above the surface must equal the integral of the pdf over
+	// the upper hemisphere. It ties together the sampled distribution, the normalisation of GGX
+	// and the change of variables from the half vector to the direction.
+	const Vec3f normal(0.f, 1.f, 0.f);
+	const Vec3f wo = normalize(Vec3f(std::sin(0.7f), std::cos(0.7f), 0.f));
+	for (float roughness : {0.4f, 0.7f, 1.f})
+	{
+		const Material material = Material::glossy(Color(1.f, 1.f, 1.f), roughness);
+		std::mt19937 gen(11);
+		std::uniform_real_distribution<float> unit(0.f, 1.f);
+		const int n = 300000;
+		int valid = 0;
+		double integral = 0.0;
+		for (int i = 0; i < n; ++i)
+		{
+			const BrdfSample s = sampleBrdf(material, wo, normal, unit(gen), unit(gen));
+			valid += !s.f.isBlack();
+			// A uniformly random direction on the upper hemisphere (density 1 / 2 pi).
+			const float cosT = unit(gen);
+			const float sinT = std::sqrt(1.f - cosT * cosT);
+			const float phi = unit(gen) * 6.2831853f;
+			const Vec3f wi(sinT * std::cos(phi), cosT, sinT * std::sin(phi));
+			integral += pdfBrdf(material, wi, wo, normal);
+		}
+		integral *= 6.2831853 / n;
+		CAPTURE(roughness);
+		CHECK(static_cast<double>(valid) / n == doctest::Approx(integral).epsilon(0.02));
+		CHECK(integral <= 1.01);
+	}
+}
+
+TEST_CASE("glossy: the BRDF is reciprocal, and zero below the surface")
+{
+	const Vec3f normal = normalize(Vec3f(0.1f, 1.f, -0.2f));
+	std::mt19937 gen(3);
+	std::uniform_real_distribution<float> signedUnit(-1.f, 1.f);
+	const Material material = Material::glossy(Color(0.9f, 0.6f, 0.3f), 0.4f);
+	int checked = 0;
+	for (int i = 0; i < 2000; ++i)
+	{
+		const Vec3f a = normalize(Vec3f(signedUnit(gen), signedUnit(gen), signedUnit(gen)));
+		const Vec3f b = normalize(Vec3f(signedUnit(gen), signedUnit(gen), signedUnit(gen)));
+		const Color ab = evalBrdf(material, a, b, normal);
+		const Color ba = evalBrdf(material, b, a, normal);
+		CHECK(ab.r == doctest::Approx(ba.r).epsilon(1e-3));
+		CHECK(ab.g == doctest::Approx(ba.g).epsilon(1e-3));
+		checked += !ab.isBlack();
+		if (dot(a, normal) <= 0.f || dot(b, normal) <= 0.f)
+		{
+			CHECK(ab.isBlack());
+		}
+	}
+	CHECK(checked > 100);
+}
+
+TEST_CASE("glossy: a surface never reflects more light than arrives")
+{
+	// The mean of f * cos / pdf over samples is the share of the light reflected. For a white
+	// metal at normal incidence it is just below 1 when the surface is smooth (a little is lost to
+	// masking) and smaller when it is rough (single-scattering GGX loses the light that would
+	// bounce between microfacets: 31% of it at the roughest setting). It must never exceed 1.
+	const Vec3f normal(0.f, 1.f, 0.f);
+	for (float roughness : {0.1f, 0.3f, 0.6f, 1.f})
+	{
+		const Material material = Material::glossy(Color(1.f, 1.f, 1.f), roughness);
+		std::mt19937 gen(5);
+		std::uniform_real_distribution<float> unit(0.f, 1.f);
+		double sum = 0.0;
+		const int n = 100000;
+		for (int i = 0; i < n; ++i)
+		{
+			const BrdfSample s = sampleBrdf(material, normal, normal, unit(gen), unit(gen));
+			sum += s.f.r * absDot(normal, s.direction) / s.pdf;
+		}
+		const double albedo = sum / n;
+		CAPTURE(roughness);
+		CHECK(albedo <= 1.001);
+		CHECK(albedo > 0.3);
+		if (roughness <= 0.1f)
+		{
+			CHECK(albedo > 0.95);
+		}
+		if (roughness == 1.f)
+		{
+			// With alpha = 1 the integral can be done by hand (D is constant): 1 - ln 2.
+			CHECK(albedo == doctest::Approx(1.0 - std::log(2.0)).epsilon(0.01));
+		}
+	}
+}
+
+TEST_CASE("glossy: Fresnel brightens grazing reflections, and the colour tints them")
+{
+	const Vec3f normal(0.f, 1.f, 0.f);
+	const Material material = Material::glossy(Color(0.9f, 0.5f, 0.1f), 0.3f);
+	// Mirror configuration (wi and wo symmetric about the normal), so the half vector is the normal
+	// and everything but Fresnel and masking is the same; compare a steep and a grazing pair.
+	const Vec3f steepOut = normalize(Vec3f(0.2f, 1.f, 0.f));
+	const Vec3f steepIn = normalize(Vec3f(-0.2f, 1.f, 0.f));
+	const Vec3f grazingOut = normalize(Vec3f(4.f, 1.f, 0.f));
+	const Vec3f grazingIn = normalize(Vec3f(-4.f, 1.f, 0.f));
+	const Color steep = evalBrdf(material, steepIn, steepOut, normal);
+	const Color grazing = evalBrdf(material, grazingIn, grazingOut, normal);
+	// The Fresnel factor alone rises towards 1 for every channel, most for the darkest channel.
+	CHECK(steep.r > steep.g);
+	CHECK(steep.g > steep.b);
+	CHECK((grazing.b / grazing.r) > (steep.b / steep.r));
+}
+
+TEST_CASE("glossy: sampling never gives NaN or an unbounded weight, even at extremes")
+{
+	const Vec3f normal(0.f, 1.f, 0.f);
+	const float belowOne = std::nextafter(1.f, 0.f);
+	for (float roughness : {0.02f, 0.5f, 1.f})
+	{
+		const Material material = Material::glossy(Color(1.f, 0.8f, 0.6f), roughness);
+		for (const Vec3f &wo :
+			 {normal, normalize(Vec3f(1.f, 0.01f, 0.f)), normalize(Vec3f(1.f, 1.f, 1.f))})
+		{
+			for (float u1 : {0.f, 0.5f, belowOne, 1.f})
+			{
+				for (float u2 : {0.f, 0.3f, 0.99f})
+				{
+					const BrdfSample s = sampleBrdf(material, wo, normal, u1, u2);
+					CAPTURE(roughness);
+					CAPTURE(u1);
+					CAPTURE(u2);
+					CHECK(std::isfinite(s.pdf));
+					CHECK(s.pdf > 0.f);
+					const float weight = s.f.r * absDot(normal, s.direction) / s.pdf;
+					CHECK(std::isfinite(weight));
+					CHECK(weight <= 1.001f);
+				}
+			}
+		}
+	}
 }
