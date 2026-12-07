@@ -73,6 +73,7 @@ add_library(pathtracer_core STATIC
   src/obj.cpp
   src/objects.cpp
   src/random.cpp
+  src/orbit_camera.cpp
   src/renderer.cpp
   src/sample.cpp
   src/scene.cpp

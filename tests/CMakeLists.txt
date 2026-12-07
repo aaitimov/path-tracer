@@ -12,6 +12,7 @@ add_executable(unit_tests
   mirror_spheres_test.cpp
   misc_test.cpp
   obj_test.cpp
+  orbit_camera_test.cpp
   render_test.cpp
   scene_file_test.cpp
   sphere_test.cpp
