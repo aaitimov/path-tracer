@@ -19,8 +19,6 @@ struct Color
 		return Color(r + other.r, g + other.g, b + other.b);
 	}
 
-	Color &operator+=(const Color &other);
-
 	Color operator*(const Color &other) const
 	{
 		return Color(r * other.r, g * other.g, b * other.b);
