@@ -1,10 +1,12 @@
 #include <doctest/doctest.h>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include "renderer.h"
 #include "scene_file.h"
 
 namespace
@@ -382,4 +384,30 @@ TEST_CASE(
 	REQUIRE(hit.has_value());
 	CHECK(hit->t > 900.0f);
 	CHECK(hit->t < 1100.0f);
+}
+
+TEST_CASE("scene file: the glossy Cornell scene has glossy objects and renders finite values")
+{
+	LoadedScene loaded = loadSceneFile(std::string(PT_SCENES_DIR) + "/cornell-glossy.json");
+	const Point3f eye(278.f, 273.f, -800.f);
+	// Aimed at the teapot body and at the centres of the two spheres.
+	for (const Point3f &target :
+		 {Point3f(278.f, 60.f, 330.f), Point3f(100.f, 55.f, 140.f), Point3f(450.f, 55.f, 140.f)})
+	{
+		const auto hit = loaded.scene->intersect(Ray(eye, target - eye));
+		REQUIRE(hit.has_value());
+		CHECK(loaded.scene->material(hit->material).type() == Material::Type::Glossy);
+	}
+
+	Renderer renderer(loaded.camera.makeCamera(24, 24), std::move(loaded.scene));
+	renderer.render(4);
+	for (unsigned y = 0; y < 24; ++y)
+	{
+		for (unsigned x = 0; x < 24; ++x)
+		{
+			const Color &c = renderer.image().at(x, y);
+			CHECK(std::isfinite(c.r + c.g + c.b));
+			CHECK(c.r >= 0.f);
+		}
+	}
 }
