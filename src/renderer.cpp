@@ -115,10 +115,18 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		}
 
 		// BRDF sampling
-		const BRDFSample &sample =
-			specularReflection
-				? sampleSpecularBrdf(material, ray, intersectionPoint, normal)
-				: sampleDiffuseBrdf(material, rng::nextFloat(), rng::nextFloat(), ray, intersectionPoint, normal);
+		const BRDFSample sample = [&] {
+			if (specularReflection)
+			{
+				return sampleSpecularBrdf(material, ray, intersectionPoint, normal);
+			}
+			// Drawn in separate statements: as two function arguments their order would be unspecified (clang
+			// evaluates left to right, gcc often right to left), so the same seed would give a different image
+			// per compiler.
+			const float u1 = rng::nextFloat();
+			const float u2 = rng::nextFloat();
+			return sampleDiffuseBrdf(material, u1, u2, ray, intersectionPoint, normal);
+		}();
 		ray = sample.reflected;
 		throughput = throughput * sample.brdf * absDot(normal, ray.direction) / sample.pdf;
 
