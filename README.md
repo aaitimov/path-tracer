@@ -47,7 +47,7 @@ The program asks for the number of samples per pixel on stdin (e.g. `64`; more s
 
 ## Example renders
 
-The built-in Cornell box at 512x512, 10 samples per pixel (left, about 3 s) and 1000 samples per pixel (right, about 3 minutes) on an Apple M1:
+The built-in Cornell box at 512x512, 10 samples per pixel (left, about 2 seconds) and 1000 samples per pixel (right, about 3 minutes) on an Apple M1:
 
 | 10 spp | 1000 spp |
 | --- | --- |
