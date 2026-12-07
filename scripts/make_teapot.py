@@ -391,7 +391,8 @@ def main():
 
     print("# Utah teapot (Martin Newell), tessellated by scripts/make_teapot.py with %d segments per patch edge" % segments)
     for x, y, z in out:
-        print("v %.5f %.5f %.5f" % (x, y, z))
+        # + 0.0 turns a negative zero into a plain zero, so the file has no "-0.00000".
+        print("v %.5f %.5f %.5f" % (x + 0.0, y + 0.0, z + 0.0))
     for a, b, c in triangles:
         print("f %d %d %d" % (a + 1, b + 1, c + 1))
 
