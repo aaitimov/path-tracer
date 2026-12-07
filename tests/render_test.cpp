@@ -54,7 +54,7 @@ const unsigned samples = 64;
 const Image &smallCornellBoxRender()
 {
 	static std::unique_ptr<Renderer> renderer = [] {
-		Random::seed(1234);
+		rng::seed(1234);
 		auto scene = cornellBoxScene();
 		auto r = std::make_unique<Renderer>(cornellBoxCamera(size, size), std::move(scene));
 		r->render(samples);
@@ -137,7 +137,7 @@ namespace
 {
 std::unique_ptr<Renderer> renderCornellBox(unsigned seed, unsigned size, unsigned spp)
 {
-	Random::seed(seed);
+	rng::seed(seed);
 	auto scene = cornellBoxScene();
 	auto renderer = std::make_unique<Renderer>(cornellBoxCamera(size, size), std::move(scene));
 	renderer->render(spp);
@@ -181,7 +181,7 @@ TEST_CASE("a pixel of a threaded render equals the same pixel computed alone on 
 	const unsigned size = 40, spp = 8;
 	auto rendered = renderCornellBox(7, size, spp);
 
-	Random::seed(7);
+	rng::seed(7);
 	auto scene = cornellBoxScene();
 	Renderer reference(cornellBoxCamera(size, size), std::move(scene));
 	Camera camera = cornellBoxCamera(size, size);
@@ -189,13 +189,12 @@ TEST_CASE("a pixel of a threaded render equals the same pixel computed alone on 
 	const unsigned pixels[][2] = {{0, 0}, {3, 5}, {20, 11}, {39, 39}, {17, 30}};
 	for (const auto &p : pixels)
 	{
-		Random::seedForPixel(p[0], p[1]);
-		Random rng;
+		rng::seedForPixel(p[0], p[1]);
 		Color average;
 		for (unsigned i = 1; i <= spp; i++)
 		{
-			float jitterX = rng.nextFloat();
-			float jitterY = rng.nextFloat();
+			float jitterX = rng::nextFloat();
+			float jitterY = rng::nextFloat();
 			Color c = reference.tracePath(camera.generateRay(p[0] + jitterX, p[1] + jitterY));
 			average = (average * static_cast<float>(i - 1) + c) / static_cast<float>(i);
 		}
@@ -229,7 +228,7 @@ TEST_CASE("a path trapped in a closed white box still terminates")
 	scene->addObject(box.build());
 	Renderer renderer(Camera(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 1.f, 0.f), 60.0, 8, 8), std::move(scene));
 
-	Random::seed(3);
+	rng::seed(3);
 	Color c = renderer.tracePath(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.3f, 0.2f, 1.f)));
 	CHECK(std::isfinite(c.r + c.g + c.b));
 }

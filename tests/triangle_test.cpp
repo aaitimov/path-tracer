@@ -67,8 +67,7 @@ TEST_CASE("ray parallel to the triangle plane misses")
 TEST_CASE("sampled points lie inside the triangle")
 {
 	Triangle t = makeTriangle();
-	Random rng;
-	rng.seed(3);
+	rng::seed(3);
 	for (int i = 0; i < 1000; i++)
 	{
 		Vec3f normal;

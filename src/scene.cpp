@@ -113,8 +113,7 @@ const Light &Scene::chooseRandomLight() const
 	{
 		throw std::logic_error("The scene has no light sources");
 	}
-	Random r;
-	return *m_lights[r.nextInt(0, static_cast<int>(m_lights.size()) - 1)];
+	return *m_lights[rng::nextInt(0, static_cast<int>(m_lights.size()) - 1)];
 }
 
 unsigned Scene::numberOfLights() const

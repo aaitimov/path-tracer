@@ -124,19 +124,18 @@ TEST_CASE("rays leaving a sphere surface never hit the sphere again")
 	const float offset = 1e-3f;
 	const Vec3f center(240.f, 55.f, 225.f);
 	Sphere s(center, radius, kMirror);
-	Random rng;
-	Random::seed(1234);
+	rng::seed(1234);
 
 	int tested = 0;
 	for (int i = 0; i < 20000; i++)
 	{
 		// A random point on the sphere and a random direction in the outward hemisphere.
-		Vec3f n = normalize(Vec3f(rng.nextFloat() - 0.5f, rng.nextFloat() - 0.5f, rng.nextFloat() - 0.5f));
+		Vec3f n = normalize(Vec3f(rng::nextFloat() - 0.5f, rng::nextFloat() - 0.5f, rng::nextFloat() - 0.5f));
 		if (!(glm::length(n) > 0.f))
 		{
 			continue;
 		}
-		Vec3f d = normalize(Vec3f(rng.nextFloat() - 0.5f, rng.nextFloat() - 0.5f, rng.nextFloat() - 0.5f));
+		Vec3f d = normalize(Vec3f(rng::nextFloat() - 0.5f, rng::nextFloat() - 0.5f, rng::nextFloat() - 0.5f));
 		if (dot(d, n) <= 0.f)
 		{
 			d = -d;
