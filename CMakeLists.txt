@@ -14,6 +14,18 @@ find_package(Threads REQUIRED)
 
 option(PT_BUILD_TESTS "Build the unit tests" ON)
 option(PT_CLANG_TIDY "Run clang-tidy on the project sources while building" OFF)
+option(PT_LTO "Link-time optimisation for Release builds (about 5% faster)" ON)
+
+# Release uses CMake's default -O3 -DNDEBUG. LTO lets the compiler inline across translation units.
+if(PT_LTO)
+  include(CheckIPOSupported)
+  check_ipo_supported(RESULT PT_IPO_SUPPORTED OUTPUT PT_IPO_MESSAGE LANGUAGES CXX)
+  if(PT_IPO_SUPPORTED)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+  else()
+    message(STATUS "LTO is not supported by this toolchain: ${PT_IPO_MESSAGE}")
+  endif()
+endif()
 
 # Dependencies: glm prefers a system/package-manager install (find_package) and
 # falls back to a pinned release; doctest is always fetched.
@@ -55,9 +67,6 @@ add_library(pathtracer_core STATIC
 )
 target_include_directories(pathtracer_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm CLI11::CLI11)
-# Match the old makefile's -O2 for Release. CMake's default Release flags
-# (-O3 -DNDEBUG) are left in place, so user-supplied flags still apply.
-target_compile_options(pathtracer_core PUBLIC "$<$<CONFIG:Release>:-O2>")
 
 # The renderer executable.
 add_executable(path-tracer src/main.cpp)
