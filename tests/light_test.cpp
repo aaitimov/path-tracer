@@ -5,8 +5,10 @@
 #include <stdexcept>
 #include <utility>
 
+#include "brdf.h"
 #include "light.h"
 #include "material.h"
+#include "mis.h"
 #include "objects.h"
 #include "random.h"
 #include "renderer.h"
@@ -269,4 +271,93 @@ TEST_CASE("an area light needs a shape with a positive area")
 	CHECK_THROWS_AS(AreaLight(flat.build(), Color(1.f, 1.f, 1.f)), std::invalid_argument);
 	CHECK_THROWS_AS(AreaLight(nullptr, Color(1.f, 1.f, 1.f)), std::invalid_argument);
 	CHECK_NOTHROW(AreaLight(lightQuad(true), Color(1.f, 1.f, 1.f)));
+}
+
+TEST_CASE("mis: the power heuristic weights of two strategies sum to 1")
+{
+	for (float a : {0.f, 0.1f, 1.f, 25.f})
+	{
+		for (float b : {0.05f, 1.f, 3.f})
+		{
+			CHECK(powerHeuristic(a, b) + powerHeuristic(b, a) == doctest::Approx(1.f));
+		}
+	}
+	CHECK(powerHeuristic(2.f, 0.f) == 1.f);
+	CHECK(powerHeuristic(0.f, 2.f) == 0.f);
+	CHECK(powerHeuristic(0.f, 0.f) == 0.f); // no NaN when neither strategy could find it
+}
+
+TEST_CASE("an area light emits to its front side only, also when a ray hits it")
+{
+	Scene scene;
+	scene.addMaterial(kWhiteMaterial);
+	scene.addLightSource(std::make_unique<AreaLight>(lightQuad(true), Color(5.f, 5.f, 5.f)));
+	// The quad faces down. From below, a ray hits its front; from above, its back.
+	const auto front = scene.intersect(Ray(Point3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f)));
+	REQUIRE(front.has_value());
+	CHECK(front->frontFace);
+	CHECK(front->emission.r == doctest::Approx(5.f));
+	CHECK(front->light != nullptr);
+	const auto back = scene.intersect(Ray(Point3f(0.f, 20.f, 0.f), Vec3f(0.f, -1.f, 0.f)));
+	REQUIRE(back.has_value());
+	CHECK_FALSE(back->frontFace);
+	CHECK(back->emission.isBlack());
+	CHECK(back->light == nullptr);
+}
+
+TEST_CASE("mis: light sampling, BRDF sampling and their weighted sum estimate the same lighting")
+{
+	// The integral of (emission * f * cos) over the directions towards the light, for a diffuse
+	// point close below a square light, found three ways. Each strategy alone is an unbiased
+	// estimate; if the light's pdf for a direction disagreed with how sampleEmission picks it, the
+	// weighted sum would not match them.
+	Scene scene;
+	scene.addMaterial(kWhiteMaterial);
+	scene.addLightSource(std::make_unique<AreaLight>(unevenLightQuad(), Color(1.f, 1.f, 1.f)));
+	const Material material = Material::diffuse(Color(1.f, 1.f, 1.f));
+	const Point3f point(0.3f, 9.f, -0.2f);
+	const Normal3f normal(0.f, 1.f, 0.f);
+	const Vec3f wo = normal;
+	const Light &light = scene.chooseRandomLight(); // the only light
+
+	rng::seed(2024);
+	const int samples = 80000;
+	double viaLight = 0.0, viaBrdf = 0.0, viaMis = 0.0;
+	for (int i = 0; i < samples; ++i)
+	{
+		// Strategy 1: sample the light.
+		Ray lightRay;
+		float lightPdf = 0.f;
+		const Color emission = light.sampleEmission(scene, point, normal, lightPdf, lightRay);
+		const float cosLight = dot(lightRay.direction, normal);
+		if (lightPdf > 0.f && cosLight > 0.f && !emission.isBlack())
+		{
+			const float f = evalBrdf(material, lightRay.direction, wo, normal).r;
+			const float value = emission.r * f * cosLight / lightPdf;
+			const float weight =
+				powerHeuristic(lightPdf, pdfBrdf(material, lightRay.direction, wo, normal));
+			viaLight += value;
+			viaMis += value * weight;
+		}
+
+		// Strategy 2: sample the BRDF and see whether the ray hits the light.
+		const float u1 = rng::nextFloat();
+		const float u2 = rng::nextFloat();
+		const BrdfSample s = sampleBrdf(material, wo, normal, u1, u2);
+		const auto hit = scene.intersect(Ray::withUnitDirection(point, s.direction));
+		if (hit.has_value() && hit->light != nullptr)
+		{
+			const Point3f hitPoint = point + s.direction * hit->t;
+			const float pdfLight = hit->light->pdfSolidAngle(point, hitPoint, hit->normal);
+			const float value = hit->emission.r * s.f.r * dot(s.direction, normal) / s.pdf;
+			viaBrdf += value;
+			viaMis += value * powerHeuristic(s.pdf, pdfLight);
+		}
+	}
+	viaLight /= samples;
+	viaBrdf /= samples;
+	viaMis /= samples;
+	CHECK(viaLight > 0.0);
+	CHECK(viaBrdf == doctest::Approx(viaLight).epsilon(0.02));
+	CHECK(viaMis == doctest::Approx(viaLight).epsilon(0.02));
 }
