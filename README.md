@@ -1,6 +1,6 @@
 # path-tracing
 
-A small C++17 Monte Carlo path tracer. It renders scenes described in JSON files (three Cornell box scenes are included) to a BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
+A small C++17 Monte Carlo path tracer. It renders scenes described in JSON files (four Cornell box scenes are included) to a BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
 
 ## Build
 
@@ -50,7 +50,7 @@ pre-commit install
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
-| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, and one with the Utah teapot |
+| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with the Utah teapot, and a glossy one |
 | `--seed N` | random | Same seed and options give a bit-identical image |
 
 ## Example renders
@@ -68,6 +68,12 @@ The same room with the short box replaced by two perfect mirror spheres (`--scen
 | 10 spp | 1000 spp |
 | --- | --- |
 | ![Cornell box with two mirror spheres, 10 samples per pixel](docs/images/cornell-mirror-spheres-10spp.png) | ![Cornell box with two mirror spheres, 1000 samples per pixel](docs/images/cornell-mirror-spheres-1000spp.png) |
+
+A glossy Cornell box (`--scene scenes/cornell-glossy.json`): a gold teapot (roughness 0.2) and two silver spheres, a sharp one (roughness 0.08, right) and a blurred one (roughness 0.4, left). The reflections are of the walls, the light and the other objects. 1000 spp at 512x512 took 1 minute 20 seconds on an M1.
+
+| 10 spp | 1000 spp |
+| --- | --- |
+| ![Glossy Cornell box, 10 samples per pixel](docs/images/cornell-glossy-10spp.png) | ![Glossy Cornell box, 1000 samples per pixel](docs/images/cornell-glossy-1000spp.png) |
 
 The teapot scene (`scenes/cornell-teapot.json`, 6320 triangles from `scenes/teapot.obj`) is the many-triangle test case: 400x400 at 64 samples per pixel takes about 3 seconds on an M1. Before the BVH (testing every ray against every triangle) the same image took 6 minutes 11 seconds, and the two images are byte-identical. `scripts/make_teapot.py` regenerates the mesh from the Newell patch data.
 
