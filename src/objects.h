@@ -84,6 +84,7 @@ private:
 	std::vector<Triangle> m_triangles;
 	Bvh m_bvh;			// over m_triangles, built once by the builder
 	float m_area = 0.f; // sum of the triangle areas, kept up to date by the builder
+	std::vector<float> m_cumulativeArea; // m_cumulativeArea[i]: areas of triangles 0..i added up
 	TriangleMesh() {}
 
 public:

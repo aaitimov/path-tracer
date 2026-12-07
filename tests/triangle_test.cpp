@@ -233,3 +233,25 @@ TEST_CASE("rays aimed at a vertex shared by triangles hit at least one of them")
 	}
 	CHECK(misses == 0);
 }
+
+TEST_CASE("sampling a mesh picks triangles in proportion to their area")
+{
+	// Areas 0.5 and 3: the large triangle should receive 3 / 3.5 = 86% of the points. The light
+	// sampling pdf (1 / total area) is only correct if this holds.
+	TriangleMesh::Builder builder;
+	builder.addTriangle(Point3f(0, 0, 0), Point3f(1, 0, 0), Point3f(0, 0, 1), 0);
+	builder.addTriangle(Point3f(10, 0, 0), Point3f(13, 0, 0), Point3f(10, 0, 2), 0);
+	const auto mesh = builder.build();
+	REQUIRE(mesh->area() == doctest::Approx(3.5f));
+
+	rng::seed(123);
+	const int samples = 40000;
+	int inLarge = 0;
+	for (int i = 0; i < samples; ++i)
+	{
+		Normal3f normal;
+		const Point3f p = mesh->samplePoint(normal);
+		inLarge += p.x >= 10.f;
+	}
+	CHECK(static_cast<double>(inLarge) / samples == doctest::Approx(3.0 / 3.5).epsilon(0.01));
+}

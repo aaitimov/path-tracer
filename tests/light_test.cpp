@@ -3,10 +3,12 @@
 #include <cmath>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 #include "light.h"
 #include "material.h"
 #include "objects.h"
+#include "random.h"
 #include "renderer.h"
 #include "scene.h"
 
@@ -202,4 +204,69 @@ TEST_CASE("a point light coinciding with the shaded point gives no emission inst
 		light.sampleEmission(scene, Vec3f(1.f, 2.f, 3.f), Vec3f(0.f, 1.f, 0.f), pdf, lightRay);
 	CHECK(std::isfinite(emission.r));
 	CHECK(emission.isBlack());
+}
+
+namespace
+{
+// The same 2x2 light as lightQuad(true), cut at x = 0.5 into a 1.5-wide and a 0.5-wide strip of two
+// triangles each, so the four triangles have areas 1.5, 1.5, 0.5 and 0.5 (not all alike).
+std::unique_ptr<TriangleMesh> unevenLightQuad()
+{
+	TriangleMesh::Builder builder;
+	for (const auto &strip :
+		 {std::pair<float, float>(-1.f, 0.5f), std::pair<float, float>(0.5f, 1.f)})
+	{
+		builder.addTriangle(Vec3f(strip.first, 10.f, -1.f), Vec3f(strip.second, 10.f, -1.f),
+							Vec3f(strip.second, 10.f, 1.f), kWhite);
+		builder.addTriangle(Vec3f(strip.first, 10.f, -1.f), Vec3f(strip.second, 10.f, 1.f),
+							Vec3f(strip.first, 10.f, 1.f), kWhite);
+	}
+	return builder.build();
+}
+
+// The average of emission * cos / pdf over light samples: an estimate of the light arriving at the
+// point (the irradiance), which must not depend on how the light is cut into triangles.
+float estimatedIrradiance(std::unique_ptr<TriangleMesh> shape)
+{
+	Scene scene;
+	scene.addMaterial(kWhiteMaterial);
+	AreaLight light(std::move(shape), Color(1.f, 1.f, 1.f));
+	// Close below the light (it is at y = 10), so the lighting changes a lot across its surface;
+	// from far away it is nearly constant and even a wrong weighting would average out.
+	const Point3f point(0.3f, 9.f, -0.2f);
+	const Normal3f normal(0.f, 1.f, 0.f);
+	rng::seed(99);
+	const int samples = 60000;
+	double sum = 0.0;
+	for (int i = 0; i < samples; ++i)
+	{
+		Ray lightRay;
+		float pdf = 0.f;
+		const Color emission = light.sampleEmission(scene, point, normal, pdf, lightRay);
+		if (pdf > 0.f && !emission.isBlack())
+		{
+			sum += emission.r * dot(lightRay.direction, normal) / pdf;
+		}
+	}
+	return static_cast<float>(sum / samples);
+}
+} // namespace
+
+TEST_CASE("an area light gives the same lighting however its triangles are cut")
+{
+	// Triangles of unequal area must be picked in proportion to their area, or the 1 / area pdf
+	// is wrong and the estimate is biased.
+	const float even = estimatedIrradiance(lightQuad(true));
+	const float uneven = estimatedIrradiance(unevenLightQuad());
+	CHECK(even > 0.f);
+	CHECK(uneven == doctest::Approx(even).epsilon(0.02));
+}
+
+TEST_CASE("an area light needs a shape with a positive area")
+{
+	TriangleMesh::Builder flat; // three points on a line: no area
+	flat.addTriangle(Vec3f(0.f, 10.f, 0.f), Vec3f(1.f, 10.f, 0.f), Vec3f(2.f, 10.f, 0.f), kWhite);
+	CHECK_THROWS_AS(AreaLight(flat.build(), Color(1.f, 1.f, 1.f)), std::invalid_argument);
+	CHECK_THROWS_AS(AreaLight(nullptr, Color(1.f, 1.f, 1.f)), std::invalid_argument);
+	CHECK_NOTHROW(AreaLight(lightQuad(true), Color(1.f, 1.f, 1.f)));
 }
