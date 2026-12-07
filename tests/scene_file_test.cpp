@@ -146,33 +146,11 @@ TEST_CASE("scene file: a missing file is an error that names the path")
 	}
 }
 
-TEST_CASE("scene file: a name resolves to a file under scenes/, a path is used as given")
-{
-	const std::string byName = resolveSceneName("cornell");
-	CHECK(std::filesystem::is_regular_file(byName));
-	CHECK(std::filesystem::path(byName).filename() == "cornell.json");
-	CHECK(resolveSceneName(byName) == byName);
-}
-
-TEST_CASE("scene file: an unknown name lists the available scenes")
-{
-	try
-	{
-		resolveSceneName("cornel");
-		FAIL("expected an exception");
-	}
-	catch (const std::runtime_error &e)
-	{
-		CHECK(mentions(e.what(), "Unknown scene 'cornel'"));
-		CHECK(mentions(e.what(), "cornell, cornell-mirror-spheres"));
-	}
-}
-
 TEST_CASE("scene file: the shipped scenes load")
 {
 	for (const char *name : {"cornell", "cornell-mirror-spheres"})
 	{
-		LoadedScene loaded = loadSceneFile(resolveSceneName(name));
+		LoadedScene loaded = loadSceneFile(std::string(PT_SCENES_DIR) + "/" + name + ".json");
 		CHECK(loaded.scene->numberOfLights() == 1);
 		// Looking at the middle of the back wall from the camera, something is hit.
 		Camera camera = loaded.camera.makeCamera(16, 16);
