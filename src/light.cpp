@@ -28,9 +28,9 @@ Color AreaLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, c
 	return Color();
 }
 
-std::optional<Intersection> AreaLight::getIntersection(const Ray &ray) const
+std::optional<Intersection> AreaLight::intersect(const Ray &ray) const
 {
-	auto intersection = m_shape->getIntersection(ray);
+	auto intersection = m_shape->intersect(ray);
 	if (intersection.has_value())
 	{
 		intersection->emission = m_emissiveColor;
@@ -64,7 +64,7 @@ Color PointLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, 
 	return m_emissiveColor * m_intensity * kInvPi / (4 * r2);
 }
 
-std::optional<Intersection> PointLight::getIntersection(const Ray &ray) const
+std::optional<Intersection> PointLight::intersect(const Ray &ray) const
 {
 	return std::nullopt;
 }
