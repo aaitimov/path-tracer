@@ -32,7 +32,7 @@ Triangle::Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, MaterialId ma
 	by Tomas Möller and Ben Trumbore, "Fast, Minimum Storage Ray/Triangle Intersection",
 	1997.
 */
-std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
+std::optional<Intersection> Triangle::intersect(const Ray &ray) const
 {
 	// Cheapest rejection first: rays (nearly) parallel to the plane never hit.
 	const float cosine = dot(ray.direction, m_normal);
@@ -124,12 +124,12 @@ std::unique_ptr<TriangleMesh> TriangleMesh::Builder::build()
 	return std::move(m_mesh);
 }
 
-std::optional<Intersection> TriangleMesh::getIntersection(const Ray &r) const
+std::optional<Intersection> TriangleMesh::intersect(const Ray &r) const
 {
 	std::optional<Intersection> firstHit;
 	for (const Triangle &current : m_triangles)
 	{
-		auto intersection = current.getIntersection(r);
+		auto intersection = current.intersect(r);
 		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(intersection.value());
@@ -138,11 +138,11 @@ std::optional<Intersection> TriangleMesh::getIntersection(const Ray &r) const
 	return firstHit;
 }
 
-bool TriangleMesh::hasIntersection(const Ray &r, float tMin, float tMax) const
+bool TriangleMesh::occluded(const Ray &r, float tMin, float tMax) const
 {
 	for (const Triangle &triangle : m_triangles)
 	{
-		auto intersection = triangle.getIntersection(r);
+		auto intersection = triangle.intersect(r);
 		if (intersection.has_value() && intersection->t > tMin && intersection->t < tMax)
 		{
 			return true;
@@ -191,7 +191,7 @@ bool sphereRoots(const Ray &ray, const Vec3f &center, float radius, float &t0, f
 }
 } // namespace
 
-std::optional<Intersection> Sphere::getIntersection(const Ray &ray) const
+std::optional<Intersection> Sphere::intersect(const Ray &ray) const
 {
 	float t0, t1;
 	if (!sphereRoots(ray, m_center, m_radius, t0, t1))
@@ -213,7 +213,7 @@ std::optional<Intersection> Sphere::getIntersection(const Ray &ray) const
 	return Intersection(t, m_material, normal);
 }
 
-bool Sphere::hasIntersection(const Ray &ray, float tMin, float tMax) const
+bool Sphere::occluded(const Ray &ray, float tMin, float tMax) const
 {
 	float t0, t1;
 	if (!sphereRoots(ray, m_center, m_radius, t0, t1))

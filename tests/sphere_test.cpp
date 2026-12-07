@@ -29,7 +29,7 @@ Sphere unitSphere()
 TEST_CASE("a ray hits a sphere at the near surface, with the normal facing the ray")
 {
 	Sphere s = unitSphere();
-	auto hit = s.getIntersection(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
+	auto hit = s.intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(4.f));
 	CHECK(hit->normal.x == doctest::Approx(0.f));
@@ -42,7 +42,7 @@ TEST_CASE("an off-centre hit has the radial normal")
 {
 	Sphere s = unitSphere();
 	// Hits at (0.6, 0, 5 - 0.8): normal = (0.6, 0, -0.8).
-	auto hit = s.getIntersection(Ray(Vec3f(0.6f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
+	auto hit = s.intersect(Ray(Vec3f(0.6f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(4.2f));
 	CHECK(hit->normal.x == doctest::Approx(0.6f));
@@ -52,31 +52,31 @@ TEST_CASE("an off-centre hit has the radial normal")
 TEST_CASE("rays that miss, point away from or start beyond the sphere do not hit")
 {
 	Sphere s = unitSphere();
-	CHECK_FALSE(s.getIntersection(Ray(Vec3f(1.001f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f))).has_value());
-	CHECK(s.getIntersection(Ray(Vec3f(0.999f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f))).has_value());
-	CHECK_FALSE(s.getIntersection(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, -1.f))).has_value());
-	CHECK_FALSE(s.getIntersection(Ray(Vec3f(0.f, 0.f, 10.f), Vec3f(0.f, 0.f, 1.f))).has_value());
+	CHECK_FALSE(s.intersect(Ray(Vec3f(1.001f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f))).has_value());
+	CHECK(s.intersect(Ray(Vec3f(0.999f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f))).has_value());
+	CHECK_FALSE(s.intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, -1.f))).has_value());
+	CHECK_FALSE(s.intersect(Ray(Vec3f(0.f, 0.f, 10.f), Vec3f(0.f, 0.f, 1.f))).has_value());
 }
 
 TEST_CASE("a ray starting inside hits the far side, with the normal facing the ray")
 {
 	Sphere s = unitSphere();
-	auto hit = s.getIntersection(Ray(Vec3f(0.f, 0.f, 5.f), Vec3f(0.f, 0.f, 1.f)));
+	auto hit = s.intersect(Ray(Vec3f(0.f, 0.f, 5.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(1.f));
 	CHECK(dot(hit->normal, Vec3f(0.f, 0.f, 1.f)) < 0.f);
 }
 
-TEST_CASE("hasIntersection only counts hits inside the open interval")
+TEST_CASE("occluded only counts hits inside the open interval")
 {
 	Sphere s = unitSphere(); // surfaces at t = 4 and t = 6 for a ray along +z from the origin
 	Ray ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f));
-	CHECK(s.hasIntersection(ray, 1e-3f, 100.f));
-	CHECK(s.hasIntersection(ray, 1e-3f, 4.5f));
-	CHECK(s.hasIntersection(ray, 4.5f, 100.f)); // the far surface at t = 6
-	CHECK_FALSE(s.hasIntersection(ray, 1e-3f, 3.5f));
-	CHECK_FALSE(s.hasIntersection(ray, 6.5f, 100.f));
-	CHECK_FALSE(s.hasIntersection(Ray(Vec3f(2.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)), 1e-3f, 100.f));
+	CHECK(s.occluded(ray, 1e-3f, 100.f));
+	CHECK(s.occluded(ray, 1e-3f, 4.5f));
+	CHECK(s.occluded(ray, 4.5f, 100.f)); // the far surface at t = 6
+	CHECK_FALSE(s.occluded(ray, 1e-3f, 3.5f));
+	CHECK_FALSE(s.occluded(ray, 6.5f, 100.f));
+	CHECK_FALSE(s.occluded(Ray(Vec3f(2.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)), 1e-3f, 100.f));
 }
 
 TEST_CASE("a sphere needs a positive, finite radius")
@@ -94,14 +94,14 @@ TEST_CASE("the scene returns the nearest of a sphere and a triangle")
 	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, 8.f), Vec3f(50.f, -50.f, 8.f), Vec3f(0.f, 50.f, 8.f), white).build());
 	scene->addSphere(unitSphere());
 
-	auto hit = scene->getIntersection(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
+	auto hit = scene->intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(4.f));
 	CHECK(hit->material == kMirror);
 	CHECK(scene->material(hit->material).getKs() == doctest::Approx(1.f));
 
 	// A ray beside the sphere reaches the triangle behind it.
-	auto behind = scene->getIntersection(Ray(Vec3f(3.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
+	auto behind = scene->intersect(Ray(Vec3f(3.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(behind.has_value());
 	CHECK(behind->t == doctest::Approx(8.f));
 }
@@ -142,8 +142,8 @@ TEST_CASE("rays leaving a sphere surface never hit the sphere again")
 		}
 		Vec3f origin = center + n * radius + n * offset;
 		CAPTURE(i);
-		CHECK_FALSE(s.getIntersection(Ray(origin, d)).has_value());
-		CHECK_FALSE(s.hasIntersection(Ray(origin, d), 1e-3f, 1e9f));
+		CHECK_FALSE(s.intersect(Ray(origin, d)).has_value());
+		CHECK_FALSE(s.occluded(Ray(origin, d), 1e-3f, 1e9f));
 		tested++;
 	}
 	CHECK(tested > 19000);

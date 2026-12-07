@@ -74,7 +74,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 
 	while (depth < kMaxPathDepth)
 	{
-		auto intersection = m_scene->getIntersection(ray);
+		auto intersection = m_scene->intersect(ray);
 		if (!intersection.has_value())
 		{
 			return color;

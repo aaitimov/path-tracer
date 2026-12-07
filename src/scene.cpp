@@ -39,12 +39,12 @@ int Scene::addLightSource(std::unique_ptr<Light> lightSourcePtr)
 	return m_lights.size() - 1;
 }
 
-std::optional<Intersection> Scene::getIntersection(const Ray &r) const
+std::optional<Intersection> Scene::intersect(const Ray &r) const
 {
 	std::optional<Intersection> firstHit;
 	for (const auto &light : m_lights)
 	{
-		auto intersection = light->getIntersection(r);
+		auto intersection = light->intersect(r);
 		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(intersection.value());
@@ -52,7 +52,7 @@ std::optional<Intersection> Scene::getIntersection(const Ray &r) const
 	}
 	for (const TriangleMesh &object : m_objects)
 	{
-		auto intersection = object.getIntersection(r);
+		auto intersection = object.intersect(r);
 		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(intersection.value());
@@ -60,7 +60,7 @@ std::optional<Intersection> Scene::getIntersection(const Ray &r) const
 	}
 	for (const Sphere &sphere : m_spheres)
 	{
-		auto intersection = sphere.getIntersection(r);
+		auto intersection = sphere.intersect(r);
 		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(intersection.value());
@@ -92,14 +92,14 @@ bool Scene::isPointVisible(const Vec3f &pointFrom, const Vec3f &point) const
 	{
 		// Any hit will do (no nearest-hit search), and hits within epsilon of the start are the
 		// origin surface itself.
-		if (object.hasIntersection(ray, kShadowEpsilon, maxT))
+		if (object.occluded(ray, kShadowEpsilon, maxT))
 		{
 			return false;
 		}
 	}
 	for (const Sphere &sphere : m_spheres)
 	{
-		if (sphere.hasIntersection(ray, kShadowEpsilon, maxT))
+		if (sphere.occluded(ray, kShadowEpsilon, maxT))
 		{
 			return false;
 		}

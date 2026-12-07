@@ -24,7 +24,7 @@ private:
 public:
 	Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, MaterialId material);
 
-	std::optional<Intersection> getIntersection(const Ray &r) const;
+	std::optional<Intersection> intersect(const Ray &r) const;
 
 	const Vec3f &getNormal() const;
 
@@ -63,10 +63,11 @@ public:
 	Sphere(const Vec3f &center, float radius, MaterialId material);
 
 	/* The nearest hit with t > 0. The normal faces the ray. */
-	std::optional<Intersection> getIntersection(const Ray &ray) const;
+	std::optional<Intersection> intersect(const Ray &ray) const;
 
-	/* True if the surface is crossed at some tMin < t < tMax. Stops at the first such crossing. */
-	bool hasIntersection(const Ray &ray, float tMin, float tMax) const;
+	/* Shadow-ray query: true if the surface is crossed at some tMin < t < tMax. Stops at the first such
+	 * crossing instead of looking for the nearest. */
+	bool occluded(const Ray &ray, float tMin, float tMax) const;
 
 	MaterialId getMaterial() const;
 };
@@ -83,9 +84,11 @@ private:
 public:
 	class Builder;
 
-	std::optional<Intersection> getIntersection(const Ray &r) const;
-	/* True if any triangle is hit with tMin < t < tMax. Stops at the first such hit. */
-	bool hasIntersection(const Ray &r, float tMin, float tMax) const;
+	/* The nearest hit, or nullopt. */
+	std::optional<Intersection> intersect(const Ray &r) const;
+
+	/* Shadow-ray query: true if any triangle is hit with tMin < t < tMax. Stops at the first such hit. */
+	bool occluded(const Ray &r, float tMin, float tMax) const;
 
 	Vec3f samplePoint(Vec3f &normal) const;
 

@@ -38,7 +38,7 @@ public:
 	/* Returns light source ID */
 	int addLightSource(std::unique_ptr<Light> lightSourcePtr);
 
-	std::optional<Intersection> getIntersection(const Ray &r) const;
+	std::optional<Intersection> intersect(const Ray &r) const;
 
 	const Light &chooseRandomLight() const;
 

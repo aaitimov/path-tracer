@@ -28,7 +28,7 @@ TEST_CASE("the mirror spheres scene has two mirror spheres where the short block
 	// Aimed at the two sphere centres: both are hit, and the surface is a perfect mirror (kd = 0).
 	for (const Vec3f &center : {Vec3f(135.f, 55.f, 115.f), Vec3f(240.f, 55.f, 225.f)})
 	{
-		auto hit = scene->getIntersection(rayThrough(center));
+		auto hit = scene->intersect(rayThrough(center));
 		REQUIRE(hit.has_value());
 		CHECK(scene->material(hit->material).getKs() == doctest::Approx(1.f));
 		CHECK(scene->material(hit->material).getKd() == doctest::Approx(0.f));
@@ -43,11 +43,11 @@ TEST_CASE("the mirror spheres scene keeps the tall block and has no short block"
 	auto scene = mirrorSpheresScene();
 	// The top of the old short block (y = 165) between the spheres is now empty: a ray aimed at it
 	// travels on to the floor behind it, which is diffuse.
-	auto between = scene->getIntersection(rayThrough(Vec3f(188.f, 165.f, 170.f)));
+	auto between = scene->intersect(rayThrough(Vec3f(188.f, 165.f, 170.f)));
 	REQUIRE(between.has_value());
 	CHECK(scene->material(between->material).getKd() == doctest::Approx(1.f));
 	// The tall block (x 265-472, up to y = 330) is still there.
-	auto tall = scene->getIntersection(rayThrough(Vec3f(380.f, 300.f, 330.f)));
+	auto tall = scene->intersect(rayThrough(Vec3f(380.f, 300.f, 330.f)));
 	REQUIRE(tall.has_value());
 	CHECK(tall->t < 1200.f);
 }
