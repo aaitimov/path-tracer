@@ -49,6 +49,7 @@ class TriangleMesh
 {
 private:
 	std::vector<Triangle> m_triangles;
+	float m_area = 0.f; // sum of the triangle areas, kept up to date by the builder
 	TriangleMesh()
 	{
 	}
