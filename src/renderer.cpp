@@ -1,6 +1,7 @@
 #include <algorithm>
 #include "renderer.h"
 #include "brdf.h"
+#include "mis.h"
 #include "random.h"
 
 namespace
@@ -54,7 +55,11 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 	Color color(0.f, 0.f, 0.f);
 	Color throughput(1.f, 1.f, 1.f);
 
+	// Whether the last bounce was a delta (mirror) bounce; a camera ray counts as one. Emission
+	// that light sampling could not have found is added in full after such a bounce.
 	bool specularReflection = false;
+	// The BRDF sampling pdf of the last bounce direction, for the MIS weight of an emitter it hits.
+	float previousBrdfPdf = 0.f;
 
 	while (depth < kMaxPathDepth)
 	{
@@ -73,9 +78,23 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		const Material &material = m_scene->material(intersection->material);
 		const Vec3f wo = -ray.direction;
 
-		if (depth == 0 || specularReflection)
+		if (!intersection->emission.isBlack())
 		{
-			color = color + throughput * intersection->emission;
+			if (depth == 0 || specularReflection)
+			{
+				color = color + throughput * intersection->emission;
+			}
+			else if (intersection->light != nullptr)
+			{
+				// A bounce found a light, which light sampling could have found too: weight the two
+				// strategies against each other (the light's side of this is in the block below).
+				const Point3f hitPoint = ray.origin + ray.direction * intersection->t;
+				const float lightPdf =
+					intersection->light->pdfSolidAngle(ray.origin, hitPoint, intersection->normal) /
+					m_scene->numberOfLights();
+				const float weight = powerHeuristic(previousBrdfPdf, lightPdf);
+				color = color + throughput * intersection->emission * weight;
+			}
 		}
 
 		specularReflection = isDelta(material);
@@ -96,7 +115,13 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			if (lightPdf > 0.0f && cosSurface > 0.0f && !emission.isBlack())
 			{
 				Color brdf = evalBrdf(material, lightRay.direction, wo, normal) * cosSurface;
-				color = color + throughput * emission * brdf / lightPdf;
+				// A point light cannot be hit by a bounce, so light sampling is its only strategy.
+				const float weight =
+					randomLight.isDelta()
+						? 1.f
+						: powerHeuristic(lightPdf,
+										 pdfBrdf(material, lightRay.direction, wo, normal));
+				color = color + throughput * emission * brdf * weight / lightPdf;
 			}
 		}
 
@@ -115,6 +140,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			return sampleBrdf(material, wo, normal, u1, u2);
 		}();
 		ray = Ray::withUnitDirection(intersectionPoint, sample.direction);
+		previousBrdfPdf = sample.pdf;
 		throughput = throughput * sample.f * absDot(normal, ray.direction) / sample.pdf;
 
 		// Russian roulette
