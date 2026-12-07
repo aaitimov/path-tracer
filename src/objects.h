@@ -35,12 +35,12 @@ public:
 struct Intersection
 {
 	float t;
-	Triangle object;
+	const Material *material; /* the material of the surface that was hit; owned by the scene */
 	Vec3f normal;
 	Color emission;
 
-	Intersection(float t, const Triangle &object, const Vec3f &normal)
-		: t(t), object(object), normal(normal)
+	Intersection(float t, const Material &material, const Vec3f &normal)
+		: t(t), material(&material), normal(normal)
 	{
 	}
 };

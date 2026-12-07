@@ -84,7 +84,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		// surface and make them hit the surface they just left.
 		Vec3f intersectionPoint = ray.origin + ray.direction * intersection->t + intersection->normal * kSurfaceOffset;
 		const Vec3f &normal = intersection->normal;
-		const Material &material = intersection->object.getMaterial();
+		const Material &material = *intersection->material;
 		const Color &objectColor = material.getColor();
 
 		if (depth == 0 || specularReflection)
