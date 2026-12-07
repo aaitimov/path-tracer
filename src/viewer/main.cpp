@@ -1,0 +1,316 @@
+/* The realtime viewer: a window that shows the scene being refined pass by pass, with mouse
+ * controls for the camera. Built only with -DPT_BUILD_VIEWER=ON. See docs/viewer.md.
+ *
+ * All the logic (orbiting, accumulating samples, colour conversion) lives in the core library and
+ * is tested there; this file is the window, the event loop and the pacing. */
+#include <SDL3/SDL.h>
+
+#include <CLI/CLI.hpp>
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "image.h"
+#include "random.h"
+#include "renderer.h"
+#include "scene_file.h"
+#include "view_controller.h"
+
+namespace
+{
+struct Options
+{
+	std::string scene;
+	unsigned width = 512;
+	unsigned height = 512;
+	unsigned maxSamples = 1024;
+	unsigned frames = 0; // 0: run until the window is closed
+	std::string screenshot;
+	std::optional<std::uint64_t> seed;
+};
+
+constexpr Uint64 kTitleIntervalMilliseconds = 250;
+
+std::string timestampedName()
+{
+	const std::time_t now = std::time(nullptr);
+	char text[64];
+	std::strftime(text, sizeof text, "viewer %Y-%m-%d %H-%M-%S.bmp", std::localtime(&now));
+	return text;
+}
+
+bool saveBmp(const Image &image, const std::string &path)
+{
+	std::ofstream file(path, std::ios::binary);
+	if (!file)
+	{
+		return false;
+	}
+	encodeBmp(image, file);
+	return static_cast<bool>(file);
+}
+
+// The streaming texture the image is uploaded to, recreated when the render size changes.
+class Display
+{
+private:
+	SDL_Renderer *m_renderer;
+	SDL_Texture *m_texture = nullptr;
+	unsigned m_width = 0;
+	unsigned m_height = 0;
+	std::vector<unsigned char> m_pixels;
+
+public:
+	explicit Display(SDL_Renderer *renderer) : m_renderer(renderer) {}
+
+	Display(const Display &) = delete;
+	Display &operator=(const Display &) = delete;
+
+	~Display()
+	{
+		if (m_texture != nullptr)
+		{
+			SDL_DestroyTexture(m_texture);
+		}
+	}
+
+	bool show(const Image &image)
+	{
+		if (m_texture == nullptr || image.width() != m_width || image.height() != m_height)
+		{
+			if (m_texture != nullptr)
+			{
+				SDL_DestroyTexture(m_texture);
+			}
+			m_width = image.width();
+			m_height = image.height();
+			m_texture =
+				SDL_CreateTexture(m_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+								  static_cast<int>(m_width), static_cast<int>(m_height));
+			if (m_texture == nullptr)
+			{
+				return false;
+			}
+			SDL_SetTextureScaleMode(m_texture, SDL_SCALEMODE_LINEAR);
+		}
+		toRgba8(image, m_pixels);
+		SDL_UpdateTexture(m_texture, nullptr, m_pixels.data(), static_cast<int>(4 * m_width));
+		SDL_RenderClear(m_renderer);
+		SDL_RenderTexture(m_renderer, m_texture, nullptr, nullptr); // stretched over the window
+		SDL_RenderPresent(m_renderer);
+		return true;
+	}
+};
+
+int run(const Options &options)
+{
+	LoadedScene loaded = loadSceneFile(options.scene);
+	if (options.seed.has_value())
+	{
+		rng::seed(*options.seed);
+	}
+	ViewController view(loaded.camera, options.width, options.height);
+	Renderer renderer(view.frame(0).camera, std::move(loaded.scene));
+
+	if (!SDL_Init(SDL_INIT_VIDEO))
+	{
+		std::cerr << "Could not start SDL: " << SDL_GetError() << "\n";
+		return 1;
+	}
+	SDL_Window *window = SDL_CreateWindow("path-tracer-viewer", static_cast<int>(options.width),
+										  static_cast<int>(options.height), SDL_WINDOW_RESIZABLE);
+	SDL_Renderer *sdlRenderer = window != nullptr ? SDL_CreateRenderer(window, nullptr) : nullptr;
+	if (sdlRenderer == nullptr)
+	{
+		std::cerr << "Could not open a window: " << SDL_GetError() << "\n";
+		if (window != nullptr)
+		{
+			SDL_DestroyWindow(window);
+		}
+		SDL_Quit();
+		return 1;
+	}
+
+	const std::string sceneName = std::filesystem::path(options.scene).filename().string();
+	Display display(sdlRenderer);
+
+	Uint64 lastTitle = 0;
+	double passMilliseconds = 0.0;
+	unsigned frameCount = 0;
+	bool running = true;
+	int exitCode = 0;
+
+	auto handle = [&](const SDL_Event &event) {
+		switch (event.type)
+		{
+		case SDL_EVENT_QUIT:
+			running = false;
+			break;
+		case SDL_EVENT_KEY_DOWN:
+			if (event.key.key == SDLK_ESCAPE)
+			{
+				running = false;
+			}
+			else if (event.key.key == SDLK_R)
+			{
+				view.reset(SDL_GetTicks());
+			}
+			else if (event.key.key == SDLK_S && !event.key.repeat)
+			{
+				const std::string name = timestampedName();
+				if (saveBmp(renderer.image(), name))
+				{
+					std::cout << "saved " << name << "\n";
+				}
+				else
+				{
+					std::cerr << "could not write " << name << "\n";
+				}
+			}
+			break;
+		case SDL_EVENT_MOUSE_MOTION:
+			if ((event.motion.state & SDL_BUTTON_LMASK) != 0 &&
+				(SDL_GetModState() & SDL_KMOD_SHIFT) == 0)
+			{
+				view.orbit(event.motion.xrel, event.motion.yrel, SDL_GetTicks());
+			}
+			else if ((event.motion.state &
+					  (SDL_BUTTON_LMASK | SDL_BUTTON_MMASK | SDL_BUTTON_RMASK)) != 0)
+			{
+				// Shift + left drag, or the middle or right button.
+				view.pan(event.motion.xrel, event.motion.yrel, SDL_GetTicks());
+			}
+			break;
+		case SDL_EVENT_MOUSE_WHEEL:
+			view.zoom(event.wheel.y, SDL_GetTicks());
+			break;
+		default:
+			break;
+		}
+	};
+
+	while (running)
+	{
+		int windowWidth = 0;
+		int windowHeight = 0;
+		SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+		if (windowWidth > 0 && windowHeight > 0)
+		{
+			view.resize(static_cast<unsigned>(windowWidth), static_cast<unsigned>(windowHeight));
+		}
+
+		// Nothing to compute: wait for the mouse instead of keeping every core busy.
+		const bool idle = renderer.samples() >= options.maxSamples && !view.moving(SDL_GetTicks());
+		SDL_Event event;
+		bool haveEvent = (idle && options.frames == 0) ? SDL_WaitEventTimeout(&event, 100)
+													   : SDL_PollEvent(&event);
+		while (haveEvent)
+		{
+			handle(event);
+			haveEvent = SDL_PollEvent(&event);
+		}
+		if (!running)
+		{
+			break;
+		}
+
+		const ViewController::Frame frame = view.frame(SDL_GetTicks());
+		if (frame.restart)
+		{
+			renderer.setCamera(frame.camera);
+		}
+		if (frame.preview || renderer.samples() < options.maxSamples)
+		{
+			const auto start = std::chrono::steady_clock::now();
+			renderer.render(1);
+			const std::chrono::duration<double, std::milli> elapsed =
+				std::chrono::steady_clock::now() - start;
+			passMilliseconds = elapsed.count();
+		}
+
+		if (!display.show(renderer.image()))
+		{
+			std::cerr << "Could not create a texture: " << SDL_GetError() << "\n";
+			exitCode = 1;
+			break;
+		}
+
+		if (SDL_GetTicks() - lastTitle >= kTitleIntervalMilliseconds)
+		{
+			char title[256];
+			std::snprintf(title, sizeof title, "%s - %u spp - %.0f ms per pass - %ux%u%s",
+						  sceneName.c_str(), renderer.samples(), passMilliseconds,
+						  renderer.image().width(), renderer.image().height(),
+						  frame.preview ? " (preview)" : "");
+			SDL_SetWindowTitle(window, title);
+			lastTitle = SDL_GetTicks();
+		}
+
+		if (options.frames != 0 && ++frameCount >= options.frames)
+		{
+			running = false;
+		}
+	}
+
+	if (exitCode == 0 && !options.screenshot.empty())
+	{
+		if (saveBmp(renderer.image(), options.screenshot))
+		{
+			std::cout << "wrote " << options.screenshot << " (" << renderer.samples() << " spp, "
+					  << renderer.image().width() << "x" << renderer.image().height() << ")\n";
+		}
+		else
+		{
+			std::cerr << "could not write " << options.screenshot << "\n";
+			exitCode = 1;
+		}
+	}
+
+	SDL_DestroyRenderer(sdlRenderer);
+	SDL_DestroyWindow(window);
+	SDL_Quit();
+	return exitCode;
+}
+} // namespace
+
+int main(int argc, char **argv)
+{
+	Options options;
+	CLI::App app{"Shows a scene in a window and refines it as you look around.\n"
+				 "Left drag: orbit. Shift + left drag, or middle/right drag: pan. Wheel: zoom.\n"
+				 "R: reset the view. S: save the image. Esc: quit."};
+	app.add_option("--scene", options.scene, "JSON scene file")
+		->required()
+		->check(CLI::ExistingFile);
+	app.add_option("--width", options.width, "Window width in pixels")
+		->check(CLI::Range(16u, 8192u));
+	app.add_option("--height", options.height, "Window height in pixels")
+		->check(CLI::Range(16u, 8192u));
+	app.add_option("--max-samples", options.maxSamples,
+				   "Stop refining at this many samples per pixel (the processor then idles)")
+		->check(CLI::Range(1u, 100000000u));
+	app.add_option("--seed", options.seed, "Random seed (the same seed gives the same image)");
+	app.add_option("--frames", options.frames,
+				   "Run this many passes and exit instead of waiting for the window to close "
+				   "(for tests; use with --screenshot)");
+	app.add_option("--screenshot", options.screenshot, "Write the final image to this BMP file");
+	CLI11_PARSE(app, argc, argv);
+
+	try
+	{
+		return run(options);
+	}
+	catch (const std::exception &error)
+	{
+		std::cerr << "error: " << error.what() << "\n";
+		return 1;
+	}
+}
