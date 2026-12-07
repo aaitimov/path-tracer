@@ -4,6 +4,7 @@ add_executable(unit_tests
   main.cpp
   brdf_test.cpp
   camera_test.cpp
+  image_test.cpp
   cli_test.cpp
   light_test.cpp
   misc_test.cpp
