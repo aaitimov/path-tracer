@@ -64,7 +64,7 @@ Color PointLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, 
 	{
 		return Color(); // the shaded point is at the light: the 1/r^2 falloff would be infinite
 	}
-	return m_emissiveColor * m_intensity * M_1_PI / (4 * r2);
+	return m_emissiveColor * m_intensity * kInvPi / (4 * r2);
 }
 
 std::optional<Intersection> PointLight::getIntersection(const Ray &ray) const

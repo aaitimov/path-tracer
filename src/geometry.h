@@ -9,6 +9,11 @@
 
 using Vec3f = glm::vec3;
 
+/* pi and 1/pi as doubles (M_PI and M_1_PI are POSIX, not standard C++). Expressions that mix them with floats
+ * are evaluated in double, as before, so renders stay bit-identical. */
+inline constexpr double kPi = 3.14159265358979323846;
+inline constexpr double kInvPi = 0.31830988618379067154;
+
 inline float absDot(const Vec3f &a, const Vec3f &b)
 {
 	return std::abs(glm::dot(a, b));

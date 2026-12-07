@@ -24,9 +24,8 @@ BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const
 	Vec3f sample = cosineWeightedHemisphereSample(u1, u2);
 	Vec3f newDirection = sampleToWorldCoordinates(sample, normal);
 	Ray reflected(intersectionPoint, newDirection);
-	float pdf = absDot(reflected.direction, normal) / M_PI * material.getKd();
-	// float pdf = M_2_PI;
-	return BRDFSample(reflected, material.getColor() / M_PI, pdf);
+	float pdf = absDot(reflected.direction, normal) / kPi * material.getKd();
+	return BRDFSample(reflected, material.getColor() / kPi, pdf);
 }
 
 BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Vec3f &intersectionPoint, const Vec3f &normal)
@@ -114,7 +113,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			float cosSurface = dot(lightRay.direction, normal);
 			if (lightPdf > 0.0f && cosSurface > 0.0f && !emission.isBlack())
 			{
-				Color brdf = objectColor / M_PI * cosSurface;
+				Color brdf = objectColor / kPi * cosSurface;
 				color = color + throughput * emission * brdf / lightPdf;
 			}
 		}
