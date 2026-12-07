@@ -13,7 +13,7 @@ cmake --build build
 
 `cmake -B build -DCMAKE_BUILD_TYPE=Debug` gives a debug build; the default is Release.
 
-Dependencies ([glm](https://github.com/g-truc/glm), [doctest](https://github.com/doctest/doctest)) are fetched automatically with CMake's FetchContent (glm is taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
+Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/CLIUtils/CLI11), [doctest](https://github.com/doctest/doctest)) are fetched automatically with CMake's FetchContent (glm and CLI11 are taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
 
 ## Test
 
@@ -38,12 +38,19 @@ pre-commit install
 ## Run
 
 ```sh
-./build/path-tracer
+./build/path-tracer --samples 64
+./build/path-tracer -s 1000 --width 800 --height 800 --seed 42 -o render.bmp
+./build/path-tracer --help
 ```
 
 (With multi-config generators such as Xcode or Visual Studio the binary is under `build/<Config>/`.)
 
-The program asks for the number of samples per pixel on stdin (e.g. `64`; more samples means less noise and a longer render). It writes a timestamped 512x512 `image DD-MM-YYYY HH-MM.bmp` to the current directory.
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
+| `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
+| `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
+| `--seed N` | random | Same seed and options give a bit-identical image |
 
 ## Example renders
 
@@ -58,7 +65,7 @@ The built-in Cornell box at 512x512, 10 samples per pixel (left, about 2 seconds
 - Triangle meshes only, brute-force intersection (no BVH yet)
 - Diffuse materials only in practice: a perfect-mirror code path exists and is unit tested, but the scene does not use it
 - No multiple importance sampling (next-event estimation only)
-- Scene, camera and resolution are hard-coded
+- Scene and camera are hard-coded (image size is a command-line option)
 - Unit tests plus a statistical render regression test; renders with the same seed are reproducible
 
 Planned work (build tooling, tests, glm, scene files, acceleration structures, more materials, GPU) is tracked in GitHub issues.

@@ -12,7 +12,7 @@ A small C++17 Monte Carlo path tracer. It renders a hard-coded Cornell box to a 
 cmake -B build                          # configure (fetches glm and doctest)
 cmake --build build                     # build
 ctest --test-dir build --output-on-failure   # run tests
-echo 16 | ./build/path-tracer           # render; samples-per-pixel is read from stdin, so pipe it (it blocks otherwise)
+./build/path-tracer -s 16 -o /tmp/out.bmp   # render; see --help for all options (--seed gives reproducible output)
 
 cmake -B build -DPT_CLANG_TIDY=ON -DCLANG_TIDY_EXE=clang-tidy-18   # clang-tidy build (warnings are errors); CI uses v18
 pre-commit run --all-files              # same lint job CI runs (pinned clang-format)
@@ -22,7 +22,7 @@ Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.
 
 ## Layout
 
-- `src/`: all code. `pathtracer_core` is a static library (everything except `main.cpp`); `main.cpp` holds the CLI prompt and output. The hard-coded Cornell box scene and camera are in `src/cornell_box.cpp`.
+- `src/`: all code. `pathtracer_core` is a static library (everything except `main.cpp`); `main.cpp` holds the program flow; `cli.cpp` parses options (CLI11). The hard-coded Cornell box scene and camera are in `src/cornell_box.cpp`.
 - `tests/`: doctest unit tests, linked against `pathtracer_core`.
 - `.github/workflows/ci.yml`: lint, build + test (Ubuntu, macOS), clang-tidy.
 
