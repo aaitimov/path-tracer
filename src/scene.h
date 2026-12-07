@@ -6,7 +6,6 @@
 #include "random.h"
 #include "objects.h"
 #include "light.h"
-#include "sphere.h"
 
 class Light;
 
