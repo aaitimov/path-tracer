@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <thread>
 #include <vector>
 
@@ -41,15 +42,20 @@ void Image::forEach(std::function<void(unsigned, unsigned)> callback) const
 	// One worker per hardware thread, each taking the next unrendered row from a shared counter. Rows
 	// differ a lot in cost, so fixed bands left some threads idle while others were still working.
 	// Callers that need reproducible output must not depend on which thread gets which pixel.
-	const unsigned workers = std::max(1u, std::min(std::thread::hardware_concurrency(), m_height));
-	std::atomic<unsigned> nextRow{0};
+	// hardware_concurrency() may return 0 when the core count is unknown; fall back to the four threads
+	// this used to use rather than rendering on one.
+	constexpr unsigned kFallbackWorkers = 4;
+	const unsigned hardwareThreads = std::thread::hardware_concurrency();
+	const unsigned workers = std::max(1u, std::min(hardwareThreads == 0 ? kFallbackWorkers : hardwareThreads, m_height));
+	// 64 bit so the counter cannot wrap, whatever the height.
+	std::atomic<std::uint64_t> nextRow{0};
 
 	auto work = [&] {
-		for (unsigned y = nextRow++; y < m_height; y = nextRow++)
+		for (std::uint64_t y = nextRow++; y < m_height; y = nextRow++)
 		{
 			for (unsigned x = 0; x < m_width; x++)
 			{
-				callback(x, y);
+				callback(x, static_cast<unsigned>(y));
 			}
 		}
 	};
