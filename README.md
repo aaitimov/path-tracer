@@ -1,6 +1,6 @@
 # path-tracing
 
-A small C++17 Monte Carlo path tracer. It renders scenes described in JSON files (a Cornell box by default) to a BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
+A small C++17 Monte Carlo path tracer. It renders scenes described in JSON files (two Cornell box scenes are included) to a BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
 
 ## Build
 
@@ -13,7 +13,7 @@ cmake --build build
 
 `cmake -B build -DCMAKE_BUILD_TYPE=Debug` gives a debug build; the default is Release.
 
-Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/CLIUtils/CLI11), [doctest](https://github.com/doctest/doctest)) are fetched automatically with CMake's FetchContent (glm and CLI11 are taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
+Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/CLIUtils/CLI11), [nlohmann/json](https://github.com/nlohmann/json), [doctest](https://github.com/doctest/doctest)) are fetched automatically with CMake's FetchContent (glm, CLI11 and nlohmann/json are taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
 
 ## Test
 
@@ -57,7 +57,7 @@ pre-commit install
 
 512x512 at 10 and 1000 samples per pixel on an Apple M1: 10 spp takes about 1 second, 1000 spp about 1.5 to 2 minutes.
 
-The default scene, a Cornell box (`scenes/cornell.json`):
+A Cornell box (`--scene scenes/cornell.json`):
 
 | 10 spp | 1000 spp |
 | --- | --- |
@@ -77,7 +77,7 @@ The same room with the short box replaced by two perfect mirror spheres (`--scen
 - Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; both Cornell box scenes are files in `scenes/` (image size is a command-line option)
 - Unit tests plus a statistical render regression test; renders with the same seed are reproducible
 
-Planned work (build tooling, tests, glm, scene files, acceleration structures, more materials, GPU) is tracked in GitHub issues.
+Planned work (an acceleration structure, more materials and light transport, a GPU backend, a realtime UI, code cleanup) is tracked in GitHub issues.
 
 ## Contributing
 
