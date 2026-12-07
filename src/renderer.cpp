@@ -36,7 +36,9 @@ void Renderer::render(unsigned nSamples)
 			// which would make images differ between compilers.
 			float jitterX = rng::nextFloat();
 			float jitterY = rng::nextFloat();
-			Ray ray = m_camera.generateRay(x + jitterX, y + jitterY);
+			// generateRay takes coordinates in which whole numbers are pixel centres, so the jitter
+			// spans -0.5 to 0.5 around the centre of pixel (x, y).
+			Ray ray = m_camera.generateRay(x + jitterX - 0.5f, y + jitterY - 0.5f);
 
 			Color c = tracePath(ray);
 			m_image->set(x, y, (m_image->at(x, y) * (i - 1) + c) / i);

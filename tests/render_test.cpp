@@ -1,11 +1,13 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <vector>
 
 #include "test_scenes.h"
 #include "random.h"
+#include "light.h"
 #include "renderer.h"
 
 namespace
@@ -196,7 +198,8 @@ TEST_CASE("a pixel of a threaded render equals the same pixel computed alone on 
 		{
 			float jitterX = rng::nextFloat();
 			float jitterY = rng::nextFloat();
-			Color c = reference.tracePath(camera.generateRay(p[0] + jitterX, p[1] + jitterY));
+			Color c = reference.tracePath(
+				camera.generateRay(p[0] + jitterX - 0.5f, p[1] + jitterY - 0.5f));
 			average = (average * static_cast<float>(i - 1) + c) / static_cast<float>(i);
 		}
 		const Color &expected = rendered->image().at(p[0], p[1]);
@@ -234,4 +237,40 @@ TEST_CASE("a path trapped in a closed white box still terminates")
 	rng::seed(3);
 	Color c = renderer.tracePath(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.3f, 0.2f, 1.f)));
 	CHECK(std::isfinite(c.r + c.g + c.b));
+}
+
+TEST_CASE("a pixel is lit exactly when the pixel is covered, not shifted by half a pixel")
+{
+	// A 1x1 light quad facing the camera, which looks at it from distance 1 with a 90 degree
+	// vertical field of view: the image plane at the quad spans -1..1, so each of the 8 pixels is
+	// 0.25 wide and the quad covers exactly the middle 4x4 pixels (columns and rows 2 to 5). Every
+	// sample inside a pixel hits the light or none does, so those pixels are fully lit and the
+	// others black. A half-pixel shift of the samples lights columns 1 and 5 by half.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId white = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
+	TriangleMesh::Builder quad;
+	quad.addTriangle(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f),
+					 white);
+	quad.addTriangle(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f), Vec3f(-0.5f, 0.5f, 0.f),
+					 white);
+	scene->addLightSource(std::make_unique<AreaLight>(quad.build(), Color(1.f, 1.f, 1.f)));
+	Renderer renderer(
+		Camera(Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 90.f, 8, 8),
+		std::move(scene));
+	rng::seed(5);
+	renderer.render(64);
+
+	for (unsigned y = 0; y < 8; ++y)
+	{
+		for (unsigned x = 0; x < 8; ++x)
+		{
+			const bool covered = x >= 2 && x <= 5 && y >= 2 && y <= 5;
+			CAPTURE(x);
+			CAPTURE(y);
+			// Not exact: the triangle test accepts a hit a hair outside an edge (kEdgeEpsilon), so
+			// now and then a sample at the very rim of a pixel next to the light counts as a hit.
+			// A half-pixel shift is off by about 0.5, far above this tolerance.
+			CHECK(std::abs(renderer.image().at(x, y).r - (covered ? 1.f : 0.f)) < 0.05f);
+		}
+	}
 }
