@@ -29,3 +29,8 @@ public:
 };
 
 void encodeBmp(const Image &image, std::ostream &out);
+
+/* The image as 8-bit RGBA, row by row from the top left, the way a window or texture wants it: each
+ * channel clamped to [0, 1] and gamma encoded, exactly as encodeBmp does; alpha is 255. `out` is
+ * resized to 4 * width * height bytes. */
+void toRgba8(const Image &image, std::vector<unsigned char> &out);

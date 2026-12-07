@@ -45,6 +45,8 @@ pre-commit install
 
 (With multi-config generators such as Xcode or Visual Studio the binary is under `build/<Config>/`.)
 
+There is also an optional realtime viewer, `path-tracer-viewer`, that opens a window, lets you orbit, pan and zoom with the mouse, and refines the image as you look (macOS, Linux and Windows, through SDL3). Build it with `-DPT_BUILD_VIEWER=ON`; see [docs/viewer.md](docs/viewer.md).
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |

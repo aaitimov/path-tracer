@@ -80,6 +80,24 @@ inline unsigned char colorComponentToByte(float color, float gamma = 2.2f)
 	return static_cast<unsigned char>(std::lround(std::pow(color, 1.0f / gamma) * 255.f));
 }
 
+void toRgba8(const Image &image, std::vector<unsigned char> &out)
+{
+	out.resize(static_cast<std::size_t>(image.width()) * image.height() * 4);
+	std::size_t i = 0;
+	for (unsigned y = 0; y < image.height(); y++)
+	{
+		for (unsigned x = 0; x < image.width(); x++)
+		{
+			Color c = image.at(x, y);
+			c.clamp();
+			out[i++] = colorComponentToByte(c.r);
+			out[i++] = colorComponentToByte(c.g);
+			out[i++] = colorComponentToByte(c.b);
+			out[i++] = 255;
+		}
+	}
+}
+
 void encodeBmp(const Image &image, std::ostream &out)
 {
 	unsigned width = image.width();
