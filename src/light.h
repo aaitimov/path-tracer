@@ -22,8 +22,10 @@ public:
 	virtual bool isDelta() const = 0;
 
 	/* The probability density, per unit solid angle at `from`, with which sampleEmission picks the
-	 * point `point` on this light (`normal` is the light's surface normal there). Same pdf as
-	 * sampleEmission reports for it; 0 for a light that cannot be hit. */
+	 * point `point` on this light. `normal` is the light's unit surface normal at `point` on the
+	 * side that faces `from` (for an emitting side that is the winding normal, which is also what
+	 * Intersection::normal is for a front-face hit). Same pdf as sampleEmission reports for it;
+	 * 0 for a light that cannot be hit, and for a point whose normal faces away from `from`. */
 	virtual float pdfSolidAngle(const Point3f &from, const Point3f &point,
 								const Normal3f &normal) const = 0;
 

@@ -88,6 +88,8 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			{
 				// A bounce found a light, which light sampling could have found too: weight the two
 				// strategies against each other (the light's side of this is in the block below).
+				// The normal faces the ray, i.e. `from` (ray.origin, where light sampling would
+				// have started from as well); for a light's emitting side it is the winding normal.
 				const Point3f hitPoint = ray.origin + ray.direction * intersection->t;
 				const float lightPdf =
 					intersection->light->pdfSolidAngle(ray.origin, hitPoint, intersection->normal) /
