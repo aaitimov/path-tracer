@@ -4,24 +4,6 @@
 #include "scene.h"
 #include "image.h"
 
-struct BRDFSample
-{
-	Ray reflected;
-	Color brdf;
-	float pdf;
-
-	BRDFSample(const Ray &reflected, const Color &brdf, float pdf)
-		: reflected(reflected), brdf(brdf), pdf(pdf) {};
-};
-
-/* Samples the diffuse lobe: cosine-weighted direction about the normal. */
-BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const Ray &ray,
-							 const Point3f &intersectionPoint, const Normal3f &normal);
-
-/* Perfect mirror reflection of the ray about the normal (the normal must face the ray). */
-BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray,
-							  const Point3f &intersectionPoint, const Normal3f &normal);
-
 class Renderer
 {
 private:

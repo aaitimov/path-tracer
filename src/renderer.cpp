@@ -1,7 +1,7 @@
 #include <algorithm>
 #include "renderer.h"
+#include "brdf.h"
 #include "random.h"
-#include "sample.h"
 
 namespace
 {
@@ -17,28 +17,6 @@ constexpr float kSurfaceOffset = 1e-3f;
 // visible bias.
 constexpr unsigned kMaxPathDepth = 1000;
 } // namespace
-
-BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const Ray &ray,
-							 const Point3f &intersectionPoint, const Normal3f &normal)
-{
-	Vec3f sample = cosineWeightedHemisphereSample(u1, u2);
-	Vec3f newDirection = sampleToWorldCoordinates(sample, normal);
-	Ray reflected(intersectionPoint, newDirection);
-	float pdf = absDot(reflected.direction, normal) / kPi;
-	return BRDFSample(reflected, material.color() / kPi, pdf);
-}
-
-BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray,
-							  const Point3f &intersectionPoint, const Normal3f &normal)
-{
-	// Perfect mirror. The BRDF of a delta lobe is colour / |cos| so that the path tracer's
-	// brdf * |cos| / pdf weight is the colour; the cosine is clamped so a grazing hit cannot give
-	// an infinite value (its |cos| factor then drives the weight to zero instead of NaN).
-	constexpr float kMinCosine = 1e-6f;
-	Ray reflected(intersectionPoint, glm::reflect(ray.direction, normal));
-	float cosine = std::max(absDot(reflected.direction, normal), kMinCosine);
-	return BRDFSample(reflected, material.color() / cosine, 1.f);
-}
 
 Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
 	: m_image(std::make_unique<Image>(camera.width(), camera.height())), m_camera(camera),
@@ -93,14 +71,14 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			ray.origin + ray.direction * intersection->t + intersection->normal * kSurfaceOffset;
 		const Normal3f &normal = intersection->normal;
 		const Material &material = m_scene->material(intersection->material);
-		const Color &objectColor = material.color();
+		const Vec3f wo = -ray.direction;
 
 		if (depth == 0 || specularReflection)
 		{
 			color = color + throughput * intersection->emission;
 		}
 
-		specularReflection = material.type() == Material::Type::Mirror;
+		specularReflection = isDelta(material);
 
 		float lightPdf = 0.0f;
 		// Light sampling
@@ -117,26 +95,27 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			float cosSurface = dot(lightRay.direction, normal);
 			if (lightPdf > 0.0f && cosSurface > 0.0f && !emission.isBlack())
 			{
-				Color brdf = objectColor / kPi * cosSurface;
+				Color brdf = evalBrdf(material, lightRay.direction, wo, normal) * cosSurface;
 				color = color + throughput * emission * brdf / lightPdf;
 			}
 		}
 
 		// BRDF sampling
-		const BRDFSample sample = [&] {
+		const BrdfSample sample = [&] {
 			if (specularReflection)
 			{
-				return sampleSpecularBrdf(material, ray, intersectionPoint, normal);
+				// A delta lobe has one possible direction and uses no random numbers.
+				return sampleBrdf(material, wo, normal, 0.f, 0.f);
 			}
 			// Drawn in separate statements: as two function arguments their order would be
 			// unspecified (clang evaluates left to right, gcc often right to left), so the same
 			// seed would give a different image per compiler.
 			const float u1 = rng::nextFloat();
 			const float u2 = rng::nextFloat();
-			return sampleDiffuseBrdf(material, u1, u2, ray, intersectionPoint, normal);
+			return sampleBrdf(material, wo, normal, u1, u2);
 		}();
-		ray = sample.reflected;
-		throughput = throughput * sample.brdf * absDot(normal, ray.direction) / sample.pdf;
+		ray = Ray::withUnitDirection(intersectionPoint, sample.direction);
+		throughput = throughput * sample.f * absDot(normal, ray.direction) / sample.pdf;
 
 		// Russian roulette
 		float p = std::max(throughput.r, std::max(throughput.g, throughput.b));

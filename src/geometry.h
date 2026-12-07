@@ -41,4 +41,14 @@ struct Ray
 		: origin(origin), direction(glm::normalize(direction))
 	{
 	}
+
+	/* For a direction that is already unit length: skips the normalisation (which would also
+	 * change the last bit of the direction in some cases). */
+	static Ray withUnitDirection(const Point3f &origin, const Vec3f &unitDirection)
+	{
+		Ray ray;
+		ray.origin = origin;
+		ray.direction = unitDirection;
+		return ray;
+	}
 };
