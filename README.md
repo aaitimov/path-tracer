@@ -1,6 +1,6 @@
 # path-tracing
 
-A small C++17 Monte Carlo path tracer. It renders scenes described in JSON files (two Cornell box scenes are included) to a BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
+A small C++17 Monte Carlo path tracer. It renders scenes described in JSON files (three Cornell box scenes are included) to a BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
 
 ## Build
 
@@ -50,7 +50,7 @@ pre-commit install
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
-| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box and a version with two mirror spheres in place of the short box |
+| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, and one with the Utah teapot |
 | `--seed N` | random | Same seed and options give a bit-identical image |
 
 ## Example renders
@@ -69,12 +69,14 @@ The same room with the short box replaced by two perfect mirror spheres (`--scen
 | --- | --- |
 | ![Cornell box with two mirror spheres, 10 samples per pixel](docs/images/cornell-mirror-spheres-10spp.png) | ![Cornell box with two mirror spheres, 1000 samples per pixel](docs/images/cornell-mirror-spheres-1000spp.png) |
 
+The teapot scene (`scenes/cornell-teapot.json`, 6320 triangles from `scenes/teapot.obj`) is the many-triangle test case. Without an acceleration structure it is slow: 400x400 at 64 samples per pixel took 6 minutes 11 seconds (44 CPU minutes) on an M1, so try it with `-s 4` first. `scripts/make_teapot.py` regenerates the mesh from the Newell patch data.
+
 ## Current state
 
 - Triangle meshes and analytic spheres, brute-force intersection (no BVH yet)
 - Diffuse and perfect-mirror materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
 - No multiple importance sampling (next-event estimation only)
-- Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; both Cornell box scenes are files in `scenes/` (image size is a command-line option)
+- Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; the Cornell box scenes and the teapot are files in `scenes/` (image size is a command-line option)
 - Unit tests plus a statistical render regression test; renders with the same seed are reproducible
 
 Planned work (an acceleration structure, more materials and light transport, a GPU backend, a realtime UI, code cleanup) is tracked in GitHub issues.
