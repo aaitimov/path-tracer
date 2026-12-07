@@ -64,12 +64,12 @@ TEST_CASE("scene file: a sphere and a triangle mesh, with materials by name")
 	auto sphereHit = loaded.scene->getIntersection(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(sphereHit.has_value());
 	CHECK(sphereHit->t == doctest::Approx(2.f));
-	CHECK(sphereHit->material->getKd() == 0.f);
+	CHECK(loaded.scene->material(sphereHit->material).getKd() == 0.f);
 	auto floorHit = loaded.scene->getIntersection(Ray(Vec3f(0.f, 0.f, 2.f), Vec3f(0.f, -1.f, 0.f)));
 	REQUIRE(floorHit.has_value());
 	CHECK(floorHit->t == doctest::Approx(1.f));
-	CHECK(floorHit->material->getKd() == 1.f);
-	CHECK(floorHit->material->getColor().r == doctest::Approx(0.7f));
+	CHECK(loaded.scene->material(floorHit->material).getKd() == 1.f);
+	CHECK(loaded.scene->material(floorHit->material).getColor().r == doctest::Approx(0.7f));
 }
 
 TEST_CASE("scene file: scale and translate apply to a mesh")

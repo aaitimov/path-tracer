@@ -30,8 +30,8 @@ TEST_CASE("the mirror spheres scene has two mirror spheres where the short block
 	{
 		auto hit = scene->getIntersection(rayThrough(center));
 		REQUIRE(hit.has_value());
-		CHECK(hit->material->getKs() == doctest::Approx(1.f));
-		CHECK(hit->material->getKd() == doctest::Approx(0.f));
+		CHECK(scene->material(hit->material).getKs() == doctest::Approx(1.f));
+		CHECK(scene->material(hit->material).getKd() == doctest::Approx(0.f));
 		// The hit is on the sphere's near side, not at the centre.
 		const Vec3f point = rayThrough(center).origin + rayThrough(center).direction * hit->t;
 		CHECK(glm::length(point - center) == doctest::Approx(55.f).epsilon(0.01));
@@ -45,7 +45,7 @@ TEST_CASE("the mirror spheres scene keeps the tall block and has no short block"
 	// travels on to the floor behind it, which is diffuse.
 	auto between = scene->getIntersection(rayThrough(Vec3f(188.f, 165.f, 170.f)));
 	REQUIRE(between.has_value());
-	CHECK(between->material->getKd() == doctest::Approx(1.f));
+	CHECK(scene->material(between->material).getKd() == doctest::Approx(1.f));
 	// The tall block (x 265-472, up to y = 330) is still there.
 	auto tall = scene->getIntersection(rayThrough(Vec3f(380.f, 300.f, 330.f)));
 	REQUIRE(tall.has_value());

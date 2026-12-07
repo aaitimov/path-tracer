@@ -16,10 +16,13 @@ Material mirror()
 	return Material(Color(0.5f, 0.6f, 0.7f), 0.f, 1);
 }
 
+// The id the mirror gets in a scene whose first material it is. Spheres alone never look it up.
+const MaterialId kMirror = 0;
+
 // Unit sphere centred at (0, 0, 5).
 Sphere unitSphere()
 {
-	return Sphere(Vec3f(0.f, 0.f, 5.f), 1.f, mirror());
+	return Sphere(Vec3f(0.f, 0.f, 5.f), 1.f, kMirror);
 }
 } // namespace
 
@@ -32,8 +35,7 @@ TEST_CASE("a ray hits a sphere at the near surface, with the normal facing the r
 	CHECK(hit->normal.x == doctest::Approx(0.f));
 	CHECK(hit->normal.y == doctest::Approx(0.f));
 	CHECK(hit->normal.z == doctest::Approx(-1.f));
-	REQUIRE(hit->material != nullptr);
-	CHECK(hit->material->getColor().g == doctest::Approx(0.6f));
+	CHECK(hit->material == kMirror);
 }
 
 TEST_CASE("an off-centre hit has the radial normal")
@@ -79,22 +81,24 @@ TEST_CASE("hasIntersection only counts hits inside the open interval")
 
 TEST_CASE("a sphere needs a positive, finite radius")
 {
-	CHECK_THROWS_AS(Sphere(Vec3f(0.f), 0.f, mirror()), std::invalid_argument);
-	CHECK_THROWS_AS(Sphere(Vec3f(0.f), -1.f, mirror()), std::invalid_argument);
-	CHECK_THROWS_AS(Sphere(Vec3f(0.f), std::numeric_limits<float>::quiet_NaN(), mirror()), std::invalid_argument);
+	CHECK_THROWS_AS(Sphere(Vec3f(0.f), 0.f, kMirror), std::invalid_argument);
+	CHECK_THROWS_AS(Sphere(Vec3f(0.f), -1.f, kMirror), std::invalid_argument);
+	CHECK_THROWS_AS(Sphere(Vec3f(0.f), std::numeric_limits<float>::quiet_NaN(), kMirror), std::invalid_argument);
 }
 
 TEST_CASE("the scene returns the nearest of a sphere and a triangle")
 {
-	Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
 	auto scene = std::make_unique<Scene>();
-	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, 8.f), Vec3f(50.f, -50.f, 8.f), Vec3f(0.f, 50.f, 8.f), m).build());
+	scene->addMaterial(mirror()); // kMirror
+	const MaterialId white = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f, 1));
+	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, 8.f), Vec3f(50.f, -50.f, 8.f), Vec3f(0.f, 50.f, 8.f), white).build());
 	scene->addSphere(unitSphere());
 
 	auto hit = scene->getIntersection(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(4.f));
-	CHECK(hit->material->getKs() == doctest::Approx(1.f));
+	CHECK(hit->material == kMirror);
+	CHECK(scene->material(hit->material).getKs() == doctest::Approx(1.f));
 
 	// A ray beside the sphere reaches the triangle behind it.
 	auto behind = scene->getIntersection(Ray(Vec3f(3.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
@@ -105,6 +109,7 @@ TEST_CASE("the scene returns the nearest of a sphere and a triangle")
 TEST_CASE("a sphere casts shadows")
 {
 	auto scene = std::make_unique<Scene>();
+	scene->addMaterial(mirror());
 	scene->addSphere(unitSphere());
 	CHECK_FALSE(scene->isPointVisible(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 10.f)));
 	CHECK(scene->isPointVisible(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 3.f)));
@@ -118,7 +123,7 @@ TEST_CASE("rays leaving a sphere surface never hit the sphere again")
 	const float radius = 55.f;
 	const float offset = 1e-3f;
 	const Vec3f center(240.f, 55.f, 225.f);
-	Sphere s(center, radius, mirror());
+	Sphere s(center, radius, kMirror);
 	Random rng;
 	Random::seed(1234);
 
