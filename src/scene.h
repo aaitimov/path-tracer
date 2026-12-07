@@ -13,14 +13,12 @@ class Light;
 class Scene
 {
 private:
-	std::vector<std::unique_ptr<TriangleMesh>> m_objects;
+	std::vector<TriangleMesh> m_objects;
 	std::vector<Material> m_materials;
 	std::vector<Sphere> m_spheres;
 	std::vector<std::unique_ptr<Light>> m_lights;
 
 public:
-	Scene() {};
-
 	/* Adds a material to the scene's table and returns its id. Objects and lights refer to materials by id. */
 	MaterialId addMaterial(const Material &material);
 

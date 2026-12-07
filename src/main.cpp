@@ -1,12 +1,9 @@
-#include <vector>
 #include <iostream>
 #include <fstream>
 #include <chrono>
 #include <cmath>
 #include <iomanip>
-#include "scene.h"
 #include "renderer.h"
-#include "camera.h"
 #include <optional>
 #include <stdexcept>
 #include <string>

@@ -67,3 +67,9 @@ TEST_CASE("material registry: a rejected object is not added")
 	CHECK_THROWS_AS(scene.addObject(triangleWithMaterial(0)), std::invalid_argument); // the table is empty
 	CHECK_FALSE(scene.getIntersection(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f))).has_value());
 }
+
+TEST_CASE("scene: a null mesh is rejected")
+{
+	Scene scene;
+	CHECK_THROWS_AS(scene.addObject(nullptr), std::invalid_argument);
+}

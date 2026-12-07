@@ -1,7 +1,6 @@
 #include <cmath>
 #include <algorithm>
 #include "sample.h"
-#include "random.h"
 
 /*
 Implementation of this is based on the description from the book by
@@ -11,7 +10,7 @@ Vec3f uniformHemisphereSample(float u1, float u2)
 {
 	float cosTheta = u1;
 	float sinTheta = std::sqrt(1.0 - cosTheta * cosTheta);
-	float phi = u2 * 2 * M_PI;
+	float phi = u2 * 2 * kPi;
 	return Vec3f(sinTheta * std::cos(phi), cosTheta, sinTheta * std::sin(phi));
 }
 
@@ -26,7 +25,7 @@ Vec3f cosineWeightedHemisphereSample(float u1, float u2)
 	// sqrt(1 - r * r) rounded to 0 for the largest floats below 1 as well.
 	u1 = std::min(u1, std::nextafter(1.f, 0.f));
 	float r = std::sqrt(u1);
-	float theta = u2 * 2 * M_PI;
+	float theta = u2 * 2 * kPi;
 	float x = r * std::cos(theta);
 	float y = std::sqrt(1.f - u1);
 	float z = r * std::sin(theta);
