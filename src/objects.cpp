@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include "objects.h"
 #include "random.h"
@@ -100,6 +101,23 @@ float Triangle::area() const
 	return glm::length(cross(m_e1, m_e2)) * 0.5f;
 }
 
+Aabb Triangle::bounds() const
+{
+	Aabb box;
+	box.grow(m_a);
+	box.grow(m_b);
+	box.grow(m_c);
+	// Pad for the edge tolerance of intersect() (relative to the triangle) and for the rounding
+	// error of positions far from the origin.
+	const float longestEdge = std::max(glm::length(m_e1), glm::length(m_e2));
+	const Vec3f corner = glm::max(glm::abs(box.min), glm::abs(box.max));
+	const float farthest = std::max(corner.x, std::max(corner.y, corner.z));
+	const float padding = 1e-4f * (longestEdge + farthest);
+	box.min -= Vec3f(padding);
+	box.max += Vec3f(padding);
+	return box;
+}
+
 Point3f Triangle::samplePoint(Normal3f &normal) const
 {
 	normal = m_normal;
@@ -124,34 +142,51 @@ TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Point3f &v1, con
 
 std::unique_ptr<TriangleMesh> TriangleMesh::Builder::build()
 {
+	std::vector<Aabb> bounds;
+	bounds.reserve(m_mesh->m_triangles.size());
+	for (const Triangle &triangle : m_mesh->m_triangles)
+	{
+		bounds.push_back(triangle.bounds());
+	}
+	m_mesh->m_bvh = Bvh(bounds);
 	return std::move(m_mesh);
 }
 
 std::optional<Intersection> TriangleMesh::intersect(const Ray &r) const
 {
 	std::optional<Intersection> firstHit;
-	for (const Triangle &current : m_triangles)
-	{
-		auto intersection = current.intersect(r);
-		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
-		{
-			firstHit.emplace(intersection.value());
-		}
-	}
+	std::uint32_t firstIndex = 0;
+	m_bvh.traverse(r, std::numeric_limits<float>::infinity(),
+				   [&](std::uint32_t index, float &tMax)
+				   {
+					   auto intersection = m_triangles[index].intersect(r);
+					   // The BVH visits triangles in no particular order. Of equally distant hits the
+					   // lowest index wins, which is what a plain loop over the triangles gives.
+					   if (intersection.has_value() &&
+						   (!firstHit.has_value() || intersection->t < firstHit->t ||
+							(intersection->t == firstHit->t && index < firstIndex)))
+					   {
+						   firstHit.emplace(intersection.value());
+						   firstIndex = index;
+						   tMax = intersection->t;
+					   }
+					   return false;
+				   });
 	return firstHit;
 }
 
 bool TriangleMesh::occluded(const Ray &r, float tMin, float tMax) const
 {
-	for (const Triangle &triangle : m_triangles)
-	{
-		auto intersection = triangle.intersect(r);
-		if (intersection.has_value() && intersection->t > tMin && intersection->t < tMax)
-		{
-			return true;
-		}
-	}
-	return false;
+	bool blocked = false;
+	m_bvh.traverse(r, tMax,
+				   [&](std::uint32_t index, float &)
+				   {
+					   auto intersection = m_triangles[index].intersect(r);
+					   blocked = intersection.has_value() && intersection->t > tMin &&
+								 intersection->t < tMax;
+					   return blocked;
+				   });
+	return blocked;
 }
 
 Point3f TriangleMesh::samplePoint(Normal3f &normal) const
