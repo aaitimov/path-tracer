@@ -1,18 +1,18 @@
 #pragma once
-#include <iostream>
+#include <cstddef>
 #include <functional>
+#include <iosfwd>
+#include <vector>
 #include "color.h"
 
 class Image
 {
 private:
 	unsigned m_width, m_height;
-	Color *m_values;
+	std::vector<Color> m_values;
 
 public:
 	Image(unsigned width, unsigned height);
-
-	~Image();
 
 	const Color &at(unsigned x, unsigned y) const;
 

@@ -130,9 +130,8 @@ std::unique_ptr<TriangleMesh> TriangleMesh::Builder::build()
 std::optional<Intersection> TriangleMesh::getIntersection(const Ray &r) const
 {
 	std::optional<Intersection> firstHit;
-	for (auto j = 0; j < m_triangles.size(); j++)
+	for (const Triangle &current : m_triangles)
 	{
-		const Triangle &current = m_triangles[j];
 		auto intersection = current.getIntersection(r);
 		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
 		{

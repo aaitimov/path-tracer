@@ -19,8 +19,6 @@ private:
 	std::vector<std::unique_ptr<Light>> m_lights;
 
 public:
-	Scene() {};
-
 	/* Adds a material to the scene's table and returns its id. Objects and lights refer to materials by id. */
 	MaterialId addMaterial(const Material &material);
 

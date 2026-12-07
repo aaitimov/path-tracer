@@ -4,27 +4,22 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <ostream>
 #include <thread>
 #include <vector>
 
-Image::Image(unsigned width, unsigned height) : m_width(width), m_height(height)
+Image::Image(unsigned width, unsigned height) : m_width(width), m_height(height), m_values(static_cast<std::size_t>(width) * height)
 {
-	m_values = new Color[static_cast<std::size_t>(width) * height];
-}
-
-Image::~Image()
-{
-	delete[] m_values;
 }
 
 const Color &Image::at(unsigned x, unsigned y) const
 {
-	return m_values[y * m_width + x];
+	return m_values[static_cast<std::size_t>(y) * m_width + x];
 }
 
 void Image::setColor(unsigned x, unsigned y, const Color &c)
 {
-	m_values[y * m_width + x] = c;
+	m_values[static_cast<std::size_t>(y) * m_width + x] = c;
 }
 
 unsigned Image::getWidth() const
@@ -142,9 +137,10 @@ void encodeBmp(const Image &image, std::ostream &out)
 	const char padding[3] = {0, 0, 0};
 
 	// Pixels are stored bottom-up
-	for (int y = height - 1; y >= 0; y--)
+	for (unsigned row = 0; row < height; row++)
 	{
-		for (int x = 0; x < width; x++)
+		const unsigned y = height - 1 - row;
+		for (unsigned x = 0; x < width; x++)
 		{
 			Color c = image.at(x, y);
 			c.clamp();

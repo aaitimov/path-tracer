@@ -41,17 +41,17 @@ int Scene::addLightSource(std::unique_ptr<Light> lightSourcePtr)
 std::optional<Intersection> Scene::getIntersection(const Ray &r) const
 {
 	std::optional<Intersection> firstHit;
-	for (auto i = 0; i < m_lights.size(); i++)
+	for (const auto &light : m_lights)
 	{
-		auto intersection = m_lights[i]->getIntersection(r);
+		auto intersection = light->getIntersection(r);
 		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(intersection.value());
 		}
 	}
-	for (auto i = 0; i < m_objects.size(); i++)
+	for (const auto &object : m_objects)
 	{
-		auto intersection = m_objects[i]->getIntersection(r);
+		auto intersection = object->getIntersection(r);
 		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
 		{
 			firstHit.emplace(intersection.value());
