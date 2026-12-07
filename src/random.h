@@ -24,6 +24,7 @@ float floatFromBits(std::uint64_t bits, float min, float max);
 /* Sets the base seed and reseeds the calling thread's generator. */
 void seed(std::uint64_t s);
 
-/* Reseeds the calling thread's generator from the base seed and a pixel coordinate. */
-void seedForPixel(unsigned x, unsigned y);
+/* Reseeds the calling thread's generator from the base seed, a pixel coordinate and the number of
+ * the pass over the image (0 for the first; each later pass gets its own stream). */
+void seedForPixel(unsigned x, unsigned y, unsigned pass = 0);
 } // namespace rng

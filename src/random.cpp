@@ -96,12 +96,18 @@ void rng::seed(std::uint64_t s)
 	generator().seed(s);
 }
 
-void rng::seedForPixel(unsigned x, unsigned y)
+void rng::seedForPixel(unsigned x, unsigned y, unsigned pass)
 {
 	// Fold the base seed, x and y through the mixer one after another, so different (seed, x, y)
 	// triples do not collide and neighbouring pixels start from unrelated states.
 	std::uint64_t state = SplitMix64::mix(
 		baseSeed().load() + 0x9e3779b97f4a7c15ULL * (static_cast<std::uint64_t>(x) + 1));
 	state = SplitMix64::mix(state ^ (0xc2b2ae3d27d4eb4fULL * (static_cast<std::uint64_t>(y) + 1)));
+	if (pass != 0)
+	{
+		// Pass 0 skips this, so the first pass is seeded exactly as a whole render always was.
+		state = SplitMix64::mix(state ^
+								(0xd6e8feb86659fd93ULL * (static_cast<std::uint64_t>(pass) + 1)));
+	}
 	generator().seed(state);
 }

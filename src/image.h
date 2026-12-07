@@ -18,6 +18,9 @@ public:
 
 	void set(unsigned x, unsigned y, const Color &c);
 
+	/* Sets every pixel to black. */
+	void clear();
+
 	unsigned width() const;
 
 	unsigned height() const;
