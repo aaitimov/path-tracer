@@ -16,11 +16,11 @@ public:
 
 	const Color &at(unsigned x, unsigned y) const;
 
-	void setColor(unsigned x, unsigned y, const Color &c);
+	void set(unsigned x, unsigned y, const Color &c);
 
-	unsigned getWidth() const;
+	unsigned width() const;
 
-	unsigned getHeight() const;
+	unsigned height() const;
 
 	void forEach(std::function<void(unsigned, unsigned)> callback) const;
 };

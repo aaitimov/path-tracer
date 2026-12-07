@@ -25,17 +25,17 @@ Material::Material(const Color &color, float kd, unsigned n)
 	  m_n(n)
 {
 }
-const Color &Material::getColor() const
+const Color &Material::color() const
 {
 	return m_color;
 }
 
-float Material::getKd() const
+float Material::kd() const
 {
 	return m_kd;
 }
 
-float Material::getKs() const
+float Material::ks() const
 {
 	return m_ks;
 }

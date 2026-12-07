@@ -22,8 +22,8 @@ BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const
 	Vec3f sample = cosineWeightedHemisphereSample(u1, u2);
 	Vec3f newDirection = sampleToWorldCoordinates(sample, normal);
 	Ray reflected(intersectionPoint, newDirection);
-	float pdf = absDot(reflected.direction, normal) / kPi * material.getKd();
-	return BRDFSample(reflected, material.getColor() / kPi, pdf);
+	float pdf = absDot(reflected.direction, normal) / kPi * material.kd();
+	return BRDFSample(reflected, material.color() / kPi, pdf);
 }
 
 BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Vec3f &intersectionPoint, const Vec3f &normal)
@@ -34,11 +34,11 @@ BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Ve
 	constexpr float kMinCosine = 1e-6f;
 	Ray reflected(intersectionPoint, glm::reflect(ray.direction, normal));
 	float cosine = std::max(absDot(reflected.direction, normal), kMinCosine);
-	return BRDFSample(reflected, material.getColor() / cosine, material.getKs());
+	return BRDFSample(reflected, material.color() / cosine, material.ks());
 }
 
 Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
-	: m_image(std::make_unique<Image>(camera.getWidth(), camera.getHeight())), m_camera(camera), m_scene(std::move(scene))
+	: m_image(std::make_unique<Image>(camera.width(), camera.height())), m_camera(camera), m_scene(std::move(scene))
 {
 }
 
@@ -56,7 +56,7 @@ void Renderer::render(unsigned nSamples)
 			Ray ray = m_camera.generateRay(x + jitterX, y + jitterY);
 
 			Color c = tracePath(ray);
-			m_image->setColor(x, y, (m_image->at(x, y) * (i - 1) + c) / i);
+			m_image->set(x, y, (m_image->at(x, y) * (i - 1) + c) / i);
 		}
 	});
 }
@@ -86,14 +86,14 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		Vec3f intersectionPoint = ray.origin + ray.direction * intersection->t + intersection->normal * kSurfaceOffset;
 		const Vec3f &normal = intersection->normal;
 		const Material &material = m_scene->material(intersection->material);
-		const Color &objectColor = material.getColor();
+		const Color &objectColor = material.color();
 
 		if (depth == 0 || specularReflection)
 		{
 			color = color + throughput * intersection->emission;
 		}
 
-		specularReflection = rng::nextFloat() < material.getKs();
+		specularReflection = rng::nextFloat() < material.ks();
 
 		float lightPdf = 0.0f;
 		// Light sampling
@@ -137,7 +137,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 	return color;
 }
 
-const Image &Renderer::getImage() const
+const Image &Renderer::image() const
 {
 	return *m_image;
 }

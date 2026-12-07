@@ -83,12 +83,12 @@ std::optional<Intersection> Triangle::intersect(const Ray &ray) const
 	}
 }
 
-const Vec3f &Triangle::getNormal() const
+const Vec3f &Triangle::normal() const
 {
 	return m_normal;
 }
 
-MaterialId Triangle::getMaterial() const
+MaterialId Triangle::material() const
 {
 	return m_material;
 }
@@ -223,12 +223,12 @@ bool Sphere::occluded(const Ray &ray, float tMin, float tMax) const
 	return (t0 > tMin && t0 < tMax) || (t1 > tMin && t1 < tMax);
 }
 
-MaterialId Sphere::getMaterial() const
+MaterialId Sphere::material() const
 {
 	return m_material;
 }
 
 bool TriangleMesh::allMaterialIdsValid(std::size_t materialCount) const
 {
-	return std::all_of(m_triangles.begin(), m_triangles.end(), [materialCount](const Triangle &t) { return t.getMaterial() < materialCount; });
+	return std::all_of(m_triangles.begin(), m_triangles.end(), [materialCount](const Triangle &t) { return t.material() < materialCount; });
 }

@@ -22,7 +22,7 @@ void Scene::addObject(std::unique_ptr<TriangleMesh> objectPtr)
 
 void Scene::addSphere(const Sphere &sphere)
 {
-	if (sphere.getMaterial() >= m_materials.size())
+	if (sphere.material() >= m_materials.size())
 	{
 		throw std::invalid_argument("A sphere uses a material that is not in the scene");
 	}

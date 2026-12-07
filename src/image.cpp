@@ -17,17 +17,17 @@ const Color &Image::at(unsigned x, unsigned y) const
 	return m_values[static_cast<std::size_t>(y) * m_width + x];
 }
 
-void Image::setColor(unsigned x, unsigned y, const Color &c)
+void Image::set(unsigned x, unsigned y, const Color &c)
 {
 	m_values[static_cast<std::size_t>(y) * m_width + x] = c;
 }
 
-unsigned Image::getWidth() const
+unsigned Image::width() const
 {
 	return m_width;
 }
 
-unsigned Image::getHeight() const
+unsigned Image::height() const
 {
 	return m_height;
 }
@@ -75,8 +75,8 @@ inline unsigned char colorComponentToByte(float color, float gamma = 2.2f)
 
 void encodeBmp(const Image &image, std::ostream &out)
 {
-	unsigned width = image.getWidth();
-	unsigned height = image.getHeight();
+	unsigned width = image.width();
+	unsigned height = image.height();
 
 	// BMP rows are padded to a multiple of 4 bytes.
 	const unsigned rowPadding = (4 - (3 * width) % 4) % 4;

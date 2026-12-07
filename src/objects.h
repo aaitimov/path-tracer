@@ -26,9 +26,9 @@ public:
 
 	std::optional<Intersection> intersect(const Ray &r) const;
 
-	const Vec3f &getNormal() const;
+	const Vec3f &normal() const;
 
-	MaterialId getMaterial() const;
+	MaterialId material() const;
 
 	float area() const;
 
@@ -69,7 +69,7 @@ public:
 	 * crossing instead of looking for the nearest. */
 	bool occluded(const Ray &ray, float tMin, float tMax) const;
 
-	MaterialId getMaterial() const;
+	MaterialId material() const;
 };
 
 class TriangleMesh

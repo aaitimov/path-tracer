@@ -98,7 +98,7 @@ TEST_CASE("the scene returns the nearest of a sphere and a triangle")
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(4.f));
 	CHECK(hit->material == kMirror);
-	CHECK(scene->material(hit->material).getKs() == doctest::Approx(1.f));
+	CHECK(scene->material(hit->material).ks() == doctest::Approx(1.f));
 
 	// A ray beside the sphere reaches the triangle behind it.
 	auto behind = scene->intersect(Ray(Vec3f(3.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));

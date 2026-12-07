@@ -44,8 +44,8 @@ TEST_CASE("color clamp and isBlack")
 TEST_CASE("material derives ks from kd and validates kd")
 {
 	Material m(Color(1.f, 1.f, 1.f), 0.25f, 1);
-	CHECK(m.getKd() == doctest::Approx(0.25f));
-	CHECK(m.getKs() == doctest::Approx(0.75f));
+	CHECK(m.kd() == doctest::Approx(0.25f));
+	CHECK(m.ks() == doctest::Approx(0.75f));
 	CHECK_NOTHROW(Material(Color(1.f, 1.f, 1.f), 0.f, 1));
 	CHECK_NOTHROW(Material(Color(1.f, 1.f, 1.f), 1.f, 1));
 	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), 1.5f, 1), std::invalid_argument);
@@ -80,12 +80,12 @@ TEST_CASE("random values stay in range")
 TEST_CASE("BMP encoding: header, size, bottom-up BGR rows with gamma")
 {
 	Image image(4, 2);
-	image.setColor(0, 0, Color(1.f, 1.f, 1.f));
-	image.setColor(1, 0, Color(0.f, 0.f, 0.f));
-	image.setColor(2, 0, Color(0.5f, 0.5f, 0.5f));
-	image.setColor(0, 1, Color(1.f, 0.f, 0.f));
-	image.setColor(1, 1, Color(0.f, 1.f, 0.f));
-	image.setColor(2, 1, Color(0.f, 0.f, 1.f));
+	image.set(0, 0, Color(1.f, 1.f, 1.f));
+	image.set(1, 0, Color(0.f, 0.f, 0.f));
+	image.set(2, 0, Color(0.5f, 0.5f, 0.5f));
+	image.set(0, 1, Color(1.f, 0.f, 0.f));
+	image.set(1, 1, Color(0.f, 1.f, 0.f));
+	image.set(2, 1, Color(0.f, 0.f, 1.f));
 
 	std::ostringstream out(std::ios::binary);
 	encodeBmp(image, out);
@@ -225,7 +225,7 @@ TEST_CASE("BMP rows are padded to 4 bytes when width * 3 is not a multiple of 4"
 			for (unsigned x = 0; x < width; x++)
 			{
 				// A distinct, gamma-safe value per pixel: 0 or 1 per channel.
-				image.setColor(x, y, Color((x + y) % 2 ? 1.f : 0.f, x % 2 ? 1.f : 0.f, y % 2 ? 1.f : 0.f));
+				image.set(x, y, Color((x + y) % 2 ? 1.f : 0.f, x % 2 ? 1.f : 0.f, y % 2 ? 1.f : 0.f));
 			}
 		}
 
@@ -269,10 +269,10 @@ TEST_CASE("clamp maps NaN and out-of-range values into [0, 1]")
 TEST_CASE("BMP bytes are rounded, not truncated, and NaN pixels are written as black")
 {
 	Image image(4, 1);
-	image.setColor(0, 0, Color(0.999f, 0.999f, 0.999f));
-	image.setColor(1, 0, Color(std::nanf(""), std::nanf(""), std::nanf("")));
-	image.setColor(2, 0, Color(1.f, 1.f, 1.f));
-	image.setColor(3, 0, Color(0.5f, 0.5f, 0.5f));
+	image.set(0, 0, Color(0.999f, 0.999f, 0.999f));
+	image.set(1, 0, Color(std::nanf(""), std::nanf(""), std::nanf("")));
+	image.set(2, 0, Color(1.f, 1.f, 1.f));
+	image.set(3, 0, Color(0.5f, 0.5f, 0.5f));
 
 	std::ostringstream out(std::ios::binary);
 	encodeBmp(image, out);

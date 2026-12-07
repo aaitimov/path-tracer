@@ -34,5 +34,5 @@ public:
 
 	Color tracePath(const Ray &ray) const;
 
-	const Image &getImage() const;
+	const Image &image() const;
 };
