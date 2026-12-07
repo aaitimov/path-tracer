@@ -36,7 +36,9 @@ struct Aabb
 	}
 };
 
-/* A bounding volume hierarchy over a list of primitives, each given only by its bounding box.
+/* (See docs/techniques.md for the BVH and the surface area heuristic, with reading.)
+ *
+ * A bounding volume hierarchy over a list of primitives, each given only by its bounding box.
  *
  * It is a binary tree built top-down with the surface area heuristic (SAH): at each node the
  * primitives are split where the expected cost of tracing a ray through the two halves is lowest.

@@ -1,0 +1,79 @@
+# Techniques and further reading
+
+What the renderer does, where in the code, and what to read about it. Items marked *planned* are
+not in the code yet (they are part of the glossy work, issue #6); this page is updated as they land.
+
+**If you read one thing:** *Physically Based Rendering: From Theory to Implementation* (Pharr,
+Jakob, Humphreys), 4th edition, free online at <https://pbr-book.org>. It covers almost everything
+below, with code. "PBRT" in the lists means this book.
+
+## The big picture
+
+- **Path tracing.** Each pixel is estimated by shooting random paths from the camera and averaging
+  the light they find. It is a Monte Carlo solution of the rendering equation. More samples per
+  pixel means less noise. `Renderer::tracePath` in `src/renderer.cpp`.
+  Read: Kajiya, "The Rendering Equation" (SIGGRAPH 1986); PBRT chapters on the light transport
+  equation and path tracing; Veach's PhD thesis (1997), chapters 1 to 3 for the Monte Carlo basics.
+- **Next-event estimation (NEE), also "direct light sampling".** At every bounce a point on a light
+  is picked and a shadow ray checks that it is visible, instead of hoping a random bounce hits the
+  light. `tracePath` ("Light sampling"), `Light::sampleEmission` in `src/light.h`.
+  Read: PBRT, the chapter on direct lighting (light sampling); Veach's thesis, chapter 9.
+- **Russian roulette.** Long paths are ended at random, and the survivors are scaled up to
+  compensate, so the result stays unbiased without tracing endless paths. `tracePath`
+  ("Russian roulette"). Read: Arvo and Kirk, "Particle Transport and Image Synthesis" (SIGGRAPH
+  1990); PBRT, the section on Russian roulette.
+- **Multiple importance sampling (MIS)** *(planned)*. Combine light sampling with sampling the
+  surface's BRDF so that whichever works better for a given case dominates. Needed for glossy
+  surfaces lit by small lights. Read: Veach and Guibas, "Optimally Combining Sampling Techniques
+  for Monte Carlo Rendering" (SIGGRAPH 1995); Veach's thesis, chapter 9; PBRT, the MIS section.
+
+## Materials
+
+- **Lambertian diffuse.** Light scatters equally in all directions; BRDF = colour / pi. Sampled
+  with a cosine-weighted hemisphere distribution, which matches the cosine in the rendering
+  equation so those two cancel. `cosineWeightedHemisphereSample` in `src/sample.cpp`.
+  Read: PBRT, the chapters on reflection models and on sampling (Malley's method for cosine
+  sampling).
+- **Perfect mirror.** A *delta* BRDF: only the mirror direction carries light, so it cannot be
+  sampled from a light and has no pdf in the usual sense. `sampleSpecularBrdf` in
+  `src/renderer.cpp`. Read: PBRT, the section on specular reflection.
+- **Microfacet BRDF with GGX** *(planned)*. A rough surface is modelled as many tiny mirror
+  facets. Three pieces: the facet normal distribution **D** (GGX, also called Trowbridge-Reitz),
+  the shadowing and masking term **G** (Smith), and the **Fresnel** term **F** (Schlick's
+  approximation) for how reflectance changes with angle. Roughness controls the blur.
+  Read: Walter, Marschner, Li, Torrance, "Microfacet Models for Refraction through Rough Surfaces"
+  (EGSR 2007), the GGX paper; Heitz, "Understanding the Masking-Shadowing Function in
+  Microfacet-Based BRDFs" (JCGT 2014); Schlick, "An Inexpensive BRDF Model for Physically-based
+  Rendering" (1994); PBRT, the section on microfacet models. For efficient sampling of GGX: Heitz,
+  "Sampling the GGX Distribution of Visible Normals" (JCGT 2018).
+- **Why not Phong.** The renderer's very first materials were Phong-style (a diffuse plus specular
+  blend). Phong is not physically based: it is not energy conserving in general and not
+  reciprocal. Microfacet models fix this. BSDF (BRDF plus transmission, for glass) is a later
+  topic. Read: PBRT, the chapter on reflection models.
+
+## Geometry and speed
+
+- **Moller-Trumbore ray/triangle intersection.** `Triangle::intersect` in `src/objects.cpp`.
+  Read: Moller and Trumbore, "Fast, Minimum Storage Ray/Triangle Intersection" (JGT 1997).
+- **Bounding volume hierarchy (BVH).** Triangles are grouped in a tree of bounding boxes so that a
+  ray skips whole groups it misses. It turned the 6320-triangle teapot from 6 minutes to 3
+  seconds. `src/bvh.h`, `src/bvh.cpp`. Read: PBRT, the chapter on primitives and intersection
+  acceleration.
+- **Surface area heuristic (SAH), binned.** How the tree is split: choose the split with the
+  lowest expected ray cost, estimated from the surface areas of the two halves. Binning
+  (16 bins) keeps the build fast. Read: MacDonald and Booth, "Heuristics for Ray Tracing Using
+  Space Subdivision" (1990); Wald, "On Fast Construction of SAH-based Bounding Volume
+  Hierarchies" (2007).
+- **Utah teapot.** Martin Newell, 1975: 32 bicubic Bezier patches, tessellated by
+  `scripts/make_teapot.py`. Read: the Wikipedia article "Utah teapot".
+
+## Other
+
+- **Deterministic per-pixel random numbers.** Each pixel reseeds a small SplitMix64 generator
+  from the global seed and its coordinates, so an image does not depend on thread scheduling.
+  `src/random.cpp`. Read: Steele, Lea, Flood, "Fast Splittable Pseudorandom Number Generators"
+  (OOPSLA 2014).
+- **Gamma.** Pixel values are linear light; the BMP stores them with gamma 2.2 (an approximation
+  of the sRGB curve). `src/image.cpp`.
+- **Metropolis light transport (MLT).** The project started as an MLT demo; it is not in the code
+  any more. Read: Veach and Guibas, "Metropolis Light Transport" (SIGGRAPH 1997).
