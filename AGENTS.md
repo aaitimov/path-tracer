@@ -4,12 +4,12 @@ Guidance for AI coding agents (and humans) working in this repository.
 
 ## What this is
 
-A small C++17 Monte Carlo path tracer. It renders JSON scene files (a Cornell box by default) to a BMP. Triangle meshes and analytic spheres, brute-force intersection, diffuse and perfect-mirror materials. See `README.md` and the GitHub issues (#3 is the Phase 1 tracker, #4-#8 are later phases).
+A small C++17 Monte Carlo path tracer. It renders JSON scene files (see `scenes/`) to a BMP. Triangle meshes and analytic spheres, brute-force intersection, diffuse and perfect-mirror materials. See `README.md` and the GitHub issues (#3 is the Phase 1 tracker, #4-#8 are later phases).
 
 ## Commands
 
 ```sh
-cmake -B build                          # configure (fetches glm and doctest)
+cmake -B build                          # configure (fetches glm, CLI11, nlohmann/json and doctest)
 cmake --build build                     # build
 ctest --test-dir build --output-on-failure   # run tests
 ./build/path-tracer --scene scenes/cornell.json -s 16 -o /tmp/out.bmp   # render; see --help for all options (--seed gives reproducible output)
