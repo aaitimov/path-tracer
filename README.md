@@ -81,6 +81,10 @@ The teapot scene (`scenes/cornell-teapot.json`, 6320 triangles from `scenes/teap
 
 Planned work (an acceleration structure, more materials and light transport, a GPU backend, a realtime UI, code cleanup) is tracked in GitHub issues.
 
+## How it works, and what to read
+
+[docs/techniques.md](docs/techniques.md) lists the techniques used (path tracing, next-event estimation, Russian roulette, BVH with the surface area heuristic, ...) and the planned ones (multiple importance sampling, GGX microfacets), with where each is in the code and the papers and book chapters to read.
+
 ## Contributing
 
 Short-lived branches prefixed `feat/`, `bug/`, `test/` or `chore/`, off `main`. Open a PR; `main` only accepts squash merges.

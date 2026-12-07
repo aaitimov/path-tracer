@@ -65,6 +65,8 @@ void Renderer::render(unsigned nSamples)
 	});
 }
 
+// The techniques used here (path tracing, next-event estimation, Russian roulette) and what to read
+// about them are listed in docs/techniques.md.
 Color Renderer::tracePath(const Ray &cameraRay) const
 {
 	unsigned depth = 0;
