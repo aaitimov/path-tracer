@@ -90,4 +90,7 @@ below, with code. "PBRT" in the lists means this book.
 - **Gamma.** Pixel values are linear light; the BMP stores them with gamma 2.2 (an approximation
   of the sRGB curve). `src/image.cpp`.
 - **Metropolis light transport (MLT).** The project started as an MLT demo; it is not in the code
-  any more. Read: Veach and Guibas, "Metropolis Light Transport" (SIGGRAPH 1997).
+  any more. Read: Veach and Guibas, "Metropolis Light Transport" (SIGGRAPH 1997). A simpler variant
+  that many implementations use mutates the random numbers that drive the path instead of the path
+  itself ("primary sample space" MLT): Kelemen, Szirmay-Kalos, Antal, Csonka, "A Simple and Robust
+  Mutation Strategy for the Metropolis Light Transport Algorithm" (Eurographics 2002).
