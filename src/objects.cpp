@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -56,7 +57,8 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 	Vec3f t = ray.origin - m_a;
 	float u = dot(t, p) / det;
 
-	if (u < -kEdgeEpsilon || u > 1 + kEdgeEpsilon)
+	// One comparison per test (|u - 0.5| <= 0.5 + eps is u in [-eps, 1 + eps]); written as <= so NaN is rejected.
+	if (!(std::abs(u - 0.5f) <= 0.5f + kEdgeEpsilon))
 	{
 		return std::nullopt;
 	}
@@ -64,7 +66,8 @@ std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 	Vec3f q = cross(t, m_e1);
 	float v = dot(ray.direction, q) / det;
 
-	if (v < -kEdgeEpsilon || u + v > 1 + kEdgeEpsilon)
+	// v and the third barycentric coordinate 1 - u - v must both be >= -eps.
+	if (!(std::min(v, 1.f - u - v) >= -kEdgeEpsilon))
 	{
 		return std::nullopt;
 	}
