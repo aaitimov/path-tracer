@@ -11,7 +11,8 @@ namespace
 struct Soup
 {
 	std::unique_ptr<TriangleMesh> mesh;
-	std::vector<Triangle> triangles; // the same triangles, in the same order, for the reference loop
+	std::vector<Triangle>
+		triangles; // the same triangles, in the same order, for the reference loop
 };
 
 // `count` small random triangles in a cube of side 100, with material ids 0..2.

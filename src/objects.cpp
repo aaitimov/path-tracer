@@ -157,11 +157,11 @@ std::optional<Intersection> TriangleMesh::intersect(const Ray &r) const
 	std::optional<Intersection> firstHit;
 	std::uint32_t firstIndex = 0;
 	m_bvh.traverse(r, std::numeric_limits<float>::infinity(),
-				   [&](std::uint32_t index, float &tMax)
-				   {
+				   [&](std::uint32_t index, float &tMax) {
 					   auto intersection = m_triangles[index].intersect(r);
-					   // The BVH visits triangles in no particular order. Of equally distant hits the
-					   // lowest index wins, which is what a plain loop over the triangles gives.
+					   // The BVH visits triangles in no particular order. Of equally distant hits
+					   // the lowest index wins, which is what a plain loop over the triangles
+					   // gives.
 					   if (intersection.has_value() &&
 						   (!firstHit.has_value() || intersection->t < firstHit->t ||
 							(intersection->t == firstHit->t && index < firstIndex)))
@@ -178,14 +178,11 @@ std::optional<Intersection> TriangleMesh::intersect(const Ray &r) const
 bool TriangleMesh::occluded(const Ray &r, float tMin, float tMax) const
 {
 	bool blocked = false;
-	m_bvh.traverse(r, tMax,
-				   [&](std::uint32_t index, float &)
-				   {
-					   auto intersection = m_triangles[index].intersect(r);
-					   blocked = intersection.has_value() && intersection->t > tMin &&
-								 intersection->t < tMax;
-					   return blocked;
-				   });
+	m_bvh.traverse(r, tMax, [&](std::uint32_t index, float &) {
+		auto intersection = m_triangles[index].intersect(r);
+		blocked = intersection.has_value() && intersection->t > tMin && intersection->t < tMax;
+		return blocked;
+	});
 	return blocked;
 }
 

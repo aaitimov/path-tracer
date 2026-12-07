@@ -54,8 +54,7 @@ void Bvh::build(std::vector<BuildItem> &items, std::size_t begin, std::size_t en
 	}
 	const std::size_t count = end - begin;
 
-	auto makeLeaf = [&]()
-	{
+	auto makeLeaf = [&]() {
 		Node &node = m_nodes[nodeIndex];
 		node.box = box;
 		node.offset = static_cast<std::uint32_t>(begin);
@@ -105,8 +104,7 @@ void Bvh::build(std::vector<BuildItem> &items, std::size_t begin, std::size_t en
 	};
 	std::array<Bin, kBinCount> bins;
 	const float scale = kBinCount / extent[axis];
-	auto binOf = [&](const BuildItem &item)
-	{
+	auto binOf = [&](const BuildItem &item) {
 		const int bin = static_cast<int>((item.centroid[axis] - centroidBox.min[axis]) * scale);
 		return std::min(bin, kBinCount - 1);
 	};
@@ -168,17 +166,18 @@ void Bvh::build(std::vector<BuildItem> &items, std::size_t begin, std::size_t en
 	std::size_t middle;
 	if (bestSplit >= 0)
 	{
-		const auto split = std::partition(items.begin() + begin, items.begin() + end,
-										  [&](const BuildItem &item)
-										  { return binOf(item) <= bestSplit; });
+		const auto split =
+			std::partition(items.begin() + begin, items.begin() + end,
+						   [&](const BuildItem &item) { return binOf(item) <= bestSplit; });
 		middle = static_cast<std::size_t>(split - items.begin());
 	}
 	else
 	{
 		middle = begin + count / 2;
 		std::nth_element(items.begin() + begin, items.begin() + middle, items.begin() + end,
-						 [&](const BuildItem &a, const BuildItem &b)
-						 { return a.centroid[axis] < b.centroid[axis]; });
+						 [&](const BuildItem &a, const BuildItem &b) {
+							 return a.centroid[axis] < b.centroid[axis];
+						 });
 	}
 
 	Node &node = m_nodes[nodeIndex];
