@@ -45,6 +45,14 @@ pre-commit install
 
 The program asks for the number of samples per pixel on stdin (e.g. `64`; more samples means less noise and a longer render). It writes a timestamped 512x512 `image DD-MM-YYYY HH-MM.bmp` to the current directory.
 
+## Example renders
+
+The built-in Cornell box at 512x512, 10 samples per pixel (left, about 2 seconds) and 1000 samples per pixel (right, about 3 minutes) on an Apple M1:
+
+| 10 spp | 1000 spp |
+| --- | --- |
+| ![Cornell box, 10 samples per pixel](docs/images/cornell-10spp.png) | ![Cornell box, 1000 samples per pixel](docs/images/cornell-1000spp.png) |
+
 ## Current state
 
 - Triangle meshes only, brute-force intersection (no BVH yet)
