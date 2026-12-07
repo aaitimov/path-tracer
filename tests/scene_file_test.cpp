@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -290,4 +291,14 @@ TEST_CASE("scene file: the shipped scenes load")
 		Camera camera = loaded.camera.makeCamera(16, 16);
 		CHECK(loaded.scene->intersect(camera.generateRay(8.f, 8.f)).has_value());
 	}
+}
+
+TEST_CASE("scene file: the teapot scene loads its OBJ and a ray hits the teapot before the back wall")
+{
+	LoadedScene loaded = loadSceneFile(std::string(PT_SCENES_DIR) + "/cornell-teapot.json");
+	// Straight at the middle of the teapot body, whose front is near z = 185 (t about 985); the back wall is at z = 559.2.
+	std::optional<Intersection> hit = loaded.scene->intersect(Ray(Point3f(278, 60, -800), Vec3f(0, 0, 1)));
+	REQUIRE(hit.has_value());
+	CHECK(hit->t > 900.0f);
+	CHECK(hit->t < 1100.0f);
 }
