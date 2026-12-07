@@ -31,3 +31,10 @@ LoadedScene parseScene(std::istream &in, const std::string &source, const std::s
 
 /* Opens `path` and parses it; OBJ paths are relative to the file's directory. */
 LoadedScene loadSceneFile(const std::string &path);
+
+/*
+ * Finds the scene file for `nameOrPath`: an existing file is used as given; otherwise `name` is looked up as
+ * scenes/<name>.json in the source tree (the directory is fixed when the project is built). Throws
+ * std::runtime_error, listing the available scenes, when neither exists.
+ */
+std::string resolveSceneName(const std::string &nameOrPath);

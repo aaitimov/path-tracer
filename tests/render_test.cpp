@@ -4,7 +4,7 @@
 #include <memory>
 #include <vector>
 
-#include "cornell_box.h"
+#include "test_scenes.h"
 #include "random.h"
 #include "renderer.h"
 
@@ -55,8 +55,7 @@ const Image &smallCornellBoxRender()
 {
 	static std::unique_ptr<Renderer> renderer = [] {
 		Random::seed(1234);
-		auto scene = std::make_unique<Scene>();
-		buildCornellBox(*scene);
+		auto scene = cornellBoxScene();
 		auto r = std::make_unique<Renderer>(cornellBoxCamera(size, size), std::move(scene));
 		r->render(samples);
 		return r;
@@ -139,8 +138,7 @@ namespace
 std::unique_ptr<Renderer> renderCornellBox(unsigned seed, unsigned size, unsigned spp)
 {
 	Random::seed(seed);
-	auto scene = std::make_unique<Scene>();
-	buildCornellBox(*scene);
+	auto scene = cornellBoxScene();
 	auto renderer = std::make_unique<Renderer>(cornellBoxCamera(size, size), std::move(scene));
 	renderer->render(spp);
 	return renderer;
@@ -184,8 +182,7 @@ TEST_CASE("a pixel of a threaded render equals the same pixel computed alone on 
 	auto rendered = renderCornellBox(7, size, spp);
 
 	Random::seed(7);
-	auto scene = std::make_unique<Scene>();
-	buildCornellBox(*scene);
+	auto scene = cornellBoxScene();
 	Renderer reference(cornellBoxCamera(size, size), std::move(scene));
 	Camera camera = cornellBoxCamera(size, size);
 
