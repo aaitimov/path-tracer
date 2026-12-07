@@ -60,7 +60,7 @@ int main(int argc, char *argv[])
 			filename = buffer;
 		}
 		std::ofstream out(filename, std::ofstream::out | std::ofstream::binary);
-		encodeBmp(renderer.getImage(), out);
+		encodeBmp(renderer.image(), out);
 		out.flush();
 		if (!out)
 		{

@@ -35,12 +35,12 @@ Ray Camera::generateRay(float x, float y) const
 	return Ray(m_position, normalize(rayDirection));
 }
 
-unsigned Camera::getWidth() const
+unsigned Camera::width() const
 {
 	return m_width;
 }
 
-unsigned Camera::getHeight() const
+unsigned Camera::height() const
 {
 	return m_height;
 }

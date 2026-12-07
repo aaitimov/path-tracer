@@ -19,7 +19,7 @@ public:
 
 	Ray generateRay(float x, float y) const;
 
-	unsigned getWidth() const;
+	unsigned width() const;
 
-	unsigned getHeight() const;
+	unsigned height() const;
 };

@@ -24,11 +24,11 @@ public:
 
 	Material(const Material &) = default;
 
-	const Color &getColor() const;
+	const Color &color() const;
 
-	float getKd() const;
+	float kd() const;
 
-	float getKs() const;
+	float ks() const;
 
 	unsigned getN() const;
 };
