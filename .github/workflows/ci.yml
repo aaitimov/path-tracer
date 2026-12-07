@@ -35,6 +35,15 @@ jobs:
       - run: cmake --build build --parallel
       - run: ctest --test-dir build --output-on-failure
 
+  # Not one of the required checks (see AGENTS.md): it tells us whether the code builds with MSVC.
+  build-test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build
+      - run: cmake --build build --config Release --parallel
+      - run: ctest --test-dir build -C Release --output-on-failure
+
   clang-tidy:
     runs-on: ubuntu-24.04
     steps:
