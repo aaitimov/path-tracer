@@ -22,8 +22,9 @@ in the code; where a statement is about another system and was not tested, it sa
   (`right`, `up`, `back` is a right-handed frame: x, y, z.)
 - `fov` is the **vertical** field of view in degrees; the horizontal one follows from the aspect
   ratio.
-- Pixel (0, 0) is the **top left** of the image, x grows to the right and y **down**. A ray goes
-  through the centre of the pixel (plus a random jitter inside it when rendering).
+- Pixel (0, 0) is the **top left** of the image, x grows to the right and y **down**.
+  `generateRay(x, y)` takes pixel coordinates in which whole numbers are pixel *centres* (pixel
+  (3, 5) is hit by `generateRay(3, 5)`).
 
 The Cornell scenes put the camera at z = -800 and look towards +z, so the camera's right is
 **-x**: the red wall (at x of about 550) is on the *left* of the image, and the green one (at x = 0)
