@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <vector>
 
@@ -256,6 +257,7 @@ TEST_CASE("a pixel is lit exactly when the pixel is covered, not shifted by half
 	Renderer renderer(
 		Camera(Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 90.f, 8, 8),
 		std::move(scene));
+	rng::seed(5);
 	renderer.render(64);
 
 	for (unsigned y = 0; y < 8; ++y)
@@ -265,8 +267,10 @@ TEST_CASE("a pixel is lit exactly when the pixel is covered, not shifted by half
 			const bool covered = x >= 2 && x <= 5 && y >= 2 && y <= 5;
 			CAPTURE(x);
 			CAPTURE(y);
-			CHECK(renderer.image().at(x, y).r ==
-				  doctest::Approx(covered ? 1.f : 0.f).epsilon(0.01));
+			// Not exact: the triangle test accepts a hit a hair outside an edge (kEdgeEpsilon), so
+			// now and then a sample at the very rim of a pixel next to the light counts as a hit.
+			// A half-pixel shift is off by about 0.5, far above this tolerance.
+			CHECK(std::abs(renderer.image().at(x, y).r - (covered ? 1.f : 0.f)) < 0.05f);
 		}
 	}
 }
