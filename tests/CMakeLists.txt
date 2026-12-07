@@ -19,6 +19,7 @@ add_executable(unit_tests
   sample_test.cpp
   triangle_test.cpp
   vec3_test.cpp
+  view_controller_test.cpp
 )
 target_link_libraries(unit_tests PRIVATE pathtracer_core doctest::doctest)
 # Where the tests find the scene files, whatever the working directory.

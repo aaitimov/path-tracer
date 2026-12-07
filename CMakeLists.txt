@@ -15,6 +15,7 @@ find_package(Threads REQUIRED)
 option(PT_BUILD_TESTS "Build the unit tests" ON)
 option(PT_CLANG_TIDY "Run clang-tidy on the project sources while building" OFF)
 option(PT_LTO "Link-time optimisation for Release builds (about 5% faster)" ON)
+option(PT_BUILD_VIEWER "Build the realtime viewer (fetches and builds SDL3)" OFF)
 
 # Release uses CMake's default -O3 -DNDEBUG. LTO lets the compiler inline across translation units.
 if(PT_LTO)
@@ -78,6 +79,7 @@ add_library(pathtracer_core STATIC
   src/sample.cpp
   src/scene.cpp
   src/scene_file.cpp
+  src/view_controller.cpp
 )
 target_include_directories(pathtracer_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm CLI11::CLI11 nlohmann_json::nlohmann_json)
@@ -85,6 +87,27 @@ target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm CLI11::CL
 # The renderer executable.
 add_executable(path-tracer src/main.cpp)
 target_link_libraries(path-tracer PRIVATE pathtracer_core)
+
+# The realtime viewer: a window on top of the core library. Off by default so that a plain build
+# needs no windowing system. SDL3 is used from the system if CMake finds it, and otherwise built
+# from a pinned release, as a static library.
+if(PT_BUILD_VIEWER)
+  FetchContent_Declare(SDL3
+    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+    GIT_TAG release-3.4.22
+    GIT_SHALLOW TRUE
+    FIND_PACKAGE_ARGS 3 NAMES SDL3
+  )
+  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+  set(SDL_STATIC ON CACHE BOOL "" FORCE)
+  set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+  set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
+  FetchContent_MakeAvailable(SDL3)
+
+  add_executable(path-tracer-viewer src/viewer/main.cpp)
+  target_link_libraries(path-tracer-viewer PRIVATE pathtracer_core SDL3::SDL3)
+endif()
 
 if(PT_BUILD_TESTS)
   FetchContent_Declare(doctest
