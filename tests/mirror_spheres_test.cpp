@@ -56,7 +56,7 @@ TEST_CASE("the mirror spheres scene renders to finite colours that reflect light
 {
 	static const Image *image = [] {
 		static Renderer renderer(cornellBoxCamera(48, 48), mirrorSpheresScene());
-		Random::seed(7);
+		rng::seed(7);
 		renderer.render(32);
 		return &renderer.getImage();
 	}();

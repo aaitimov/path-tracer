@@ -55,25 +55,23 @@ TEST_CASE("material derives ks from kd and validates kd")
 
 TEST_CASE("seeding makes the random sequence repeatable")
 {
-	Random rng;
-	Random::seed(42);
-	float a1 = rng.nextFloat();
-	int a2 = rng.nextInt(0, 1000);
-	Random::seed(42);
-	CHECK(rng.nextFloat() == a1);
-	CHECK(rng.nextInt(0, 1000) == a2);
+	rng::seed(42);
+	float a1 = rng::nextFloat();
+	int a2 = rng::nextInt(0, 1000);
+	rng::seed(42);
+	CHECK(rng::nextFloat() == a1);
+	CHECK(rng::nextInt(0, 1000) == a2);
 }
 
 TEST_CASE("random values stay in range")
 {
-	Random rng;
-	Random::seed(5);
+	rng::seed(5);
 	for (int i = 0; i < 1000; i++)
 	{
-		float f = rng.nextFloat(2.f, 3.f);
+		float f = rng::nextFloat(2.f, 3.f);
 		CHECK(f >= 2.f);
 		CHECK(f <= 3.f);
-		int n = rng.nextInt(4, 9);
+		int n = rng::nextInt(4, 9);
 		CHECK(n >= 4);
 		CHECK(n <= 9);
 	}
@@ -291,26 +289,25 @@ TEST_CASE("random floats from bits start at min and never reach max")
 	const std::uint64_t allOnes = ~std::uint64_t(0);
 	// The old nextFloat used std::uniform_real_distribution<float>, which may round up to exactly max.
 	// A path tracer that tests `nextFloat() < ks` with ks = 1 then takes the wrong branch.
-	CHECK(Random::floatFromBits(0, 0.f, 1.f) == 0.f);
-	CHECK(Random::floatFromBits(allOnes, 0.f, 1.f) < 1.f);
-	CHECK(Random::floatFromBits(allOnes, 0.f, 1.f) > 0.9999f);
-	CHECK(Random::floatFromBits(0, 2.f, 5.f) == 2.f);
-	CHECK(Random::floatFromBits(allOnes, 2.f, 5.f) < 5.f);
-	CHECK(Random::floatFromBits(allOnes, 0.f, 1e9f) < 1e9f);
-	CHECK(Random::floatFromBits(allOnes, -3.f, -1.f) < -1.f);
+	CHECK(rng::floatFromBits(0, 0.f, 1.f) == 0.f);
+	CHECK(rng::floatFromBits(allOnes, 0.f, 1.f) < 1.f);
+	CHECK(rng::floatFromBits(allOnes, 0.f, 1.f) > 0.9999f);
+	CHECK(rng::floatFromBits(0, 2.f, 5.f) == 2.f);
+	CHECK(rng::floatFromBits(allOnes, 2.f, 5.f) < 5.f);
+	CHECK(rng::floatFromBits(allOnes, 0.f, 1e9f) < 1e9f);
+	CHECK(rng::floatFromBits(allOnes, -3.f, -1.f) < -1.f);
 	// A range that cannot hold a smaller value still returns something inside [min, max].
-	CHECK(Random::floatFromBits(allOnes, 1.f, 1.f) == 1.f);
+	CHECK(rng::floatFromBits(allOnes, 1.f, 1.f) == 1.f);
 }
 
 TEST_CASE("nextFloat is uniform and never reaches 1")
 {
-	Random rng;
-	Random::seed(5);
+	rng::seed(5);
 	double sum = 0;
 	const int n = 200000;
 	for (int i = 0; i < n; i++)
 	{
-		float v = rng.nextFloat();
+		float v = rng::nextFloat();
 		REQUIRE(v >= 0.f);
 		REQUIRE(v < 1.f);
 		sum += v;
