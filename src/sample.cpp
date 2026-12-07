@@ -21,10 +21,14 @@ Matt Pharr and Greg Humphreys "Physically based rendering", 2010, page 668.
 */
 Vec3f cosineWeightedHemisphereSample(float u1, float u2)
 {
+	// u1 is kept just below 1: at 1 the sample would lie exactly in the tangent plane (cos = 0), where the
+	// pdf is 0 and the path tracer divides by it. The height is sqrt(1 - u1) directly; computing it as
+	// sqrt(1 - r * r) rounded to 0 for the largest floats below 1 as well.
+	u1 = std::min(u1, std::nextafter(1.f, 0.f));
 	float r = std::sqrt(u1);
 	float theta = u2 * 2 * M_PI;
 	float x = r * std::cos(theta);
-	float y = std::sqrt(1 - r * r);
+	float y = std::sqrt(1.f - u1);
 	float z = r * std::sin(theta);
 	return Vec3f(x, y, z);
 }

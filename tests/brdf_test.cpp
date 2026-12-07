@@ -89,3 +89,24 @@ TEST_CASE("diffuse sampling returns the Lambertian BRDF and a cosine pdf")
 	CHECK(s.brdf.r == doctest::Approx(0.5f / 3.14159265f).epsilon(1e-4));
 	CHECK(s.pdf == doctest::Approx(cosine / 3.14159265f).epsilon(1e-4));
 }
+
+TEST_CASE("diffuse sampling never returns a direction in the surface plane, even for u1 at the top of its range")
+{
+	// With u1 = 1 (or the largest float below 1) the sample used to lie exactly in the tangent plane:
+	// cos = 0, so pdf = 0 and the path tracer's brdf * cos / pdf became NaN, which turned a pixel black.
+	const Material material(Color(0.8f, 0.8f, 0.8f), 1.f, 1);
+	const Vec3f normal(0.f, 1.f, 0.f);
+	const float belowOne = std::nextafter(1.f, 0.f);
+	for (float u1 : {1.f, belowOne, 0.9999f, 0.f})
+	{
+		for (float u2 : {0.f, 0.25f, 0.5f, 0.99f})
+		{
+			CAPTURE(u1);
+			CAPTURE(u2);
+			BRDFSample s = sampleDiffuseBrdf(material, u1, u2, Ray(Vec3f(0.f), Vec3f(0.f, -1.f, 0.f)), Vec3f(0.f), normal);
+			CHECK(std::isfinite(s.pdf));
+			CHECK(s.pdf > 0.f);
+			CHECK(dot(s.reflected.direction, normal) > 0.f);
+		}
+	}
+}

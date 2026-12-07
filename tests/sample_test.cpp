@@ -77,3 +77,15 @@ TEST_CASE("sampleToWorldCoordinates preserves length and the angle to the normal
 		CHECK(dot(world, n) == doctest::Approx(local.y).epsilon(1e-3));
 	}
 }
+
+TEST_CASE("cosine weighted samples stay strictly above the horizon for u1 up to 1")
+{
+	const float belowOne = std::nextafter(1.f, 0.f);
+	for (float u1 : {1.f, belowOne, 0.9999999f})
+	{
+		Vec3f s = cosineWeightedHemisphereSample(u1, 0.3f);
+		CAPTURE(u1);
+		CHECK(s.y > 0.f);
+		CHECK(length(s) == doctest::Approx(1.f).epsilon(1e-4));
+	}
+}
