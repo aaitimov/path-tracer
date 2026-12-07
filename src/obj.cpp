@@ -1,4 +1,5 @@
 #include "obj.h"
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
@@ -53,6 +54,7 @@ unsigned parseCorner(const std::string &token, std::size_t vertexCount, const st
 ObjData parseObj(std::istream &in, const std::string &source)
 {
 	ObjData data;
+	int currentMaterial = ObjData::kNoMaterial;
 	std::string text;
 	unsigned lineNumber = 0;
 	while (std::getline(in, text))
@@ -84,6 +86,28 @@ ObjData parseObj(std::istream &in, const std::string &source)
 				parseFloat(args[3], source, lineNumber);
 			}
 		}
+		else if (keyword == "usemtl")
+		{
+			if (args.empty())
+			{
+				fail(source, lineNumber, "usemtl needs a material name");
+			}
+			std::string name = args[0];
+			for (std::size_t i = 1; i < args.size(); ++i)
+			{
+				name += " " + args[i]; // names may contain spaces
+			}
+			const auto known = std::find(data.materialNames.begin(), data.materialNames.end(), name);
+			if (known == data.materialNames.end())
+			{
+				data.materialNames.push_back(name);
+				currentMaterial = static_cast<int>(data.materialNames.size() - 1);
+			}
+			else
+			{
+				currentMaterial = static_cast<int>(known - data.materialNames.begin());
+			}
+		}
 		else if (keyword == "f")
 		{
 			if (args.size() < 3)
@@ -99,6 +123,7 @@ ObjData parseObj(std::istream &in, const std::string &source)
 			for (std::size_t i = 2; i < corners.size(); ++i)
 			{
 				data.triangles.push_back({corners[0], corners[i - 1], corners[i]});
+				data.triangleMaterials.push_back(currentMaterial);
 			}
 		}
 	}
