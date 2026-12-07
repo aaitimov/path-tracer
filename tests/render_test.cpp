@@ -197,7 +197,8 @@ TEST_CASE("a pixel of a threaded render equals the same pixel computed alone on 
 		{
 			float jitterX = rng::nextFloat();
 			float jitterY = rng::nextFloat();
-			Color c = reference.tracePath(camera.generateRay(p[0] + jitterX, p[1] + jitterY));
+			Color c = reference.tracePath(
+				camera.generateRay(p[0] + jitterX - 0.5f, p[1] + jitterY - 0.5f));
 			average = (average * static_cast<float>(i - 1) + c) / static_cast<float>(i);
 		}
 		const Color &expected = rendered->image().at(p[0], p[1]);
