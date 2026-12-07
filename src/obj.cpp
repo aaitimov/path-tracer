@@ -32,6 +32,10 @@ unsigned parseCorner(const std::string &token, std::size_t vertexCount, const st
 	const char *first = indexText.data();
 	const char *last = first + indexText.size();
 	const auto result = std::from_chars(first, last, index);
+	if (result.ec == std::errc::result_out_of_range)
+	{
+		fail(source, line, "vertex index '" + indexText + "' is out of range");
+	}
 	if (indexText.empty() || result.ec != std::errc() || result.ptr != last)
 	{
 		fail(source, line, "'" + token + "' is not a vertex index");

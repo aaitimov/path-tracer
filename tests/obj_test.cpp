@@ -95,6 +95,11 @@ TEST_CASE("obj: malformed input is rejected")
 	CHECK_FALSE(errorOf("v 0 0 0\nf 1 1 1x\n").empty()); // trailing characters
 }
 
+TEST_CASE("obj: an index too large for an integer is reported as out of range")
+{
+	CHECK(errorOf("v 0 0 0\nf 99999999999999999999 1 1\n").find("out of range") != std::string::npos);
+}
+
 TEST_CASE("obj: a face may only use vertices defined before it")
 {
 	CHECK_FALSE(errorOf("f 1 2 3\nv 0 0 0\nv 1 0 0\nv 0 1 0\n").empty());
