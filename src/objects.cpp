@@ -21,7 +21,7 @@ constexpr float kParallelEpsilon = 1e-6f;
 constexpr float kEdgeEpsilon = 1e-5f;
 } // namespace
 
-Triangle::Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, const Material &material)
+Triangle::Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, MaterialId material)
 	: m_a(a), m_b(b), m_c(c), m_material(material)
 {
 	m_e1 = b - a;
@@ -90,7 +90,7 @@ const Vec3f &Triangle::getNormal() const
 	return m_normal;
 }
 
-const Material &Triangle::getMaterial() const
+MaterialId Triangle::getMaterial() const
 {
 	return m_material;
 }
@@ -115,9 +115,9 @@ Vec3f Triangle::samplePoint(Vec3f &normal) const
 	return m_a + m_e1 * r1 + m_e2 * r2;
 }
 
-TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Vec3f &v1, const Vec3f &v2, const Vec3f &v3, const Material &m)
+TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Vec3f &v1, const Vec3f &v2, const Vec3f &v3, MaterialId material)
 {
-	m_mesh->m_triangles.emplace_back(v1, v2, v3, m);
+	m_mesh->m_triangles.emplace_back(v1, v2, v3, material);
 	m_mesh->m_area += m_mesh->m_triangles.back().area();
 	return *this;
 }
@@ -167,7 +167,7 @@ float TriangleMesh::area() const
 	return m_area;
 }
 
-Sphere::Sphere(const Vec3f &center, float radius, const Material &material)
+Sphere::Sphere(const Vec3f &center, float radius, MaterialId material)
 	: m_center(center), m_radius(radius), m_material(material)
 {
 	if (!(radius > 0.f) || !std::isfinite(radius))
@@ -228,7 +228,12 @@ bool Sphere::hasIntersection(const Ray &ray, float tMin, float tMax) const
 	return (t0 > tMin && t0 < tMax) || (t1 > tMin && t1 < tMax);
 }
 
-const Material &Sphere::getMaterial() const
+MaterialId Sphere::getMaterial() const
 {
 	return m_material;
+}
+
+bool TriangleMesh::usesMaterialsBelow(MaterialId count) const
+{
+	return std::all_of(m_triangles.begin(), m_triangles.end(), [count](const Triangle &t) { return t.getMaterial() < count; });
 }

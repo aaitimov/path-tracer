@@ -1,8 +1,12 @@
 #pragma once
+#include <cstdint>
 #include <memory>
 #include "color.h"
 #include "geometry.h"
 #include "random.h"
+
+/* Index of a material in the scene's material table (Scene::addMaterial). */
+using MaterialId = std::uint32_t;
 
 class Material
 {

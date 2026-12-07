@@ -4,18 +4,36 @@
 #include <stdexcept>
 #include "scene.h"
 
+MaterialId Scene::addMaterial(const Material &material)
+{
+	m_materials.push_back(material);
+	return static_cast<MaterialId>(m_materials.size() - 1);
+}
+
 void Scene::addObject(std::unique_ptr<TriangleMesh> objectPtr)
 {
+	if (!objectPtr->usesMaterialsBelow(static_cast<MaterialId>(m_materials.size())))
+	{
+		throw std::invalid_argument("A mesh uses a material that is not in the scene");
+	}
 	m_objects.push_back(std::move(objectPtr));
 }
 
 void Scene::addSphere(const Sphere &sphere)
 {
+	if (sphere.getMaterial() >= m_materials.size())
+	{
+		throw std::invalid_argument("A sphere uses a material that is not in the scene");
+	}
 	m_spheres.push_back(sphere);
 }
 
 int Scene::addLightSource(std::unique_ptr<Light> lightSourcePtr)
 {
+	if (!lightSourcePtr->usesMaterialsBelow(static_cast<MaterialId>(m_materials.size())))
+	{
+		throw std::invalid_argument("A light uses a material that is not in the scene");
+	}
 	m_lights.push_back(std::move(lightSourcePtr));
 	return m_lights.size() - 1;
 }

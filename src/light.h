@@ -14,6 +14,9 @@ public:
 	virtual Color sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &normal, float &pdf, Ray &lightRay) const = 0;
 
 	virtual std::optional<Intersection> getIntersection(const Ray &ray) const = 0;
+
+	/* True if every material id the light refers to is below `count` (the size of a material table). */
+	virtual bool usesMaterialsBelow(MaterialId count) const = 0;
 };
 
 class AreaLight : public Light
@@ -28,6 +31,8 @@ public:
 	Color sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const override;
 
 	std::optional<Intersection> getIntersection(const Ray &ray) const override;
+
+	bool usesMaterialsBelow(MaterialId count) const override;
 };
 
 class PointLight : public Light
@@ -43,4 +48,6 @@ public:
 	Color sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const override;
 
 	std::optional<Intersection> getIntersection(const Ray &ray) const override;
+
+	bool usesMaterialsBelow(MaterialId count) const override;
 };
