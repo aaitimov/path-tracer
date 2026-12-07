@@ -1,4 +1,5 @@
 #pragma once
+#include <cassert>
 #include <vector>
 #include <memory>
 #include <optional>
@@ -26,6 +27,7 @@ public:
 	/* The material with this id. The id comes from addMaterial of this scene (or an Intersection from it). */
 	const Material &material(MaterialId id) const
 	{
+		assert(id < m_materials.size());
 		return m_materials[id];
 	}
 
