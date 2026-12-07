@@ -37,8 +37,8 @@ TEST_CASE("obj: a triangle")
 
 TEST_CASE("obj: corner formats v, v/vt, v//vn and v/vt/vn")
 {
-	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\nf 1 2 3\nf 1/1 2/1 "
-							"3/1\nf 1//1 2//1 3//1\nf 1/1/1 2/1/1 3/1/1\n");
+	const ObjData d = parse(
+		"v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\nf 1 2 3\nf 1/1 2/1 3/1\nf 1//1 2//1 3//1\nf 1/1/1 2/1/1 3/1/1\n");
 	REQUIRE(d.triangles.size() == 4);
 	for (const auto &t : d.triangles)
 	{
@@ -63,8 +63,8 @@ TEST_CASE("obj: negative indices count back from the latest vertex")
 
 TEST_CASE("obj: other statements, blank lines, CRLF and trailing comments are ignored")
 {
-	const ObjData d = parse("mtllib a.mtl\r\no thing\r\ng group\r\ns off\r\n\r\nv 0 0 0 # "
-							"origin\r\nv 1 0 0\r\nv 0 1 0\r\nusemtl red\r\nf 1 2 3\r\n");
+	const ObjData d = parse(
+		"mtllib a.mtl\r\no thing\r\ng group\r\ns off\r\n\r\nv 0 0 0 # origin\r\nv 1 0 0\r\nv 0 1 0\r\nusemtl red\r\nf 1 2 3\r\n");
 	CHECK(d.positions.size() == 3);
 	CHECK(d.triangles.size() == 1);
 }

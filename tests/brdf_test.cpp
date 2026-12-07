@@ -95,8 +95,8 @@ TEST_CASE("diffuse sampling returns the Lambertian BRDF and a cosine pdf")
 	CHECK(s.pdf == doctest::Approx(cosine / 3.14159265f).epsilon(1e-4));
 }
 
-TEST_CASE("diffuse sampling never returns a direction in the surface plane, even for u1 at the top "
-		  "of its range")
+TEST_CASE(
+	"diffuse sampling never returns a direction in the surface plane, even for u1 at the top of its range")
 {
 	// With u1 = 1 (or the largest float below 1) the sample used to lie exactly in the tangent
 	// plane: cos = 0, so pdf = 0 and the path tracer's brdf * cos / pdf became NaN, which turned a

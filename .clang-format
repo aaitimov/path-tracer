@@ -6,6 +6,8 @@ TabWidth: 4
 PointerAlignment: Right
 DerivePointerAlignment: false
 ColumnLimit: 100
+# Never split a string literal in two (it would cut test names and messages mid-word).
+BreakStringLiterals: false
 SortIncludes: Never
 AccessModifierOffset: -4
 AllowShortFunctionsOnASingleLine: Empty

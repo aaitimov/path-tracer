@@ -235,8 +235,9 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 			}
 			else if (!id.has_value())
 			{
-				fail(where, "the OBJ has faces before any usemtl, and the mesh has no default "
-							"\"material\"");
+				fail(
+					where,
+					"the OBJ has faces before any usemtl, and the mesh has no default \"material\"");
 			}
 			const auto &t = obj.triangles[i];
 			builder.addTriangle(transform(obj.positions[t[0]]), transform(obj.positions[t[1]]),
