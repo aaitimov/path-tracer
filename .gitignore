@@ -1,3 +1,4 @@
 .vscode/
 build/
 *.bmp
+.cache/
