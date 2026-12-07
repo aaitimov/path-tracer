@@ -59,6 +59,7 @@ add_library(pathtracer_core STATIC
   src/image.cpp
   src/light.cpp
   src/material.cpp
+  src/obj.cpp
   src/objects.cpp
   src/random.cpp
   src/renderer.cpp
