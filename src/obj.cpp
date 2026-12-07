@@ -54,7 +54,8 @@ unsigned parseCorner(const std::string &token, std::size_t vertexCount, const st
 ObjData parseObj(std::istream &in, const std::string &source)
 {
 	ObjData data;
-	int currentMaterial = ObjData::kNoMaterial;
+	std::string currentName;					// the usemtl name in force; empty before any usemtl
+	int currentMaterial = ObjData::kNoMaterial; // its index in materialNames, once a face has used it
 	std::string text;
 	unsigned lineNumber = 0;
 	while (std::getline(in, text))
@@ -97,16 +98,9 @@ ObjData parseObj(std::istream &in, const std::string &source)
 			{
 				name += " " + args[i]; // names may contain spaces
 			}
-			const auto known = std::find(data.materialNames.begin(), data.materialNames.end(), name);
-			if (known == data.materialNames.end())
-			{
-				data.materialNames.push_back(name);
-				currentMaterial = static_cast<int>(data.materialNames.size() - 1);
-			}
-			else
-			{
-				currentMaterial = static_cast<int>(known - data.materialNames.begin());
-			}
+			// A name is recorded only once a face uses it, so materialNames lists what the faces actually use.
+			currentName = name;
+			currentMaterial = ObjData::kNoMaterial;
 		}
 		else if (keyword == "f")
 		{
@@ -119,6 +113,19 @@ ObjData parseObj(std::istream &in, const std::string &source)
 			for (const std::string &arg : args)
 			{
 				corners.push_back(parseCorner(arg, data.positions.size(), source, lineNumber));
+			}
+			if (!currentName.empty() && currentMaterial == ObjData::kNoMaterial)
+			{
+				const auto known = std::find(data.materialNames.begin(), data.materialNames.end(), currentName);
+				if (known == data.materialNames.end())
+				{
+					data.materialNames.push_back(currentName);
+					currentMaterial = static_cast<int>(data.materialNames.size() - 1);
+				}
+				else
+				{
+					currentMaterial = static_cast<int>(known - data.materialNames.begin());
+				}
 			}
 			for (std::size_t i = 2; i < corners.size(); ++i)
 			{

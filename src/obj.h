@@ -11,7 +11,7 @@ struct ObjData
 	std::vector<Point3f> positions;
 	std::vector<std::array<unsigned, 3>> triangles;
 
-	/* The names given to `usemtl`, in order of first use. */
+	/* The `usemtl` names that at least one face uses, in order of first use. */
 	std::vector<std::string> materialNames;
 	/* For each triangle, an index into materialNames, or kNoMaterial if no `usemtl` came before its face. */
 	std::vector<int> triangleMaterials;

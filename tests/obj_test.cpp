@@ -154,3 +154,11 @@ TEST_CASE("obj: without usemtl no triangle has a material")
 	CHECK(d.materialNames.empty());
 	CHECK(d.triangleMaterials == std::vector<int>{ObjData::kNoMaterial});
 }
+
+TEST_CASE("obj: a usemtl no face follows is not a material of the mesh")
+{
+	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl unused\nusemtl used\nf 1 2 3\nusemtl at_the_end\n");
+	REQUIRE(d.materialNames.size() == 1);
+	CHECK(d.materialNames[0] == "used");
+	CHECK(d.triangleMaterials == std::vector<int>{0});
+}

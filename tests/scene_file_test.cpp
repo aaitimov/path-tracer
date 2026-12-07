@@ -207,6 +207,25 @@ TEST_CASE("scene file: OBJ material problems are errors that say what to fix")
 	std::filesystem::remove_all(noUsemtl);
 }
 
+TEST_CASE("scene file: a mapping for a usemtl that no face uses is rejected")
+{
+	const auto dir = writeTwoQuadObj("ghost", "usemtl left_wall\n", "usemtl right_wall\n");
+	{
+		std::ofstream obj(dir / "two.obj", std::ios::app);
+		obj << "usemtl ghost\n"; // after the last face: no triangle has this material
+	}
+	try
+	{
+		parse(meshScene(R"({"obj": "two.obj", "materials": {"left_wall": "red", "right_wall": "green", "ghost": "grey"}})"), dir.string());
+		FAIL("expected an exception");
+	}
+	catch (const std::runtime_error &e)
+	{
+		CHECK(mentions(e.what(), "no material named \"ghost\""));
+	}
+	std::filesystem::remove_all(dir);
+}
+
 TEST_CASE("scene file: an area light has no material names to map")
 {
 	CHECK(mentions(errorOf(R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0]},
