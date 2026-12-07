@@ -30,7 +30,7 @@ TEST_CASE("material registry: a hit carries the id of the surface it hit")
 	scene.addMaterial(Material(Color(1.f, 0.f, 0.f), 1.f, 1));
 	const MaterialId green = scene.addMaterial(Material(Color(0.f, 1.f, 0.f), 1.f, 1));
 	scene.addObject(triangleWithMaterial(green));
-	auto hit = scene.getIntersection(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
+	auto hit = scene.intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->material == green);
 	CHECK(scene.material(hit->material).getColor().g == 1.f);
@@ -65,7 +65,7 @@ TEST_CASE("material registry: a rejected object is not added")
 {
 	Scene scene;
 	CHECK_THROWS_AS(scene.addObject(triangleWithMaterial(0)), std::invalid_argument); // the table is empty
-	CHECK_FALSE(scene.getIntersection(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f))).has_value());
+	CHECK_FALSE(scene.intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f))).has_value());
 }
 
 TEST_CASE("scene: a null mesh is rejected")

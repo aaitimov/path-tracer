@@ -137,10 +137,10 @@ TEST_CASE("scene intersection returns the nearest object")
 	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-5.f, -5.f, 2.f), Vec3f(5.f, -5.f, 2.f), Vec3f(0.f, 5.f, 2.f), m).build());
 	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-5.f, -5.f, 1.f), Vec3f(5.f, -5.f, 1.f), Vec3f(0.f, 5.f, 1.f), m).build());
 
-	auto hit = scene->getIntersection(Ray(Vec3f(0.f, 0.f, -1.f), Vec3f(0.f, 0.f, 1.f)));
+	auto hit = scene->intersect(Ray(Vec3f(0.f, 0.f, -1.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(2.f));
-	CHECK_FALSE(scene->getIntersection(Ray(Vec3f(0.f, 0.f, -1.f), Vec3f(0.f, 0.f, -1.f))).has_value());
+	CHECK_FALSE(scene->intersect(Ray(Vec3f(0.f, 0.f, -1.f), Vec3f(0.f, 0.f, -1.f))).has_value());
 }
 
 namespace

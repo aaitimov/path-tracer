@@ -31,7 +31,7 @@ TEST_CASE("triangle area and normal")
 TEST_CASE("ray hits the triangle at the expected distance")
 {
 	Triangle t = makeTriangle();
-	auto hit = t.getIntersection(Ray(Vec3f(0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, -1.f)));
+	auto hit = t.intersect(Ray(Vec3f(0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, -1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(3.f));
 }
@@ -39,7 +39,7 @@ TEST_CASE("ray hits the triangle at the expected distance")
 TEST_CASE("ray hits from the back side as well")
 {
 	Triangle t = makeTriangle();
-	auto hit = t.getIntersection(Ray(Vec3f(0.5f, 0.5f, -2.f), Vec3f(0.f, 0.f, 1.f)));
+	auto hit = t.intersect(Ray(Vec3f(0.5f, 0.5f, -2.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(2.f));
 }
@@ -47,21 +47,21 @@ TEST_CASE("ray hits from the back side as well")
 TEST_CASE("ray misses outside the triangle")
 {
 	Triangle t = makeTriangle();
-	CHECK_FALSE(t.getIntersection(Ray(Vec3f(1.5f, 1.5f, 3.f), Vec3f(0.f, 0.f, -1.f))).has_value());
-	CHECK_FALSE(t.getIntersection(Ray(Vec3f(-0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, -1.f))).has_value());
+	CHECK_FALSE(t.intersect(Ray(Vec3f(1.5f, 1.5f, 3.f), Vec3f(0.f, 0.f, -1.f))).has_value());
+	CHECK_FALSE(t.intersect(Ray(Vec3f(-0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, -1.f))).has_value());
 }
 
 TEST_CASE("ray pointing away from the triangle misses")
 {
 	Triangle t = makeTriangle();
-	CHECK_FALSE(t.getIntersection(Ray(Vec3f(0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, 1.f))).has_value());
+	CHECK_FALSE(t.intersect(Ray(Vec3f(0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, 1.f))).has_value());
 }
 
 TEST_CASE("ray parallel to the triangle plane misses")
 {
 	Triangle t = makeTriangle();
-	CHECK_FALSE(t.getIntersection(Ray(Vec3f(-1.f, 0.5f, 1.f), Vec3f(1.f, 0.f, 0.f))).has_value());
-	CHECK_FALSE(t.getIntersection(Ray(Vec3f(-1.f, 0.5f, 0.f), Vec3f(1.f, 0.f, 0.f))).has_value());
+	CHECK_FALSE(t.intersect(Ray(Vec3f(-1.f, 0.5f, 1.f), Vec3f(1.f, 0.f, 0.f))).has_value());
+	CHECK_FALSE(t.intersect(Ray(Vec3f(-1.f, 0.5f, 0.f), Vec3f(1.f, 0.f, 0.f))).has_value());
 }
 
 TEST_CASE("sampled points lie inside the triangle")
@@ -87,7 +87,7 @@ TEST_CASE("mesh intersection returns the nearest triangle")
 					.addTriangle(Vec3f(0.f, 0.f, 0.f), Vec3f(2.f, 0.f, 0.f), Vec3f(0.f, 2.f, 0.f), m)
 					.addTriangle(Vec3f(0.f, 0.f, 1.f), Vec3f(2.f, 0.f, 1.f), Vec3f(0.f, 2.f, 1.f), m)
 					.build();
-	auto hit = mesh->getIntersection(Ray(Vec3f(0.5f, 0.5f, 5.f), Vec3f(0.f, 0.f, -1.f)));
+	auto hit = mesh->intersect(Ray(Vec3f(0.5f, 0.5f, 5.f), Vec3f(0.f, 0.f, -1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(4.f));
 	CHECK(mesh->area() == doctest::Approx(4.f));
@@ -100,14 +100,14 @@ TEST_CASE("near-parallel rays (determinant below epsilon) are treated as misses"
 	// and must be rejected by the parallel-ray guard.
 	Triangle t = makeTriangle();
 	Ray grazing(Vec3f(-1.f, 0.5f, -2e-12f), Vec3f(1.f, 0.f, 1e-12f));
-	CHECK_FALSE(t.getIntersection(grazing).has_value());
+	CHECK_FALSE(t.intersect(grazing).has_value());
 }
 
 TEST_CASE("a perpendicular ray hits a very small triangle")
 {
 	// Edges of 5e-5 give |det| of 2.5e-9: the guard must be scale invariant, not an absolute threshold.
 	Triangle small(Vec3f(0.f, 0.f, 0.f), Vec3f(5e-5f, 0.f, 0.f), Vec3f(0.f, 5e-5f, 0.f), kMaterial);
-	auto hit = small.getIntersection(Ray(Vec3f(1e-5f, 1e-5f, 1.f), Vec3f(0.f, 0.f, -1.f)));
+	auto hit = small.intersect(Ray(Vec3f(1e-5f, 1e-5f, 1.f), Vec3f(0.f, 0.f, -1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(1.f));
 }
@@ -116,7 +116,7 @@ TEST_CASE("a slightly oblique ray still hits")
 {
 	// About 1e-4 rad to the plane: well above the parallel threshold, so it is a legitimate hit.
 	Triangle t = makeTriangle();
-	auto hit = t.getIntersection(Ray(Vec3f(-1.f, 0.5f, -2e-4f), Vec3f(1.f, 0.f, 1e-4f)));
+	auto hit = t.intersect(Ray(Vec3f(-1.f, 0.5f, -2e-4f), Vec3f(1.f, 0.f, 1e-4f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(2.f).epsilon(1e-3));
 }
@@ -124,13 +124,13 @@ TEST_CASE("a slightly oblique ray still hits")
 TEST_CASE("the intersection normal always faces the incoming ray")
 {
 	Triangle t = makeTriangle(); // geometric normal is +z
-	auto front = t.getIntersection(Ray(Vec3f(0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, -1.f)));
+	auto front = t.intersect(Ray(Vec3f(0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, -1.f)));
 	REQUIRE(front.has_value());
 	CHECK(dot(front->normal, Vec3f(0.f, 0.f, -1.f)) < 0.f);
 	CHECK(front->normal.z == doctest::Approx(1.f));
 
 	// Hit from behind: the shading normal must flip so that bounces leave on the ray's side.
-	auto back = t.getIntersection(Ray(Vec3f(0.5f, 0.5f, -3.f), Vec3f(0.f, 0.f, 1.f)));
+	auto back = t.intersect(Ray(Vec3f(0.5f, 0.5f, -3.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(back.has_value());
 	CHECK(dot(back->normal, Vec3f(0.f, 0.f, 1.f)) < 0.f);
 	CHECK(back->normal.z == doctest::Approx(-1.f));
@@ -147,7 +147,7 @@ TEST_CASE("every face of a closed box shades from the side the ray arrives on")
 	for (float z : {5.f, -5.f})
 	{
 		Vec3f dir(0.f, 0.f, z > 0 ? -1.f : 1.f);
-		auto hit = mesh->getIntersection(Ray(Vec3f(0.f, 0.f, z), dir));
+		auto hit = mesh->intersect(Ray(Vec3f(0.f, 0.f, z), dir));
 		REQUIRE(hit.has_value());
 		CHECK(dot(hit->normal, dir) < 0.f);
 	}
@@ -161,7 +161,7 @@ TEST_CASE("oriented normals for oblique rays from both sides, geometric normal u
 	for (int i = 0; i < 4; i++)
 	{
 		Vec3f dir = normalize(targets[i] - origins[i]);
-		auto hit = t.getIntersection(Ray(origins[i], dir));
+		auto hit = t.intersect(Ray(origins[i], dir));
 		REQUIRE(hit.has_value());
 		CAPTURE(i);
 		CHECK(dot(hit->normal, dir) < 0.f);
@@ -191,7 +191,7 @@ TEST_CASE("rays aimed at the edge two triangles share hit at least one of them")
 			const float s = static_cast<float>(i) / steps;
 			const Vec3f onEdge = a + (c - a) * s; // the diagonal shared by both triangles
 			Ray ray(camera, onEdge - camera);
-			if (!t1.getIntersection(ray).has_value() && !t2.getIntersection(ray).has_value())
+			if (!t1.intersect(ray).has_value() && !t2.intersect(ray).has_value())
 			{
 				misses++;
 			}
@@ -216,7 +216,7 @@ TEST_CASE("rays aimed at a vertex shared by triangles hit at least one of them")
 		bool hit = false;
 		for (const Triangle &t : fan)
 		{
-			hit = hit || t.getIntersection(ray).has_value();
+			hit = hit || t.intersect(ray).has_value();
 		}
 		misses += hit ? 0 : 1;
 	}

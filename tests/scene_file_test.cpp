@@ -61,11 +61,11 @@ TEST_CASE("scene file: a sphere and a triangle mesh, with materials by name")
 		"meshes": [{"triangles": [[[-5, -1, 0], [5, -1, 0], [0, -1, 10]]], "material": "red"}])"));
 
 	// A ray straight at the sphere hits the mirror; one aimed down hits the floor triangle (diffuse).
-	auto sphereHit = loaded.scene->getIntersection(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
+	auto sphereHit = loaded.scene->intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(sphereHit.has_value());
 	CHECK(sphereHit->t == doctest::Approx(2.f));
 	CHECK(loaded.scene->material(sphereHit->material).getKd() == 0.f);
-	auto floorHit = loaded.scene->getIntersection(Ray(Vec3f(0.f, 0.f, 2.f), Vec3f(0.f, -1.f, 0.f)));
+	auto floorHit = loaded.scene->intersect(Ray(Vec3f(0.f, 0.f, 2.f), Vec3f(0.f, -1.f, 0.f)));
 	REQUIRE(floorHit.has_value());
 	CHECK(floorHit->t == doctest::Approx(1.f));
 	CHECK(loaded.scene->material(floorHit->material).getKd() == 1.f);
@@ -78,10 +78,10 @@ TEST_CASE("scene file: scale and translate apply to a mesh")
 		"materials": {"m": {"color": [1, 1, 1]}},
 		"meshes": [{"triangles": [[[-1, 0, 0], [1, 0, 0], [0, 0, 1]]], "material": "m", "scale": [2, 1, 2], "translate": [0, 5, 0]}])"));
 	// The triangle now spans x in [-2, 2] at y = 5.
-	auto hit = loaded.scene->getIntersection(Ray(Vec3f(1.5f, 0.f, 0.1f), Vec3f(0.f, 1.f, 0.f)));
+	auto hit = loaded.scene->intersect(Ray(Vec3f(1.5f, 0.f, 0.1f), Vec3f(0.f, 1.f, 0.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(5.f));
-	CHECK_FALSE(loaded.scene->getIntersection(Ray(Vec3f(2.5f, 0.f, 0.1f), Vec3f(0.f, 1.f, 0.f))).has_value());
+	CHECK_FALSE(loaded.scene->intersect(Ray(Vec3f(2.5f, 0.f, 0.1f), Vec3f(0.f, 1.f, 0.f))).has_value());
 }
 
 TEST_CASE("scene file: an OBJ mesh, found relative to the base directory")
@@ -94,7 +94,7 @@ TEST_CASE("scene file: an OBJ mesh, found relative to the base directory")
 	}
 	LoadedScene loaded = parse(scene(R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"obj": "quad.obj", "material": "m", "translate": [0, 2, 0], "scale": 2}])"),
 							   dir.string());
-	auto hit = loaded.scene->getIntersection(Ray(Vec3f(1.5f, 0.f, 1.5f), Vec3f(0.f, 1.f, 0.f)));
+	auto hit = loaded.scene->intersect(Ray(Vec3f(1.5f, 0.f, 1.5f), Vec3f(0.f, 1.f, 0.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(2.f));
 	std::filesystem::remove_all(dir);
@@ -106,7 +106,7 @@ TEST_CASE("scene file: an area light is an emitter that rays can hit")
 		"camera": {"position": [0, 0, -5], "target": [0, 0, 0]},
 		"lights": [{"type": "area", "emission": [3, 3, 3], "triangles": [[[-1, 4, -1], [1, 4, -1], [0, 4, 1]]]}]})");
 	REQUIRE(loaded.scene->numberOfLights() == 1);
-	auto hit = loaded.scene->getIntersection(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f)));
+	auto hit = loaded.scene->intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(4.f));
 	CHECK(hit->emission.r == doctest::Approx(3.f));
@@ -154,6 +154,6 @@ TEST_CASE("scene file: the shipped scenes load")
 		CHECK(loaded.scene->numberOfLights() == 1);
 		// Looking at the middle of the back wall from the camera, something is hit.
 		Camera camera = loaded.camera.makeCamera(16, 16);
-		CHECK(loaded.scene->getIntersection(camera.generateRay(8.f, 8.f)).has_value());
+		CHECK(loaded.scene->intersect(camera.generateRay(8.f, 8.f)).has_value());
 	}
 }
