@@ -261,3 +261,12 @@ TEST_CASE("an area light gives the same lighting however its triangles are cut")
 	CHECK(even > 0.f);
 	CHECK(uneven == doctest::Approx(even).epsilon(0.02));
 }
+
+TEST_CASE("an area light needs a shape with a positive area")
+{
+	TriangleMesh::Builder flat; // three points on a line: no area
+	flat.addTriangle(Vec3f(0.f, 10.f, 0.f), Vec3f(1.f, 10.f, 0.f), Vec3f(2.f, 10.f, 0.f), kWhite);
+	CHECK_THROWS_AS(AreaLight(flat.build(), Color(1.f, 1.f, 1.f)), std::invalid_argument);
+	CHECK_THROWS_AS(AreaLight(nullptr, Color(1.f, 1.f, 1.f)), std::invalid_argument);
+	CHECK_NOTHROW(AreaLight(lightQuad(true), Color(1.f, 1.f, 1.f)));
+}

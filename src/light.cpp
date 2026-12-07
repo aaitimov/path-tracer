@@ -1,8 +1,14 @@
 #include "light.h"
+#include <stdexcept>
 
 AreaLight::AreaLight(std::unique_ptr<TriangleMesh> shape, const Color &emissiveColor)
 	: m_shape(std::move(shape)), m_emissiveColor(emissiveColor)
 {
+	// The sampling pdf divides by the area, and a surface without area has no points to sample.
+	if (m_shape == nullptr || !(m_shape->area() > 0.f))
+	{
+		throw std::invalid_argument("An area light needs a shape with a positive area");
+	}
 }
 
 Color AreaLight::sampleEmission(const Scene &scene, const Point3f &surfacePoint,
