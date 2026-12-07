@@ -1,7 +1,6 @@
 #include <cmath>
 #include <algorithm>
 #include "sample.h"
-#include "random.h"
 
 /*
 Implementation of this is based on the description from the book by

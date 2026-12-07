@@ -1,6 +1,3 @@
-#include <algorithm>
-#include <iostream>
-#include <exception>
 #include <stdexcept>
 #include "scene.h"
 

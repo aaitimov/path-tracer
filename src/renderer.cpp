@@ -1,6 +1,4 @@
-#include <exception>
 #include <algorithm>
-#include <cmath>
 #include "renderer.h"
 #include "random.h"
 #include "sample.h"

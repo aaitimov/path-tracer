@@ -1,7 +1,4 @@
-#include <cmath>
 #include "light.h"
-#include "sample.h"
-#include "random.h"
 
 AreaLight::AreaLight(std::unique_ptr<TriangleMesh> shape, const Color &emissiveColor)
 	: m_shape(std::move(shape)), m_emissiveColor(emissiveColor)
