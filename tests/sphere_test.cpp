@@ -8,7 +8,6 @@
 #include "objects.h"
 #include "random.h"
 #include "scene.h"
-#include "sphere.h"
 
 namespace
 {
