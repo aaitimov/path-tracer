@@ -41,6 +41,11 @@ std::optional<Intersection> AreaLight::getIntersection(const Ray &ray) const
 	return intersection;
 }
 
+bool AreaLight::allMaterialIdsValid(std::size_t materialCount) const
+{
+	return m_shape->allMaterialIdsValid(materialCount);
+}
+
 PointLight::PointLight(const Vec3f &point, const Color &emissiveColor, float intensity)
 	: m_point(point), m_emissiveColor(emissiveColor), m_intensity(intensity)
 {
@@ -65,4 +70,9 @@ Color PointLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, 
 std::optional<Intersection> PointLight::getIntersection(const Ray &ray) const
 {
 	return std::nullopt;
+}
+
+bool PointLight::allMaterialIdsValid(std::size_t) const
+{
+	return true;
 }

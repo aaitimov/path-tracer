@@ -9,10 +9,13 @@
 
 namespace
 {
+// Triangles only carry a material id; these tests never look it up.
+const MaterialId kMaterial = 0;
+
 // Right triangle in the z = 0 plane with legs of length 2 (area 2), counter-clockwise seen from +z.
 Triangle makeTriangle()
 {
-	return Triangle(Vec3f(0.f, 0.f, 0.f), Vec3f(2.f, 0.f, 0.f), Vec3f(0.f, 2.f, 0.f), Material(Color(1.f, 1.f, 1.f), 1.f, 1));
+	return Triangle(Vec3f(0.f, 0.f, 0.f), Vec3f(2.f, 0.f, 0.f), Vec3f(0.f, 2.f, 0.f), kMaterial);
 }
 } // namespace
 
@@ -80,7 +83,7 @@ TEST_CASE("sampled points lie inside the triangle")
 
 TEST_CASE("mesh intersection returns the nearest triangle")
 {
-	Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	const MaterialId m = kMaterial;
 	auto mesh = TriangleMesh::Builder()
 					.addTriangle(Vec3f(0.f, 0.f, 0.f), Vec3f(2.f, 0.f, 0.f), Vec3f(0.f, 2.f, 0.f), m)
 					.addTriangle(Vec3f(0.f, 0.f, 1.f), Vec3f(2.f, 0.f, 1.f), Vec3f(0.f, 2.f, 1.f), m)
@@ -104,7 +107,7 @@ TEST_CASE("near-parallel rays (determinant below epsilon) are treated as misses"
 TEST_CASE("a perpendicular ray hits a very small triangle")
 {
 	// Edges of 5e-5 give |det| of 2.5e-9: the guard must be scale invariant, not an absolute threshold.
-	Triangle small(Vec3f(0.f, 0.f, 0.f), Vec3f(5e-5f, 0.f, 0.f), Vec3f(0.f, 5e-5f, 0.f), Material(Color(1.f, 1.f, 1.f), 1.f, 1));
+	Triangle small(Vec3f(0.f, 0.f, 0.f), Vec3f(5e-5f, 0.f, 0.f), Vec3f(0.f, 5e-5f, 0.f), kMaterial);
 	auto hit = small.getIntersection(Ray(Vec3f(1e-5f, 1e-5f, 1.f), Vec3f(0.f, 0.f, -1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(1.f));
@@ -137,7 +140,7 @@ TEST_CASE("the intersection normal always faces the incoming ray")
 TEST_CASE("every face of a closed box shades from the side the ray arrives on")
 {
 	// Faces with arbitrary winding, as in the hard-coded scene: orientation must not matter.
-	Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	const MaterialId m = kMaterial;
 	auto mesh = TriangleMesh::Builder()
 					.addTriangle(Vec3f(-1.f, -1.f, 1.f), Vec3f(1.f, -1.f, 1.f), Vec3f(0.f, 1.f, 1.f), m)	// normal +z
 					.addTriangle(Vec3f(-1.f, -1.f, -1.f), Vec3f(0.f, 1.f, -1.f), Vec3f(1.f, -1.f, -1.f), m) // normal -z (opposite winding)
@@ -174,7 +177,7 @@ TEST_CASE("rays aimed at the edge two triangles share hit at least one of them")
 	// A slanted wall made of two triangles, like a side of the Cornell box blocks. Rays that pass exactly
 	// through the shared diagonal must not slip through the crack between the triangles (float error
 	// used to make both reject it), because the path then ends up inside a closed box.
-	const Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	const MaterialId m = kMaterial;
 	const Vec3f a(265.f, 330.f, 296.f), b(265.f, 0.f, 296.f), c(314.f, 0.f, 456.f), d(314.f, 330.f, 456.f);
 	Triangle t1(a, b, c, m);
 	Triangle t2(c, d, a, m);
@@ -200,7 +203,7 @@ TEST_CASE("rays aimed at the edge two triangles share hit at least one of them")
 
 TEST_CASE("rays aimed at a vertex shared by triangles hit at least one of them")
 {
-	const Material m(Color(1.f, 1.f, 1.f), 1.f, 1);
+	const MaterialId m = kMaterial;
 	// A fan of four triangles around the origin in the z = 0 plane.
 	const Vec3f o(0.f, 0.f, 0.f);
 	const Vec3f p[] = {Vec3f(100.f, 0.f, 0.f), Vec3f(0.f, 100.f, 0.f), Vec3f(-100.f, 0.f, 0.f), Vec3f(0.f, -100.f, 0.f)};

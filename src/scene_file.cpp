@@ -5,6 +5,7 @@
 #include <fstream>
 #include <initializer_list>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 #include <nlohmann/json.hpp>
@@ -89,7 +90,8 @@ Color readColor(const json &value, const std::string &where)
 	return Color(v.x, v.y, v.z);
 }
 
-using MaterialTable = std::map<std::string, Material>;
+/* Material names in the file, mapped to ids in the scene's material table. */
+using MaterialTable = std::map<std::string, MaterialId>;
 
 Material readMaterial(const json &value, const std::string &where)
 {
@@ -113,7 +115,7 @@ Material readMaterial(const json &value, const std::string &where)
 	return Material(color, kd, n);
 }
 
-const Material &lookUpMaterial(const json &name, const MaterialTable &materials, const std::string &where)
+MaterialId lookUpMaterial(const json &name, const MaterialTable &materials, const std::string &where)
 {
 	if (!name.is_string())
 	{
@@ -139,11 +141,11 @@ Vec3f readScale(const json &value, const std::string &where)
 }
 
 /* Builds a mesh from `triangles` (a list of [a, b, c] vertex triples) or `obj` (a file), then scales and translates it. */
-std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &materials, const Material *forcedMaterial, const std::string &baseDir,
+std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &materials, std::optional<MaterialId> forcedMaterial, const std::string &baseDir,
 									   const std::string &where)
 {
 	requireObject(value, where);
-	if (forcedMaterial != nullptr)
+	if (forcedMaterial.has_value())
 	{
 		checkKeys(value, {"type", "emission", "obj", "triangles", "scale", "translate"}, where);
 	}
@@ -152,7 +154,7 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 		checkKeys(value, {"obj", "triangles", "material", "scale", "translate"}, where);
 	}
 
-	const Material &material = forcedMaterial != nullptr ? *forcedMaterial : lookUpMaterial(member(value, "material", where), materials, where + ".material");
+	const MaterialId material = forcedMaterial.has_value() ? *forcedMaterial : lookUpMaterial(member(value, "material", where), materials, where + ".material");
 	const Vec3f scale = value.contains("scale") ? readScale(value["scale"], where + ".scale") : Vec3f(1.f, 1.f, 1.f);
 	const Vec3f translate = value.contains("translate") ? readVec3(value["translate"], where + ".translate") : Vec3f(0.f, 0.f, 0.f);
 	const auto transform = [&](const Vec3f &p) { return p * scale + translate; };
@@ -240,9 +242,9 @@ void readLight(const json &value, Scene &scene, const MaterialTable &materials, 
 	if (type == "area")
 	{
 		// The emitting shape is a mesh; its surface is a plain white diffuse (what a ray that hits the light sees).
-		const Material shapeMaterial(Color(1.f, 1.f, 1.f), 1.f, 1);
+		const MaterialId shapeMaterial = scene.addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f, 1));
 		const Color emission = readColor(member(value, "emission", where), where + ".emission");
-		scene.addLightSource(std::make_unique<AreaLight>(readMesh(value, materials, &shapeMaterial, baseDir, where), emission));
+		scene.addLightSource(std::make_unique<AreaLight>(readMesh(value, materials, shapeMaterial, baseDir, where), emission));
 	}
 	else if (type == "point")
 	{
@@ -278,7 +280,7 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 		requireObject(list, source + ": materials");
 		for (const auto &item : list.items())
 		{
-			materials.emplace(item.key(), readMaterial(item.value(), source + ": materials." + item.key()));
+			materials.emplace(item.key(), loaded.scene->addMaterial(readMaterial(item.value(), source + ": materials." + item.key())));
 		}
 	}
 
@@ -303,7 +305,7 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 		checkKeys(spheres[i], {"center", "radius", "material"}, where);
 		const Vec3f center = readVec3(member(spheres[i], "center", where), where + ".center");
 		const float radius = readNumber(member(spheres[i], "radius", where), where + ".radius");
-		const Material &material = lookUpMaterial(member(spheres[i], "material", where), materials, where + ".material");
+		const MaterialId material = lookUpMaterial(member(spheres[i], "material", where), materials, where + ".material");
 		try
 		{
 			loaded.scene->addSphere(Sphere(center, radius, material));
@@ -318,7 +320,7 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 	for (std::size_t i = 0; i < meshes.size(); ++i)
 	{
 		const std::string where = source + ": meshes[" + std::to_string(i) + "]";
-		loaded.scene->addObject(readMesh(meshes[i], materials, nullptr, baseDir, where));
+		loaded.scene->addObject(readMesh(meshes[i], materials, std::nullopt, baseDir, where));
 	}
 
 	const json &lights = arrayOf("lights");
