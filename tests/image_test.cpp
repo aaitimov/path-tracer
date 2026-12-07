@@ -1,4 +1,7 @@
 #include <doctest/doctest.h>
+#include <string>
+#include <sstream>
+#include <cmath>
 
 #include <atomic>
 #include <memory>
@@ -47,4 +50,54 @@ TEST_CASE("a copied Image is independent of the original")
 	assigned = original;
 	CHECK(assigned.width() == 4);
 	CHECK(assigned.at(2, 1).r == 0.25f);
+}
+
+TEST_CASE("toRgba8 gives gamma-encoded, clamped bytes from the top row down")
+{
+	Image image(2, 2);
+	image.set(0, 0, Color(1.f, 0.f, 0.f));	  // top left: red
+	image.set(1, 0, Color(0.5f, 0.5f, 0.5f)); // top right: mid grey (0.5^(1/2.2) * 255 = 186)
+	image.set(0, 1, Color(2.f, -1.f, std::nanf(""))); // bottom left: out of range
+	image.set(1, 1, Color(0.f, 0.f, 1.f));			  // bottom right: blue
+	std::vector<unsigned char> rgba;
+	toRgba8(image, rgba);
+	REQUIRE(rgba.size() == 16);
+	const unsigned char expected[16] = {255, 0, 0, 255, 186, 186, 186, 255,
+										255, 0, 0, 255, 0,	 0,	  255, 255};
+	for (int i = 0; i < 16; ++i)
+	{
+		CAPTURE(i);
+		CHECK(rgba[i] == expected[i]);
+	}
+}
+
+TEST_CASE("toRgba8 and encodeBmp agree on every pixel")
+{
+	Image image(5, 3); // width 5: the BMP rows are padded
+	for (unsigned y = 0; y < 3; ++y)
+	{
+		for (unsigned x = 0; x < 5; ++x)
+		{
+			image.set(x, y, Color(0.1f * x, 0.3f * y, 0.05f * (x + y)));
+		}
+	}
+	std::ostringstream bmp;
+	encodeBmp(image, bmp);
+	const std::string bytes = bmp.str();
+	std::vector<unsigned char> rgba;
+	toRgba8(image, rgba);
+	const unsigned rowSize = 3 * 5 + (4 - (3 * 5) % 4) % 4;
+	for (unsigned y = 0; y < 3; ++y)
+	{
+		for (unsigned x = 0; x < 5; ++x)
+		{
+			const std::size_t at = 54 + (2 - y) * rowSize + 3 * x; // BMP rows are stored bottom-up
+			const std::size_t i = 4 * (y * 5 + x);
+			CAPTURE(x);
+			CAPTURE(y);
+			CHECK(static_cast<unsigned char>(bytes[at + 2]) == rgba[i]); // BMP stores B, G, R
+			CHECK(static_cast<unsigned char>(bytes[at + 1]) == rgba[i + 1]);
+			CHECK(static_cast<unsigned char>(bytes[at]) == rgba[i + 2]);
+		}
+	}
 }
