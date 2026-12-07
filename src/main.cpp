@@ -2,6 +2,7 @@
 #include <iostream>
 #include <fstream>
 #include <chrono>
+#include <cmath>
 #include <iomanip>
 #include "scene.h"
 #include "renderer.h"
@@ -43,8 +44,9 @@ int main(int argc, char *argv[])
 		std::cout << "Rendering took ";
 		if (seconds >= 60.0)
 		{
-			std::cout << static_cast<long>(seconds) / 60 << " minutes and ";
-			seconds -= static_cast<double>(static_cast<long>(seconds) / 60 * 60);
+			const double minutes = std::floor(seconds / 60.0);
+			std::cout << static_cast<long>(minutes) << " minutes and ";
+			seconds -= minutes * 60.0;
 		}
 		std::cout << std::fixed << std::setprecision(2) << seconds << " seconds." << '\n';
 		std::cout << "Saving image..." << '\n';
