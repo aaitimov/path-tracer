@@ -3,7 +3,7 @@
 #include <cmath>
 #include <memory>
 
-#include "cornell_box.h"
+#include "test_scenes.h"
 #include "random.h"
 #include "renderer.h"
 
@@ -11,9 +11,7 @@ namespace
 {
 std::unique_ptr<Scene> mirrorSpheresScene()
 {
-	auto scene = std::make_unique<Scene>();
-	buildCornellBoxMirrorSpheres(*scene);
-	return scene;
+	return cornellBoxMirrorSpheresScene();
 }
 
 // A ray from the camera position through a point in the scene.

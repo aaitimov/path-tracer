@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 #include "camera.h"
-#include "cornell_box.h"
+#include "test_scenes.h"
 #include "geometry.h"
 
 namespace
