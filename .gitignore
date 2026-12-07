@@ -2,3 +2,7 @@
 build/
 *.bmp
 .cache/
+.DS_Store
+compile_commands.json
+.idea/
+cmake-build-*/
