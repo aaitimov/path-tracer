@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <memory>
 #include "geometry.h"
 #include "objects.h"
@@ -15,8 +16,9 @@ public:
 
 	virtual std::optional<Intersection> getIntersection(const Ray &ray) const = 0;
 
-	/* True if every material id the light refers to is below `count` (the size of a material table). */
-	virtual bool usesMaterialsBelow(MaterialId count) const = 0;
+	/* True if every material id the light refers to is valid for a material table with `materialCount` entries,
+	 * i.e. smaller than `materialCount`. */
+	virtual bool allMaterialIdsValid(std::size_t materialCount) const = 0;
 };
 
 class AreaLight : public Light
@@ -32,7 +34,7 @@ public:
 
 	std::optional<Intersection> getIntersection(const Ray &ray) const override;
 
-	bool usesMaterialsBelow(MaterialId count) const override;
+	bool allMaterialIdsValid(std::size_t materialCount) const override;
 };
 
 class PointLight : public Light
@@ -49,5 +51,5 @@ public:
 
 	std::optional<Intersection> getIntersection(const Ray &ray) const override;
 
-	bool usesMaterialsBelow(MaterialId count) const override;
+	bool allMaterialIdsValid(std::size_t materialCount) const override;
 };

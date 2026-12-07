@@ -44,8 +44,8 @@ TEST_CASE("material registry: triangles may share one material")
 						  .addTriangle(Vec3f(0.f, 0.f, 0.f), Vec3f(1.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), white)
 						  .addTriangle(Vec3f(0.f, 0.f, 1.f), Vec3f(1.f, 0.f, 1.f), Vec3f(0.f, 1.f, 1.f), white)
 						  .build();
-	CHECK(mesh->usesMaterialsBelow(1));
-	CHECK_FALSE(mesh->usesMaterialsBelow(0));
+	CHECK(mesh->allMaterialIdsValid(1));
+	CHECK_FALSE(mesh->allMaterialIdsValid(0));
 }
 
 TEST_CASE("material registry: a mesh, sphere or light that uses a missing material is rejected")

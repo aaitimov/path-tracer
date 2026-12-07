@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -90,8 +91,9 @@ public:
 
 	float area() const;
 
-	/* True if every triangle's material id is below `count` (the size of a material table). */
-	bool usesMaterialsBelow(MaterialId count) const;
+	/* True if every triangle's material id is valid for a material table with `materialCount` entries,
+	 * i.e. smaller than `materialCount`. */
+	bool allMaterialIdsValid(std::size_t materialCount) const;
 };
 
 class TriangleMesh::Builder

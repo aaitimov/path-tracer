@@ -233,7 +233,7 @@ MaterialId Sphere::getMaterial() const
 	return m_material;
 }
 
-bool TriangleMesh::usesMaterialsBelow(MaterialId count) const
+bool TriangleMesh::allMaterialIdsValid(std::size_t materialCount) const
 {
-	return std::all_of(m_triangles.begin(), m_triangles.end(), [count](const Triangle &t) { return t.getMaterial() < count; });
+	return std::all_of(m_triangles.begin(), m_triangles.end(), [materialCount](const Triangle &t) { return t.getMaterial() < materialCount; });
 }

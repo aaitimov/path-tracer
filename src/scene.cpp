@@ -12,7 +12,7 @@ MaterialId Scene::addMaterial(const Material &material)
 
 void Scene::addObject(std::unique_ptr<TriangleMesh> objectPtr)
 {
-	if (!objectPtr->usesMaterialsBelow(static_cast<MaterialId>(m_materials.size())))
+	if (!objectPtr->allMaterialIdsValid(m_materials.size()))
 	{
 		throw std::invalid_argument("A mesh uses a material that is not in the scene");
 	}
@@ -30,7 +30,7 @@ void Scene::addSphere(const Sphere &sphere)
 
 int Scene::addLightSource(std::unique_ptr<Light> lightSourcePtr)
 {
-	if (!lightSourcePtr->usesMaterialsBelow(static_cast<MaterialId>(m_materials.size())))
+	if (!lightSourcePtr->allMaterialIdsValid(m_materials.size()))
 	{
 		throw std::invalid_argument("A light uses a material that is not in the scene");
 	}
