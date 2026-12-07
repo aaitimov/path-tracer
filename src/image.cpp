@@ -1,7 +1,10 @@
 #include "image.h"
+#include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <thread>
+#include <vector>
 
 Image::Image(unsigned width, unsigned height) : m_width(width), m_height(height)
 {
@@ -35,47 +38,33 @@ unsigned Image::getHeight() const
 
 void Image::forEach(std::function<void(unsigned, unsigned)> callback) const
 {
-	std::thread t1([&] {
-		for (unsigned y = 0; y < m_height / 4; y++)
+	// One worker per hardware thread, each taking the next unrendered row from a shared counter. Rows
+	// differ a lot in cost, so fixed bands left some threads idle while others were still working.
+	// Callers that need reproducible output must not depend on which thread gets which pixel.
+	const unsigned workers = std::max(1u, std::min(std::thread::hardware_concurrency(), m_height));
+	std::atomic<unsigned> nextRow{0};
+
+	auto work = [&] {
+		for (unsigned y = nextRow++; y < m_height; y = nextRow++)
 		{
 			for (unsigned x = 0; x < m_width; x++)
 			{
 				callback(x, y);
 			}
 		}
-	});
-	std::thread t2([&] {
-		for (unsigned y = m_height / 4; y < m_height / 2; y++)
-		{
-			for (unsigned x = 0; x < m_width; x++)
-			{
-				callback(x, y);
-			}
-		}
-	});
-	std::thread t3([&] {
-		for (unsigned y = m_height / 2; y < m_height * 3 / 4; y++)
-		{
-			for (unsigned x = 0; x < m_width; x++)
-			{
-				callback(x, y);
-			}
-		}
-	});
-	std::thread t4([&] {
-		for (unsigned y = m_height * 3 / 4; y < m_height; y++)
-		{
-			for (unsigned x = 0; x < m_width; x++)
-			{
-				callback(x, y);
-			}
-		}
-	});
-	t1.join();
-	t2.join();
-	t3.join();
-	t4.join();
-	// Thread Pool init with number of cores in cpu and a task queue. add tasks that execute callback for each pixel
+	};
+
+	std::vector<std::thread> threads;
+	threads.reserve(workers - 1);
+	for (unsigned i = 1; i < workers; i++)
+	{
+		threads.emplace_back(work);
+	}
+	work(); // the calling thread works too
+	for (std::thread &t : threads)
+	{
+		t.join();
+	}
 }
 
 inline unsigned char colorComponentToByte(float color, float gamma = 2.2f)
