@@ -69,11 +69,11 @@ The same room with the short box replaced by two perfect mirror spheres (`--scen
 | --- | --- |
 | ![Cornell box with two mirror spheres, 10 samples per pixel](docs/images/cornell-mirror-spheres-10spp.png) | ![Cornell box with two mirror spheres, 1000 samples per pixel](docs/images/cornell-mirror-spheres-1000spp.png) |
 
-The teapot scene (`scenes/cornell-teapot.json`, 6320 triangles from `scenes/teapot.obj`) is the many-triangle test case. Without an acceleration structure it is slow: 400x400 at 64 samples per pixel took 6 minutes 11 seconds (44 CPU minutes) on an M1, so try it with `-s 4` first. `scripts/make_teapot.py` regenerates the mesh from the Newell patch data.
+The teapot scene (`scenes/cornell-teapot.json`, 6320 triangles from `scenes/teapot.obj`) is the many-triangle test case: 400x400 at 64 samples per pixel takes about 3 seconds on an M1. Before the BVH (testing every ray against every triangle) the same image took 6 minutes 11 seconds, and the two images are byte-identical. `scripts/make_teapot.py` regenerates the mesh from the Newell patch data.
 
 ## Current state
 
-- Triangle meshes and analytic spheres, brute-force intersection (no BVH yet)
+- Triangle meshes (each with a bounding volume hierarchy, built with the surface area heuristic) and analytic spheres
 - Diffuse and perfect-mirror materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
 - No multiple importance sampling (next-event estimation only)
 - Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; the Cornell box scenes and the teapot are files in `scenes/` (image size is a command-line option)

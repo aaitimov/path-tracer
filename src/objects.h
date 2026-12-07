@@ -3,6 +3,7 @@
 #include <memory>
 #include <optional>
 #include <vector>
+#include "bvh.h"
 #include "material.h"
 #include "geometry.h"
 
@@ -34,6 +35,10 @@ public:
 	float area() const;
 
 	Point3f samplePoint(Normal3f &normal) const;
+
+	/* The triangle's bounding box, grown enough to contain every point intersect() can report as
+	 * a hit (it accepts rays that pass a hair outside an edge). */
+	Aabb bounds() const;
 };
 
 struct Intersection
@@ -77,6 +82,7 @@ class TriangleMesh
 {
 private:
 	std::vector<Triangle> m_triangles;
+	Bvh m_bvh;			// over m_triangles, built once by the builder
 	float m_area = 0.f; // sum of the triangle areas, kept up to date by the builder
 	TriangleMesh() {}
 

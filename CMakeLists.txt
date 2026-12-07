@@ -62,6 +62,7 @@ FetchContent_MakeAvailable(nlohmann_json)
 # Core renderer logic, built as a static library (the executable links it now;
 # tests will link it once they are added).
 add_library(pathtracer_core STATIC
+  src/bvh.cpp
   src/camera.cpp
   src/cli.cpp
   src/color.cpp
