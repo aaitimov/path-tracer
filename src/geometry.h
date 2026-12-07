@@ -7,7 +7,12 @@
 #endif
 #include <glm/glm.hpp>
 
-using Vec3f = glm::vec3;
+using Vec3f = glm::vec3; // a direction, an offset or any other 3-vector
+
+// The same type under names that say what a value means. The compiler does not tell them apart; they are
+// there so that a signature like Sphere(Point3f center, ...) documents its arguments.
+using Point3f = Vec3f;	// a position
+using Normal3f = Vec3f; // a surface normal (unit length)
 
 /* pi and 1/pi as doubles (M_PI and M_1_PI are POSIX, not standard C++). Expressions that mix them with floats
  * are evaluated in double, as before, so renders stay bit-identical. */
@@ -27,11 +32,11 @@ inline float lengthSquared(const Vec3f &v)
 
 struct Ray
 {
-	Vec3f origin;
+	Point3f origin;
 	Vec3f direction;
 
 	Ray() {}
 
-	Ray(const Vec3f &origin, const Vec3f &direction)
+	Ray(const Point3f &origin, const Vec3f &direction)
 		: origin(origin), direction(glm::normalize(direction)) {}
 };

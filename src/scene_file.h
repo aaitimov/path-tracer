@@ -8,8 +8,8 @@
 /* The camera as written in a scene file. The image size is chosen at render time, so it is not part of it. */
 struct CameraSettings
 {
-	Vec3f position;
-	Vec3f target;
+	Point3f position;
+	Point3f target;
 	Vec3f up{0.f, 1.f, 0.f};
 	float fov = 40.f; /* vertical field of view in degrees */
 

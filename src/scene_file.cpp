@@ -156,7 +156,7 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 	const MaterialId material = forcedMaterial.has_value() ? *forcedMaterial : lookUpMaterial(member(value, "material", where), materials, where + ".material");
 	const Vec3f scale = value.contains("scale") ? readScale(value["scale"], where + ".scale") : Vec3f(1.f, 1.f, 1.f);
 	const Vec3f translate = value.contains("translate") ? readVec3(value["translate"], where + ".translate") : Vec3f(0.f, 0.f, 0.f);
-	const auto transform = [&](const Vec3f &p) { return p * scale + translate; };
+	const auto transform = [&](const Point3f &p) { return p * scale + translate; };
 
 	if (value.contains("obj") == value.contains("triangles"))
 	{
@@ -193,9 +193,9 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 			{
 				fail(at, "expected 3 vertices");
 			}
-			const Vec3f a = readVec3(triangles[i][0], at + "[0]");
-			const Vec3f b = readVec3(triangles[i][1], at + "[1]");
-			const Vec3f c = readVec3(triangles[i][2], at + "[2]");
+			const Point3f a = readVec3(triangles[i][0], at + "[0]");
+			const Point3f b = readVec3(triangles[i][1], at + "[1]");
+			const Point3f c = readVec3(triangles[i][2], at + "[2]");
 			builder.addTriangle(transform(a), transform(b), transform(c), material);
 		}
 		triangleCount = triangles.size();
@@ -248,7 +248,7 @@ void readLight(const json &value, Scene &scene, const MaterialTable &materials, 
 	else if (type == "point")
 	{
 		checkKeys(value, {"type", "position", "color", "intensity"}, where);
-		const Vec3f position = readVec3(member(value, "position", where), where + ".position");
+		const Point3f position = readVec3(member(value, "position", where), where + ".position");
 		const Color color = value.contains("color") ? readColor(value["color"], where + ".color") : Color(1.f, 1.f, 1.f);
 		const float intensity = readNumber(member(value, "intensity", where), where + ".intensity");
 		if (!(intensity > 0.f))
@@ -302,7 +302,7 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 		const std::string where = source + ": spheres[" + std::to_string(i) + "]";
 		requireObject(spheres[i], where);
 		checkKeys(spheres[i], {"center", "radius", "material"}, where);
-		const Vec3f center = readVec3(member(spheres[i], "center", where), where + ".center");
+		const Point3f center = readVec3(member(spheres[i], "center", where), where + ".center");
 		const float radius = readNumber(member(spheres[i], "radius", where), where + ".radius");
 		const MaterialId material = lookUpMaterial(member(spheres[i], "material", where), materials, where + ".material");
 		try

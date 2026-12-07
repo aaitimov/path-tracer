@@ -12,7 +12,7 @@ class Light
 public:
 	virtual ~Light() = default;
 
-	virtual Color sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &normal, float &pdf, Ray &lightRay) const = 0;
+	virtual Color sampleEmission(const Scene &scene, const Point3f &surfacePoint, const Normal3f &normal, float &pdf, Ray &lightRay) const = 0;
 
 	virtual std::optional<Intersection> intersect(const Ray &ray) const = 0;
 
@@ -30,7 +30,7 @@ private:
 public:
 	AreaLight(std::unique_ptr<TriangleMesh> shape, const Color &emissiveColor);
 
-	Color sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const override;
+	Color sampleEmission(const Scene &scene, const Point3f &surfacePoint, const Normal3f &surfaceNormal, float &pdf, Ray &lightRay) const override;
 
 	std::optional<Intersection> intersect(const Ray &ray) const override;
 
@@ -40,14 +40,14 @@ public:
 class PointLight : public Light
 {
 private:
-	Vec3f m_point;
+	Point3f m_point;
 	Color m_emissiveColor;
 	float m_intensity;
 
 public:
-	PointLight(const Vec3f &point, const Color &emissiveColor, float intensity);
+	PointLight(const Point3f &point, const Color &emissiveColor, float intensity);
 
-	Color sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const override;
+	Color sampleEmission(const Scene &scene, const Point3f &surfacePoint, const Normal3f &surfaceNormal, float &pdf, Ray &lightRay) const override;
 
 	std::optional<Intersection> intersect(const Ray &ray) const override;
 

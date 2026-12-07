@@ -77,7 +77,7 @@ namespace
 constexpr float kShadowEpsilon = 1e-3f;
 } // namespace
 
-bool Scene::isPointVisible(const Vec3f &pointFrom, const Vec3f &point) const
+bool Scene::isPointVisible(const Point3f &pointFrom, const Point3f &point) const
 {
 	Vec3f toPoint = point - pointFrom;
 	float distance = glm::length(toPoint);

@@ -5,10 +5,10 @@ AreaLight::AreaLight(std::unique_ptr<TriangleMesh> shape, const Color &emissiveC
 {
 }
 
-Color AreaLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const
+Color AreaLight::sampleEmission(const Scene &scene, const Point3f &surfacePoint, const Normal3f &surfaceNormal, float &pdf, Ray &lightRay) const
 {
-	Vec3f lightNormal;
-	Vec3f pointSample = m_shape->samplePoint(lightNormal);
+	Normal3f lightNormal;
+	Point3f pointSample = m_shape->samplePoint(lightNormal);
 	lightRay = Ray(surfacePoint, normalize(pointSample - surfacePoint));
 
 	// The light emits only on the side its normal faces; edge-on samples (cos = 0) are discarded too,
@@ -43,12 +43,12 @@ bool AreaLight::allMaterialIdsValid(std::size_t materialCount) const
 	return m_shape->allMaterialIdsValid(materialCount);
 }
 
-PointLight::PointLight(const Vec3f &point, const Color &emissiveColor, float intensity)
+PointLight::PointLight(const Point3f &point, const Color &emissiveColor, float intensity)
 	: m_point(point), m_emissiveColor(emissiveColor), m_intensity(intensity)
 {
 }
 
-Color PointLight::sampleEmission(const Scene &scene, const Vec3f &surfacePoint, const Vec3f &surfaceNormal, float &pdf, Ray &lightRay) const
+Color PointLight::sampleEmission(const Scene &scene, const Point3f &surfacePoint, const Normal3f &surfaceNormal, float &pdf, Ray &lightRay) const
 {
 	pdf = 1.f;
 	lightRay = Ray(surfacePoint, m_point - surfacePoint);

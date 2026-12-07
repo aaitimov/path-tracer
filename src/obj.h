@@ -8,7 +8,7 @@
 /* The geometry of a Wavefront OBJ file: shared vertex positions and triangles indexing into them. */
 struct ObjData
 {
-	std::vector<Vec3f> positions;
+	std::vector<Point3f> positions;
 	std::vector<std::array<unsigned, 3>> triangles;
 };
 

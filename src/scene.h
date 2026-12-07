@@ -44,5 +44,5 @@ public:
 
 	unsigned numberOfLights() const;
 
-	bool isPointVisible(const Vec3f &pointFrom, const Vec3f &point) const;
+	bool isPointVisible(const Point3f &pointFrom, const Point3f &point) const;
 };

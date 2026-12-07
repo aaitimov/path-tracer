@@ -2,7 +2,7 @@
 #include <cmath>
 #include <stdexcept>
 
-Camera::Camera(Vec3f position, Vec3f target, Vec3f up, float fov, unsigned width, unsigned height)
+Camera::Camera(Point3f position, Point3f target, Vec3f up, float fov, unsigned width, unsigned height)
 	: m_position(position), m_fov(fov), m_width(width), m_height(height)
 {
 	m_aspectRatio = 1.0f * m_width / m_height;

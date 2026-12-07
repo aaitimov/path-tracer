@@ -19,7 +19,7 @@ constexpr float kParallelEpsilon = 1e-6f;
 constexpr float kEdgeEpsilon = 1e-5f;
 } // namespace
 
-Triangle::Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, MaterialId material)
+Triangle::Triangle(const Point3f &a, const Point3f &b, const Point3f &c, MaterialId material)
 	: m_a(a), m_b(b), m_c(c), m_material(material)
 {
 	m_e1 = b - a;
@@ -74,7 +74,7 @@ std::optional<Intersection> Triangle::intersect(const Ray &ray) const
 	{
 		// Orient the normal towards the incoming ray so that shading and bounce directions are always
 		// on the side the ray arrived from, whatever the triangle's winding.
-		const Vec3f normal = dot(m_normal, ray.direction) < 0.f ? m_normal : -m_normal;
+		const Normal3f normal = dot(m_normal, ray.direction) < 0.f ? m_normal : -m_normal;
 		return std::optional<Intersection>(Intersection(tRay, m_material, normal));
 	}
 	else
@@ -83,7 +83,7 @@ std::optional<Intersection> Triangle::intersect(const Ray &ray) const
 	}
 }
 
-const Vec3f &Triangle::normal() const
+const Normal3f &Triangle::normal() const
 {
 	return m_normal;
 }
@@ -98,7 +98,7 @@ float Triangle::area() const
 	return glm::length(cross(m_e1, m_e2)) * 0.5f;
 }
 
-Vec3f Triangle::samplePoint(Vec3f &normal) const
+Point3f Triangle::samplePoint(Normal3f &normal) const
 {
 	normal = m_normal;
 
@@ -112,7 +112,7 @@ Vec3f Triangle::samplePoint(Vec3f &normal) const
 	return m_a + m_e1 * r1 + m_e2 * r2;
 }
 
-TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Vec3f &v1, const Vec3f &v2, const Vec3f &v3, MaterialId material)
+TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Point3f &v1, const Point3f &v2, const Point3f &v3, MaterialId material)
 {
 	m_mesh->m_triangles.emplace_back(v1, v2, v3, material);
 	m_mesh->m_area += m_mesh->m_triangles.back().area();
@@ -151,7 +151,7 @@ bool TriangleMesh::occluded(const Ray &r, float tMin, float tMax) const
 	return false;
 }
 
-Vec3f TriangleMesh::samplePoint(Vec3f &normal) const
+Point3f TriangleMesh::samplePoint(Normal3f &normal) const
 {
 	const Triangle &face = m_triangles[rng::nextInt(0, m_triangles.size() - 1)];
 	return face.samplePoint(normal);
@@ -162,7 +162,7 @@ float TriangleMesh::area() const
 	return m_area;
 }
 
-Sphere::Sphere(const Vec3f &center, float radius, MaterialId material)
+Sphere::Sphere(const Point3f &center, float radius, MaterialId material)
 	: m_center(center), m_radius(radius), m_material(material)
 {
 	if (!(radius > 0.f) || !std::isfinite(radius))
@@ -174,7 +174,7 @@ Sphere::Sphere(const Vec3f &center, float radius, MaterialId material)
 namespace
 {
 /* Solves |origin + t * direction - center| = radius for a unit direction. False if the ray's line misses. */
-bool sphereRoots(const Ray &ray, const Vec3f &center, float radius, float &t0, float &t1)
+bool sphereRoots(const Ray &ray, const Point3f &center, float radius, float &t0, float &t1)
 {
 	const Vec3f oc = ray.origin - center;
 	const float b = dot(oc, ray.direction);
@@ -204,7 +204,7 @@ std::optional<Intersection> Sphere::intersect(const Ray &ray) const
 		return std::nullopt;
 	}
 
-	Vec3f normal = (ray.origin + ray.direction * t - m_center) / m_radius;
+	Normal3f normal = (ray.origin + ray.direction * t - m_center) / m_radius;
 	// Face the incoming ray, as the triangles do (matters for rays that start inside).
 	if (dot(normal, ray.direction) > 0.f)
 	{
