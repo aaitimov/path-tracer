@@ -91,7 +91,8 @@ TEST_CASE("BMP encoding: header, size, bottom-up BGR rows with gamma")
 	encodeBmp(image, out);
 	const std::string bytes = out.str();
 
-	// 14 byte file header + 40 byte info header + 4*2 pixels * 3 bytes (rows are multiples of 4 bytes).
+	// 14 byte file header + 40 byte info header + 4*2 pixels * 3 bytes (rows are multiples of 4
+	// bytes).
 	REQUIRE(bytes.size() == 14 + 40 + 24);
 	CHECK(bytes[0] == 'B');
 	CHECK(bytes[1] == 'M');
@@ -104,7 +105,9 @@ TEST_CASE("BMP encoding: header, size, bottom-up BGR rows with gamma")
 	CHECK(static_cast<unsigned char>(bytes[22]) == 2);	// height
 	CHECK(static_cast<unsigned char>(bytes[28]) == 24); // bits per pixel
 
-	auto px = [&](int row, int x, int channel) { return static_cast<unsigned char>(bytes[54 + row * 12 + x * 3 + channel]); };
+	auto px = [&](int row, int x, int channel) {
+		return static_cast<unsigned char>(bytes[54 + row * 12 + x * 3 + channel]);
+	};
 	// Stored row 0 is image row y = 1 (bottom-up), channels are B, G, R.
 	CHECK(px(0, 0, 0) == 0);
 	CHECK(px(0, 0, 1) == 0);
@@ -123,7 +126,10 @@ TEST_CASE("scene visibility: an occluder between two points blocks them")
 {
 	auto scene = std::make_unique<Scene>();
 	const MaterialId m = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
-	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-5.f, -5.f, 0.f), Vec3f(5.f, -5.f, 0.f), Vec3f(0.f, 5.f, 0.f), m).build());
+	scene->addObject(
+		TriangleMesh::Builder()
+			.addTriangle(Vec3f(-5.f, -5.f, 0.f), Vec3f(5.f, -5.f, 0.f), Vec3f(0.f, 5.f, 0.f), m)
+			.build());
 
 	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(1.f, 0.2f, 1.f)));
 	// Target in front of the occluder is visible.
@@ -134,8 +140,14 @@ TEST_CASE("scene intersection returns the nearest object")
 {
 	auto scene = std::make_unique<Scene>();
 	const MaterialId m = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
-	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-5.f, -5.f, 2.f), Vec3f(5.f, -5.f, 2.f), Vec3f(0.f, 5.f, 2.f), m).build());
-	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-5.f, -5.f, 1.f), Vec3f(5.f, -5.f, 1.f), Vec3f(0.f, 5.f, 1.f), m).build());
+	scene->addObject(
+		TriangleMesh::Builder()
+			.addTriangle(Vec3f(-5.f, -5.f, 2.f), Vec3f(5.f, -5.f, 2.f), Vec3f(0.f, 5.f, 2.f), m)
+			.build());
+	scene->addObject(
+		TriangleMesh::Builder()
+			.addTriangle(Vec3f(-5.f, -5.f, 1.f), Vec3f(5.f, -5.f, 1.f), Vec3f(0.f, 5.f, 1.f), m)
+			.build());
 
 	auto hit = scene->intersect(Ray(Vec3f(0.f, 0.f, -1.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(hit.has_value());
@@ -150,7 +162,10 @@ std::unique_ptr<Scene> sceneWithWallAtZeroPlane()
 {
 	auto scene = std::make_unique<Scene>();
 	const MaterialId m = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
-	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, 0.f), Vec3f(50.f, -50.f, 0.f), Vec3f(0.f, 50.f, 0.f), m).build());
+	scene->addObject(TriangleMesh::Builder()
+						 .addTriangle(Vec3f(-50.f, -50.f, 0.f), Vec3f(50.f, -50.f, 0.f),
+									  Vec3f(0.f, 50.f, 0.f), m)
+						 .build());
 	return scene;
 }
 } // namespace
@@ -197,9 +212,12 @@ TEST_CASE("an occluder behind the surface-start point is found, not hidden by th
 {
 	const MaterialId m = 0; // the white material of sceneWithWallAtZeroPlane
 	auto scene = sceneWithWallAtZeroPlane();
-	// A second, higher wall at z = 2. The ray starts on the z = 0 wall, so the nearest hit may be that
-	// wall itself; the occluder at z = 2 must still block.
-	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, 2.f), Vec3f(50.f, -50.f, 2.f), Vec3f(0.f, 50.f, 2.f), m).build());
+	// A second, higher wall at z = 2. The ray starts on the z = 0 wall, so the nearest hit may be
+	// that wall itself; the occluder at z = 2 must still block.
+	scene->addObject(TriangleMesh::Builder()
+						 .addTriangle(Vec3f(-50.f, -50.f, 2.f), Vec3f(50.f, -50.f, 2.f),
+									  Vec3f(0.f, 50.f, 2.f), m)
+						 .build());
 	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, 0.f), Vec3f(0.2f, 0.2f, 5.f)));
 }
 
@@ -207,14 +225,18 @@ TEST_CASE("a thin occluder just short of the target still blocks")
 {
 	const MaterialId m = 0; // the white material of sceneWithWallAtZeroPlane
 	auto scene = sceneWithWallAtZeroPlane();
-	scene->addObject(TriangleMesh::Builder().addTriangle(Vec3f(-50.f, -50.f, -0.01f), Vec3f(50.f, -50.f, -0.01f), Vec3f(0.f, 50.f, -0.01f), m).build());
+	scene->addObject(TriangleMesh::Builder()
+						 .addTriangle(Vec3f(-50.f, -50.f, -0.01f), Vec3f(50.f, -50.f, -0.01f),
+									  Vec3f(0.f, 50.f, -0.01f), m)
+						 .build());
 	// Target on the z = 0 wall; the slab at z = -0.01 is 1% of the way short of it and must block.
 	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(0.2f, 0.2f, 0.f)));
 }
 
 TEST_CASE("BMP rows are padded to 4 bytes when width * 3 is not a multiple of 4")
 {
-	// Includes widths whose rows need no padding (4, 8) to catch over-padding, and one past 255 bytes.
+	// Includes widths whose rows need no padding (4, 8) to catch over-padding, and one past 255
+	// bytes.
 	const unsigned widths[] = {1, 2, 3, 4, 5, 7, 8, 50, 101};
 	for (unsigned width : widths)
 	{
@@ -225,7 +247,8 @@ TEST_CASE("BMP rows are padded to 4 bytes when width * 3 is not a multiple of 4"
 			for (unsigned x = 0; x < width; x++)
 			{
 				// A distinct, gamma-safe value per pixel: 0 or 1 per channel.
-				image.set(x, y, Color((x + y) % 2 ? 1.f : 0.f, x % 2 ? 1.f : 0.f, y % 2 ? 1.f : 0.f));
+				image.set(x, y,
+						  Color((x + y) % 2 ? 1.f : 0.f, x % 2 ? 1.f : 0.f, y % 2 ? 1.f : 0.f));
 			}
 		}
 
@@ -236,10 +259,15 @@ TEST_CASE("BMP rows are padded to 4 bytes when width * 3 is not a multiple of 4"
 		const unsigned stride = (width * 3 + 3) / 4 * 4;
 		CAPTURE(width);
 		REQUIRE(bytes.size() == 54 + stride * height);
-		const unsigned declaredSize = static_cast<unsigned char>(bytes[2]) | static_cast<unsigned char>(bytes[3]) << 8 | static_cast<unsigned char>(bytes[4]) << 16 | static_cast<unsigned>(static_cast<unsigned char>(bytes[5])) << 24;
+		const unsigned declaredSize =
+			static_cast<unsigned char>(bytes[2]) | static_cast<unsigned char>(bytes[3]) << 8 |
+			static_cast<unsigned char>(bytes[4]) << 16 |
+			static_cast<unsigned>(static_cast<unsigned char>(bytes[5])) << 24;
 		CHECK(declaredSize == bytes.size());
 
-		auto at = [&](unsigned row, unsigned offset) { return static_cast<unsigned char>(bytes[54 + row * stride + offset]); };
+		auto at = [&](unsigned row, unsigned offset) {
+			return static_cast<unsigned char>(bytes[54 + row * stride + offset]);
+		};
 		for (unsigned row = 0; row < height; row++)
 		{
 			const unsigned y = height - 1 - row; // rows are stored bottom-up
@@ -259,7 +287,8 @@ TEST_CASE("BMP rows are padded to 4 bytes when width * 3 is not a multiple of 4"
 
 TEST_CASE("clamp maps NaN and out-of-range values into [0, 1]")
 {
-	Color c(std::nanf(""), -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity());
+	Color c(std::nanf(""), -std::numeric_limits<float>::infinity(),
+			std::numeric_limits<float>::infinity());
 	c.clamp();
 	CHECK(c.r == 0.f);
 	CHECK(c.g == 0.f);
@@ -287,8 +316,8 @@ TEST_CASE("BMP bytes are rounded, not truncated, and NaN pixels are written as b
 TEST_CASE("random floats from bits start at min and never reach max")
 {
 	const std::uint64_t allOnes = ~std::uint64_t(0);
-	// The old nextFloat used std::uniform_real_distribution<float>, which may round up to exactly max.
-	// A path tracer that tests `nextFloat() < ks` with ks = 1 then takes the wrong branch.
+	// The old nextFloat used std::uniform_real_distribution<float>, which may round up to exactly
+	// max. A path tracer that tests `nextFloat() < ks` with ks = 1 then takes the wrong branch.
 	CHECK(rng::floatFromBits(0, 0.f, 1.f) == 0.f);
 	CHECK(rng::floatFromBits(allOnes, 0.f, 1.f) < 1.f);
 	CHECK(rng::floatFromBits(allOnes, 0.f, 1.f) > 0.9999f);

@@ -71,9 +71,9 @@ std::optional<Intersection> Scene::intersect(const Ray &r) const
 
 namespace
 {
-// Occluders closer than this to either end of the segment are ignored. At the target end a point lying
-// on a surface (a sample on a ceiling light that is coplanar with other geometry) is not shadowed by
-// it; at the start it keeps the surface the ray leaves from from shadowing itself.
+// Occluders closer than this to either end of the segment are ignored. At the target end a point
+// lying on a surface (a sample on a ceiling light that is coplanar with other geometry) is not
+// shadowed by it; at the start it keeps the surface the ray leaves from from shadowing itself.
 constexpr float kShadowEpsilon = 1e-3f;
 } // namespace
 

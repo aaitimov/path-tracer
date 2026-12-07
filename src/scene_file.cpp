@@ -45,11 +45,13 @@ void requireObject(const json &value, const std::string &where)
 }
 
 /* Rejects keys that are not in `allowed`, so a typo is an error and not silently ignored. */
-void checkKeys(const json &object, std::initializer_list<const char *> allowed, const std::string &where)
+void checkKeys(const json &object, std::initializer_list<const char *> allowed,
+			   const std::string &where)
 {
 	for (const auto &item : object.items())
 	{
-		if (std::none_of(allowed.begin(), allowed.end(), [&](const char *key) { return item.key() == key; }))
+		if (std::none_of(allowed.begin(), allowed.end(),
+						 [&](const char *key) { return item.key() == key; }))
 		{
 			fail(where, "unknown key \"" + item.key() + "\"");
 		}
@@ -76,7 +78,8 @@ Vec3f readVec3(const json &value, const std::string &where)
 	{
 		fail(where, "expected an array of 3 numbers");
 	}
-	return Vec3f(readNumber(value[0], where + "[0]"), readNumber(value[1], where + "[1]"), readNumber(value[2], where + "[2]"));
+	return Vec3f(readNumber(value[0], where + "[0]"), readNumber(value[1], where + "[1]"),
+				 readNumber(value[2], where + "[2]"));
 }
 
 Color readColor(const json &value, const std::string &where)
@@ -105,7 +108,8 @@ Material readMaterial(const json &value, const std::string &where)
 	return Material(color, kd);
 }
 
-MaterialId lookUpMaterial(const json &name, const MaterialTable &materials, const std::string &where)
+MaterialId lookUpMaterial(const json &name, const MaterialTable &materials,
+						  const std::string &where)
 {
 	if (!name.is_string())
 	{
@@ -131,12 +135,14 @@ Vec3f readScale(const json &value, const std::string &where)
 }
 
 /*
- * Builds a mesh from `triangles` (a list of [a, b, c] vertex triples) or `obj` (a file), then scales and translates it.
- * Material: inline triangles use `material`. An OBJ's faces use the scene material that `materials` maps their `usemtl`
- * name to; faces with no name, or a name that is not mapped, use `material` if there is one, and are an error if not.
+ * Builds a mesh from `triangles` (a list of [a, b, c] vertex triples) or `obj` (a file), then
+ * scales and translates it. Material: inline triangles use `material`. An OBJ's faces use the scene
+ * material that `materials` maps their `usemtl` name to; faces with no name, or a name that is not
+ * mapped, use `material` if there is one, and are an error if not.
  */
-std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &materials, std::optional<MaterialId> forcedMaterial, const std::string &baseDir,
-									   const std::string &where)
+std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &materials,
+									   std::optional<MaterialId> forcedMaterial,
+									   const std::string &baseDir, const std::string &where)
 {
 	requireObject(value, where);
 	if (forcedMaterial.has_value())
@@ -145,7 +151,8 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 	}
 	else
 	{
-		checkKeys(value, {"obj", "triangles", "material", "materials", "scale", "translate"}, where);
+		checkKeys(value, {"obj", "triangles", "material", "materials", "scale", "translate"},
+				  where);
 	}
 
 	std::optional<MaterialId> defaultMaterial = forcedMaterial;
@@ -158,16 +165,21 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 	{
 		if (!value.contains("obj"))
 		{
-			fail(where + ".materials", "only a mesh from an \"obj\" file has material names to map");
+			fail(where + ".materials",
+				 "only a mesh from an \"obj\" file has material names to map");
 		}
 		requireObject(value["materials"], where + ".materials");
 		for (const auto &item : value["materials"].items())
 		{
-			objMaterials.emplace(item.key(), lookUpMaterial(item.value(), materials, where + ".materials." + item.key()));
+			objMaterials.emplace(item.key(), lookUpMaterial(item.value(), materials,
+															where + ".materials." + item.key()));
 		}
 	}
-	const Vec3f scale = value.contains("scale") ? readScale(value["scale"], where + ".scale") : Vec3f(1.f, 1.f, 1.f);
-	const Vec3f translate = value.contains("translate") ? readVec3(value["translate"], where + ".translate") : Vec3f(0.f, 0.f, 0.f);
+	const Vec3f scale = value.contains("scale") ? readScale(value["scale"], where + ".scale")
+												: Vec3f(1.f, 1.f, 1.f);
+	const Vec3f translate = value.contains("translate")
+								? readVec3(value["translate"], where + ".translate")
+								: Vec3f(0.f, 0.f, 0.f);
 	const auto transform = [&](const Point3f &p) { return p * scale + translate; };
 
 	if (value.contains("obj") == value.contains("triangles"))
@@ -183,18 +195,22 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 		{
 			fail(where + ".obj", "expected a file path");
 		}
-		const std::filesystem::path path = std::filesystem::path(baseDir) / value["obj"].get<std::string>();
+		const std::filesystem::path path =
+			std::filesystem::path(baseDir) / value["obj"].get<std::string>();
 		const ObjData obj = loadObjFile(path.string());
 		for (const auto &entry : objMaterials)
 		{
-			if (std::find(obj.materialNames.begin(), obj.materialNames.end(), entry.first) == obj.materialNames.end())
+			if (std::find(obj.materialNames.begin(), obj.materialNames.end(), entry.first) ==
+				obj.materialNames.end())
 			{
 				std::string known;
 				for (const std::string &name : obj.materialNames)
 				{
 					known += (known.empty() ? "" : ", ") + name;
 				}
-				fail(where + ".materials", "the OBJ has no material named \"" + entry.first + "\" (it uses: " + (known.empty() ? "none" : known) + ")");
+				fail(where + ".materials", "the OBJ has no material named \"" + entry.first +
+											   "\" (it uses: " + (known.empty() ? "none" : known) +
+											   ")");
 			}
 		}
 		for (std::size_t i = 0; i < obj.triangles.size(); ++i)
@@ -203,29 +219,37 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 			const int named = obj.triangleMaterials[i];
 			if (named != ObjData::kNoMaterial)
 			{
-				const auto mapped = objMaterials.find(obj.materialNames[static_cast<std::size_t>(named)]);
+				const auto mapped =
+					objMaterials.find(obj.materialNames[static_cast<std::size_t>(named)]);
 				if (mapped != objMaterials.end())
 				{
 					id = mapped->second;
 				}
 				else if (!id.has_value())
 				{
-					fail(where, "the OBJ material \"" + obj.materialNames[static_cast<std::size_t>(named)] +
-									"\" is not in \"materials\", and the mesh has no default \"material\"");
+					fail(
+						where,
+						"the OBJ material \"" + obj.materialNames[static_cast<std::size_t>(named)] +
+							"\" is not in \"materials\", and the mesh has no default \"material\"");
 				}
 			}
 			else if (!id.has_value())
 			{
-				fail(where, "the OBJ has faces before any usemtl, and the mesh has no default \"material\"");
+				fail(where, "the OBJ has faces before any usemtl, and the mesh has no default "
+							"\"material\"");
 			}
 			const auto &t = obj.triangles[i];
-			builder.addTriangle(transform(obj.positions[t[0]]), transform(obj.positions[t[1]]), transform(obj.positions[t[2]]), *id);
+			builder.addTriangle(transform(obj.positions[t[0]]), transform(obj.positions[t[1]]),
+								transform(obj.positions[t[2]]), *id);
 		}
 		triangleCount = obj.triangles.size();
 	}
 	else
 	{
-		const MaterialId material = defaultMaterial.has_value() ? *defaultMaterial : lookUpMaterial(member(value, "material", where), materials, where + ".material");
+		const MaterialId material =
+			defaultMaterial.has_value()
+				? *defaultMaterial
+				: lookUpMaterial(member(value, "material", where), materials, where + ".material");
 		const json &triangles = value["triangles"];
 		if (!triangles.is_array())
 		{
@@ -274,7 +298,8 @@ void readCamera(const json &value, CameraSettings &camera, const std::string &wh
 	camera.makeCamera(1, 1);
 }
 
-void readLight(const json &value, Scene &scene, const MaterialTable &materials, const std::string &baseDir, const std::string &where)
+void readLight(const json &value, Scene &scene, const MaterialTable &materials,
+			   const std::string &baseDir, const std::string &where)
 {
 	requireObject(value, where);
 	const json &typeValue = member(value, "type", where);
@@ -285,16 +310,19 @@ void readLight(const json &value, Scene &scene, const MaterialTable &materials, 
 	const std::string type = typeValue.get<std::string>();
 	if (type == "area")
 	{
-		// The emitting shape is a mesh; its surface is a plain white diffuse (what a ray that hits the light sees).
+		// The emitting shape is a mesh; its surface is a plain white diffuse (what a ray that hits
+		// the light sees).
 		const MaterialId shapeMaterial = scene.addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
 		const Color emission = readColor(member(value, "emission", where), where + ".emission");
-		scene.addLightSource(std::make_unique<AreaLight>(readMesh(value, materials, shapeMaterial, baseDir, where), emission));
+		scene.addLightSource(std::make_unique<AreaLight>(
+			readMesh(value, materials, shapeMaterial, baseDir, where), emission));
 	}
 	else if (type == "point")
 	{
 		checkKeys(value, {"type", "position", "color", "intensity"}, where);
 		const Point3f position = readVec3(member(value, "position", where), where + ".position");
-		const Color color = value.contains("color") ? readColor(value["color"], where + ".color") : Color(1.f, 1.f, 1.f);
+		const Color color = value.contains("color") ? readColor(value["color"], where + ".color")
+													: Color(1.f, 1.f, 1.f);
 		const float intensity = readNumber(member(value, "intensity", where), where + ".intensity");
 		if (!(intensity > 0.f))
 		{
@@ -304,7 +332,8 @@ void readLight(const json &value, Scene &scene, const MaterialTable &materials, 
 	}
 	else
 	{
-		fail(where + ".type", "unknown light type \"" + type + "\" (expected \"area\" or \"point\")");
+		fail(where + ".type",
+			 "unknown light type \"" + type + "\" (expected \"area\" or \"point\")");
 	}
 }
 
@@ -324,7 +353,8 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 		requireObject(list, source + ": materials");
 		for (const auto &item : list.items())
 		{
-			materials.emplace(item.key(), loaded.scene->addMaterial(readMaterial(item.value(), source + ": materials." + item.key())));
+			materials.emplace(item.key(), loaded.scene->addMaterial(readMaterial(
+											  item.value(), source + ": materials." + item.key())));
 		}
 	}
 
@@ -349,7 +379,8 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 		checkKeys(spheres[i], {"center", "radius", "material"}, where);
 		const Point3f center = readVec3(member(spheres[i], "center", where), where + ".center");
 		const float radius = readNumber(member(spheres[i], "radius", where), where + ".radius");
-		const MaterialId material = lookUpMaterial(member(spheres[i], "material", where), materials, where + ".material");
+		const MaterialId material =
+			lookUpMaterial(member(spheres[i], "material", where), materials, where + ".material");
 		try
 		{
 			loaded.scene->addSphere(Sphere(center, radius, material));
@@ -370,7 +401,8 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 	const json &lights = arrayOf("lights");
 	for (std::size_t i = 0; i < lights.size(); ++i)
 	{
-		readLight(lights[i], *loaded.scene, materials, baseDir, source + ": lights[" + std::to_string(i) + "]");
+		readLight(lights[i], *loaded.scene, materials, baseDir,
+				  source + ": lights[" + std::to_string(i) + "]");
 	}
 	if (loaded.scene->numberOfLights() == 0)
 	{

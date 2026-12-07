@@ -17,10 +17,12 @@ struct ParseOutcome
 	std::string err;
 };
 
-/* Parses `args`, adding a scene file argument first unless the test gives its own (--scene is required). */
+/* Parses `args`, adding a scene file argument first unless the test gives its own (--scene is
+ * required). */
 ParseOutcome parse(std::vector<std::string> args)
 {
-	if (std::find(args.begin(), args.end(), "--scene") == args.end() && std::find(args.begin(), args.end(), "--help") == args.end())
+	if (std::find(args.begin(), args.end(), "--scene") == args.end() &&
+		std::find(args.begin(), args.end(), "--help") == args.end())
 	{
 		args.insert(args.begin(), {"--scene", "any.json"});
 	}
@@ -53,7 +55,8 @@ TEST_CASE("only the scene given: the other options have defaults and nothing is 
 
 TEST_CASE("all options are parsed")
 {
-	ParseOutcome r = parse({"--samples", "10", "--width", "320", "--height", "200", "--output", "a.bmp", "--seed", "42"});
+	ParseOutcome r = parse({"--samples", "10", "--width", "320", "--height", "200", "--output",
+							"a.bmp", "--seed", "42"});
 	REQUIRE_FALSE(r.exitCode.has_value());
 	CHECK(r.options.samples == 10);
 	CHECK(r.options.width == 320);

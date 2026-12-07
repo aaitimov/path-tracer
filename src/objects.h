@@ -8,8 +8,9 @@
 
 struct Intersection;
 
-/* Aligned to 16 bytes (80 bytes in all). Without it a triangle is 76 bytes, so consecutive triangles straddle
- * cache lines unevenly and the render was about 10% slower (scripts/bench.sh, M1). Re-measure before changing the layout. */
+/* Aligned to 16 bytes (80 bytes in all). Without it a triangle is 76 bytes, so consecutive
+ * triangles straddle cache lines unevenly and the render was about 10% slower (scripts/bench.sh,
+ * M1). Re-measure before changing the layout. */
 class alignas(16) Triangle
 {
 private:
@@ -38,8 +39,8 @@ public:
 struct Intersection
 {
 	float t;
-	/* The material of the surface that was hit: an index into the table of the scene that was queried
-	 * (Scene::material). */
+	/* The material of the surface that was hit: an index into the table of the scene that was
+	 * queried (Scene::material). */
 	MaterialId material;
 	Normal3f normal;
 	Color emission;
@@ -65,8 +66,8 @@ public:
 	/* The nearest hit with t > 0. The normal faces the ray. */
 	std::optional<Intersection> intersect(const Ray &ray) const;
 
-	/* Shadow-ray query: true if the surface is crossed at some tMin < t < tMax. Stops at the first such
-	 * crossing instead of looking for the nearest. */
+	/* Shadow-ray query: true if the surface is crossed at some tMin < t < tMax. Stops at the first
+	 * such crossing instead of looking for the nearest. */
 	bool occluded(const Ray &ray, float tMin, float tMax) const;
 
 	MaterialId material() const;
@@ -77,9 +78,7 @@ class TriangleMesh
 private:
 	std::vector<Triangle> m_triangles;
 	float m_area = 0.f; // sum of the triangle areas, kept up to date by the builder
-	TriangleMesh()
-	{
-	}
+	TriangleMesh() {}
 
 public:
 	class Builder;
@@ -87,15 +86,16 @@ public:
 	/* The nearest hit, or nullopt. */
 	std::optional<Intersection> intersect(const Ray &r) const;
 
-	/* Shadow-ray query: true if any triangle is hit with tMin < t < tMax. Stops at the first such hit. */
+	/* Shadow-ray query: true if any triangle is hit with tMin < t < tMax. Stops at the first such
+	 * hit. */
 	bool occluded(const Ray &r, float tMin, float tMax) const;
 
 	Point3f samplePoint(Normal3f &normal) const;
 
 	float area() const;
 
-	/* True if every triangle's material id is valid for a material table with `materialCount` entries,
-	 * i.e. smaller than `materialCount`. */
+	/* True if every triangle's material id is valid for a material table with `materialCount`
+	 * entries, i.e. smaller than `materialCount`. */
 	bool allMaterialIdsValid(std::size_t materialCount) const;
 };
 
@@ -105,7 +105,8 @@ private:
 	std::unique_ptr<TriangleMesh> m_mesh{new TriangleMesh};
 
 public:
-	TriangleMesh::Builder &addTriangle(const Point3f &v1, const Point3f &v2, const Point3f &v3, MaterialId material);
+	TriangleMesh::Builder &addTriangle(const Point3f &v1, const Point3f &v2, const Point3f &v3,
+									   MaterialId material);
 
 	std::unique_ptr<TriangleMesh> build();
 };

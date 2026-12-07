@@ -10,14 +10,16 @@ namespace
 // scenes come from files.
 constexpr float kSurfaceOffset = 1e-3f;
 
-// A path is cut off after this many bounces. Russian roulette ends paths with probability 1 - throughput,
-// which is 0 for a path whose throughput stays at 1 (white diffuse or mirror surfaces): one trapped in a
-// closed white box would bounce forever and hang the render. Real paths are far shorter (the chance of
-// surviving 1000 bounces with albedo 0.95 is around 1e-22), so this adds no visible bias.
+// A path is cut off after this many bounces. Russian roulette ends paths with probability 1 -
+// throughput, which is 0 for a path whose throughput stays at 1 (white diffuse or mirror surfaces):
+// one trapped in a closed white box would bounce forever and hang the render. Real paths are far
+// shorter (the chance of surviving 1000 bounces with albedo 0.95 is around 1e-22), so this adds no
+// visible bias.
 constexpr unsigned kMaxPathDepth = 1000;
 } // namespace
 
-BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const Ray &ray, const Point3f &intersectionPoint, const Normal3f &normal)
+BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const Ray &ray,
+							 const Point3f &intersectionPoint, const Normal3f &normal)
 {
 	Vec3f sample = cosineWeightedHemisphereSample(u1, u2);
 	Vec3f newDirection = sampleToWorldCoordinates(sample, normal);
@@ -26,11 +28,12 @@ BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const
 	return BRDFSample(reflected, material.color() / kPi, pdf);
 }
 
-BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Point3f &intersectionPoint, const Normal3f &normal)
+BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray,
+							  const Point3f &intersectionPoint, const Normal3f &normal)
 {
 	// Perfect mirror. The BRDF of a delta lobe is colour / |cos| so that the path tracer's
-	// brdf * |cos| / pdf weight is colour / ks; the cosine is clamped so a grazing hit cannot give an
-	// infinite value (its |cos| factor then drives the weight to zero instead of NaN).
+	// brdf * |cos| / pdf weight is colour / ks; the cosine is clamped so a grazing hit cannot give
+	// an infinite value (its |cos| factor then drives the weight to zero instead of NaN).
 	constexpr float kMinCosine = 1e-6f;
 	Ray reflected(intersectionPoint, glm::reflect(ray.direction, normal));
 	float cosine = std::max(absDot(reflected.direction, normal), kMinCosine);
@@ -38,7 +41,8 @@ BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray, const Po
 }
 
 Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
-	: m_image(std::make_unique<Image>(camera.width(), camera.height())), m_camera(camera), m_scene(std::move(scene))
+	: m_image(std::make_unique<Image>(camera.width(), camera.height())), m_camera(camera),
+	  m_scene(std::move(scene))
 {
 }
 
@@ -49,8 +53,8 @@ void Renderer::render(unsigned nSamples)
 		rng::seedForPixel(x, y);
 		for (unsigned i = 1; i <= nSamples; i++)
 		{
-			// Sequenced explicitly: the evaluation order of function arguments is unspecified, which
-			// would make images differ between compilers.
+			// Sequenced explicitly: the evaluation order of function arguments is unspecified,
+			// which would make images differ between compilers.
 			float jitterX = rng::nextFloat();
 			float jitterY = rng::nextFloat();
 			Ray ray = m_camera.generateRay(x + jitterX, y + jitterY);
@@ -80,10 +84,11 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			return color;
 		}
 
-		// The hit point pushed slightly off the surface, on the side the ray arrived from (the normal
-		// faces the ray). Secondary rays start here so float error cannot place their origin behind the
-		// surface and make them hit the surface they just left.
-		Point3f intersectionPoint = ray.origin + ray.direction * intersection->t + intersection->normal * kSurfaceOffset;
+		// The hit point pushed slightly off the surface, on the side the ray arrived from (the
+		// normal faces the ray). Secondary rays start here so float error cannot place their origin
+		// behind the surface and make them hit the surface they just left.
+		Point3f intersectionPoint =
+			ray.origin + ray.direction * intersection->t + intersection->normal * kSurfaceOffset;
 		const Normal3f &normal = intersection->normal;
 		const Material &material = m_scene->material(intersection->material);
 		const Color &objectColor = material.color();
@@ -102,7 +107,8 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			const auto &randomLight = m_scene->chooseRandomLight();
 
 			Ray lightRay;
-			Color emission = randomLight.sampleEmission(*m_scene, intersectionPoint, normal, lightPdf, lightRay);
+			Color emission =
+				randomLight.sampleEmission(*m_scene, intersectionPoint, normal, lightPdf, lightRay);
 			lightPdf = lightPdf / m_scene->numberOfLights();
 
 			// One-sided: a light behind the surface (cos <= 0) must not light it. This used |cos|.
@@ -120,9 +126,9 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			{
 				return sampleSpecularBrdf(material, ray, intersectionPoint, normal);
 			}
-			// Drawn in separate statements: as two function arguments their order would be unspecified (clang
-			// evaluates left to right, gcc often right to left), so the same seed would give a different image
-			// per compiler.
+			// Drawn in separate statements: as two function arguments their order would be
+			// unspecified (clang evaluates left to right, gcc often right to left), so the same
+			// seed would give a different image per compiler.
 			const float u1 = rng::nextFloat();
 			const float u2 = rng::nextFloat();
 			return sampleDiffuseBrdf(material, u1, u2, ray, intersectionPoint, normal);

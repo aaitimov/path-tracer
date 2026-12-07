@@ -14,14 +14,10 @@ float checkedKd(float kd)
 }
 } // namespace
 
-Material::Material() : m_color(0, 0, 0), m_kd(1.0), m_ks(0.0)
-{
-}
+Material::Material() : m_color(0, 0, 0), m_kd(1.0), m_ks(0.0) {}
 
 Material::Material(const Color &color, float kd)
-	: m_color(color),
-	  m_kd(checkedKd(kd)),
-	  m_ks(1.0f - kd)
+	: m_color(color), m_kd(checkedKd(kd)), m_ks(1.0f - kd)
 {
 }
 const Color &Material::color() const

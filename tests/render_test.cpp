@@ -66,9 +66,9 @@ const Image &smallCornellBoxRender()
 
 // Statistical regression test: renders a small Cornell box and checks region averages against
 // bounds that are about 2x wider than the observed values. Medians are used because direct lighting
-// at 16 spp produces bright firefly pixels that would dominate a mean. The renderer is multithreaded with a
-// shared generator, so exact pixel values are not reproducible; once the RNG race is fixed
-// (bug/threaded-rng-race) this can become an exact golden-image comparison.
+// at 16 spp produces bright firefly pixels that would dominate a mean. The renderer is
+// multithreaded with a shared generator, so exact pixel values are not reproducible; once the RNG
+// race is fixed (bug/threaded-rng-race) this can become an exact golden-image comparison.
 TEST_CASE("Cornell box render has the expected overall appearance")
 {
 	const Image &img = smallCornellBoxRender();
@@ -115,9 +115,9 @@ TEST_CASE("Cornell box render has the expected overall appearance")
 	}
 
 	// Regression for normals not facing the ray (faces were lit from the wrong side) and for
-	// one-sided lighting (a light behind a surface must not light it). The ceiling light is behind the
-	// front block's camera-facing face, so that face receives only bounced light and is dark, while the
-	// top face sees the light directly.
+	// one-sided lighting (a light behind a surface must not light it). The ceiling light is behind
+	// the front block's camera-facing face, so that face receives only bounced light and is dark,
+	// while the top face sees the light directly.
 	SUBCASE("block faces are lit according to where the light is")
 	{
 		RegionMedian frontFace = regionMedian(img, 16, 22, 23, 28);
@@ -177,7 +177,8 @@ TEST_CASE("rendering with different seeds gives different images")
 
 TEST_CASE("a pixel of a threaded render equals the same pixel computed alone on this thread")
 {
-	// Proves a pixel's value depends only on (seed, x, y), not on which worker thread ran it or when.
+	// Proves a pixel's value depends only on (seed, x, y), not on which worker thread ran it or
+	// when.
 	const unsigned size = 40, spp = 8;
 	auto rendered = renderCornellBox(7, size, spp);
 
@@ -209,8 +210,8 @@ TEST_CASE("a pixel of a threaded render equals the same pixel computed alone on 
 
 TEST_CASE("a path trapped in a closed white box still terminates")
 {
-	// A closed diffuse box with albedo 1 and no light: the path throughput stays 1, so Russian roulette
-	// never ends the path. Only a cap on the number of bounces does.
+	// A closed diffuse box with albedo 1 and no light: the path throughput stays 1, so Russian
+	// roulette never ends the path. Only a cap on the number of bounces does.
 	auto scene = std::make_unique<Scene>();
 	const MaterialId white = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
 	TriangleMesh::Builder box;
@@ -226,7 +227,9 @@ TEST_CASE("a path trapped in a closed white box still terminates")
 	quad(Vec3f(-s, s, -s), Vec3f(s, s, -s), Vec3f(s, s, s), Vec3f(-s, s, s));
 
 	scene->addObject(box.build());
-	Renderer renderer(Camera(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 1.f, 0.f), 60.0, 8, 8), std::move(scene));
+	Renderer renderer(
+		Camera(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 1.f, 0.f), 60.0, 8, 8),
+		std::move(scene));
 
 	rng::seed(3);
 	Color c = renderer.tracePath(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.3f, 0.2f, 1.f)));

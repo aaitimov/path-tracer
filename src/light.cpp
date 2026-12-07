@@ -5,14 +5,15 @@ AreaLight::AreaLight(std::unique_ptr<TriangleMesh> shape, const Color &emissiveC
 {
 }
 
-Color AreaLight::sampleEmission(const Scene &scene, const Point3f &surfacePoint, const Normal3f &surfaceNormal, float &pdf, Ray &lightRay) const
+Color AreaLight::sampleEmission(const Scene &scene, const Point3f &surfacePoint,
+								const Normal3f &surfaceNormal, float &pdf, Ray &lightRay) const
 {
 	Normal3f lightNormal;
 	Point3f pointSample = m_shape->samplePoint(lightNormal);
 	lightRay = Ray(surfacePoint, normalize(pointSample - surfacePoint));
 
-	// The light emits only on the side its normal faces; edge-on samples (cos = 0) are discarded too,
-	// since the solid angle pdf below divides by cos.
+	// The light emits only on the side its normal faces; edge-on samples (cos = 0) are discarded
+	// too, since the solid angle pdf below divides by cos.
 	float cosTheta = dot(lightNormal, lightRay.direction * -1.f);
 	if (cosTheta <= 0.f)
 	{
@@ -48,7 +49,8 @@ PointLight::PointLight(const Point3f &point, const Color &emissiveColor, float i
 {
 }
 
-Color PointLight::sampleEmission(const Scene &scene, const Point3f &surfacePoint, const Normal3f &surfaceNormal, float &pdf, Ray &lightRay) const
+Color PointLight::sampleEmission(const Scene &scene, const Point3f &surfacePoint,
+								 const Normal3f &surfaceNormal, float &pdf, Ray &lightRay) const
 {
 	pdf = 1.f;
 	lightRay = Ray(surfacePoint, m_point - surfacePoint);

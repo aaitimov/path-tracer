@@ -10,7 +10,8 @@
 namespace
 {
 const char *const kCamera = R"("camera": {"position": [0, 0, -5], "target": [0, 0, 0], "fov": 50})";
-const char *const kLight = R"("lights": [{"type": "point", "position": [0, 4, 0], "intensity": 10}])";
+const char *const kLight =
+	R"("lights": [{"type": "point", "position": [0, 4, 0], "intensity": 10}])";
 
 LoadedScene parse(const std::string &text, const std::string &baseDir = ".")
 {
@@ -61,7 +62,8 @@ TEST_CASE("scene file: a sphere and a triangle mesh, with materials by name")
 		"spheres": [{"center": [0, 0, 3], "radius": 1, "material": "mirror"}],
 		"meshes": [{"triangles": [[[-5, -1, 0], [5, -1, 0], [0, -1, 10]]], "material": "red"}])"));
 
-	// A ray straight at the sphere hits the mirror; one aimed down hits the floor triangle (diffuse).
+	// A ray straight at the sphere hits the mirror; one aimed down hits the floor triangle
+	// (diffuse).
 	auto sphereHit = loaded.scene->intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(sphereHit.has_value());
 	CHECK(sphereHit->t == doctest::Approx(2.f));
@@ -82,7 +84,8 @@ TEST_CASE("scene file: scale and translate apply to a mesh")
 	auto hit = loaded.scene->intersect(Ray(Vec3f(1.5f, 0.f, 0.1f), Vec3f(0.f, 1.f, 0.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(5.f));
-	CHECK_FALSE(loaded.scene->intersect(Ray(Vec3f(2.5f, 0.f, 0.1f), Vec3f(0.f, 1.f, 0.f))).has_value());
+	CHECK_FALSE(
+		loaded.scene->intersect(Ray(Vec3f(2.5f, 0.f, 0.1f), Vec3f(0.f, 1.f, 0.f))).has_value());
 }
 
 TEST_CASE("scene file: an OBJ mesh, found relative to the base directory")
@@ -93,8 +96,10 @@ TEST_CASE("scene file: an OBJ mesh, found relative to the base directory")
 		std::ofstream obj(dir / "quad.obj");
 		obj << "v -1 0 -1\nv 1 0 -1\nv 1 0 1\nv -1 0 1\nf 1 2 3 4\n";
 	}
-	LoadedScene loaded = parse(scene(R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"obj": "quad.obj", "material": "m", "translate": [0, 2, 0], "scale": 2}])"),
-							   dir.string());
+	LoadedScene loaded = parse(
+		scene(
+			R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"obj": "quad.obj", "material": "m", "translate": [0, 2, 0], "scale": 2}])"),
+		dir.string());
 	auto hit = loaded.scene->intersect(Ray(Vec3f(1.5f, 0.f, 1.5f), Vec3f(0.f, 1.f, 0.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(2.f));
@@ -103,20 +108,22 @@ TEST_CASE("scene file: an OBJ mesh, found relative to the base directory")
 
 namespace
 {
-// Writes a two-quad OBJ (quad "left" at x in [-3, -1], quad "right" at x in [1, 3], both at z = 5, seen from -z)
-// and returns the directory. `usemtl` lines can be left out through the arguments.
-std::filesystem::path writeTwoQuadObj(const std::string &name, const std::string &beforeLeft, const std::string &beforeRight)
+// Writes a two-quad OBJ (quad "left" at x in [-3, -1], quad "right" at x in [1, 3], both at z = 5,
+// seen from -z) and returns the directory. `usemtl` lines can be left out through the arguments.
+std::filesystem::path writeTwoQuadObj(const std::string &name, const std::string &beforeLeft,
+									  const std::string &beforeRight)
 {
-	const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("pt_scene_file_test_" + name);
+	const std::filesystem::path dir =
+		std::filesystem::temp_directory_path() / ("pt_scene_file_test_" + name);
 	std::filesystem::create_directories(dir);
 	std::ofstream obj(dir / "two.obj");
 	obj << "v -3 -1 5\nv -1 -1 5\nv -1 1 5\nv -3 1 5\nv 1 -1 5\nv 3 -1 5\nv 3 1 5\nv 1 1 5\n";
-	obj << beforeLeft << "f 1 2 3 4\n"
-		<< beforeRight << "f 5 6 7 8\n";
+	obj << beforeLeft << "f 1 2 3 4\n" << beforeRight << "f 5 6 7 8\n";
 	return dir;
 }
 
-const char *const kTwoMaterials = R"("materials": {"red": {"color": [1, 0, 0]}, "green": {"color": [0, 1, 0]}, "grey": {"color": [0.5, 0.5, 0.5]}})";
+const char *const kTwoMaterials =
+	R"("materials": {"red": {"color": [1, 0, 0]}, "green": {"color": [0, 1, 0]}, "grey": {"color": [0.5, 0.5, 0.5]}})";
 
 std::string meshScene(const std::string &mesh)
 {
@@ -134,7 +141,10 @@ float redOf(const LoadedScene &loaded, float x)
 TEST_CASE("scene file: OBJ materials map to scene materials by name")
 {
 	const auto dir = writeTwoQuadObj("map", "usemtl left_wall\n", "usemtl right_wall\n");
-	LoadedScene loaded = parse(meshScene(R"({"obj": "two.obj", "materials": {"left_wall": "red", "right_wall": "green"}})"), dir.string());
+	LoadedScene loaded = parse(
+		meshScene(
+			R"({"obj": "two.obj", "materials": {"left_wall": "red", "right_wall": "green"}})"),
+		dir.string());
 	CHECK(redOf(loaded, -2.f) == 1.f);
 	CHECK(redOf(loaded, 2.f) == 0.f);
 	std::filesystem::remove_all(dir);
@@ -143,7 +153,9 @@ TEST_CASE("scene file: OBJ materials map to scene materials by name")
 TEST_CASE("scene file: the default material covers faces that are not mapped")
 {
 	const auto dir = writeTwoQuadObj("default", "usemtl left_wall\n", "usemtl other\n");
-	LoadedScene loaded = parse(meshScene(R"({"obj": "two.obj", "material": "grey", "materials": {"left_wall": "red"}})"), dir.string());
+	LoadedScene loaded = parse(
+		meshScene(R"({"obj": "two.obj", "material": "grey", "materials": {"left_wall": "red"}})"),
+		dir.string());
 	CHECK(redOf(loaded, -2.f) == 1.f); // mapped
 	CHECK(redOf(loaded, 2.f) == 0.5f); // "other" is not mapped: the default
 	std::filesystem::remove_all(dir);
@@ -152,7 +164,10 @@ TEST_CASE("scene file: the default material covers faces that are not mapped")
 TEST_CASE("scene file: faces before any usemtl take the default material")
 {
 	const auto dir = writeTwoQuadObj("nofirst", "", "usemtl right_wall\n");
-	LoadedScene loaded = parse(meshScene(R"({"obj": "two.obj", "material": "grey", "materials": {"right_wall": "green"}})"), dir.string());
+	LoadedScene loaded = parse(
+		meshScene(
+			R"({"obj": "two.obj", "material": "grey", "materials": {"right_wall": "green"}})"),
+		dir.string());
 	CHECK(redOf(loaded, -2.f) == 0.5f);
 	CHECK(redOf(loaded, 2.f) == 0.f);
 	std::filesystem::remove_all(dir);
@@ -182,17 +197,24 @@ TEST_CASE("scene file: OBJ material problems are errors that say what to fix")
 		return std::string();
 	};
 	// A name with no mapping and no default.
-	CHECK(mentions(errorIn(R"({"obj": "two.obj", "materials": {"left_wall": "red"}})"), "\"right_wall\" is not in \"materials\""));
+	CHECK(mentions(errorIn(R"({"obj": "two.obj", "materials": {"left_wall": "red"}})"),
+				   "\"right_wall\" is not in \"materials\""));
 	// A mapping for a name the OBJ does not use: lists the ones it does.
-	const std::string unused = errorIn(R"({"obj": "two.obj", "materials": {"left_wal": "red", "right_wall": "green"}})");
+	const std::string unused =
+		errorIn(R"({"obj": "two.obj", "materials": {"left_wal": "red", "right_wall": "green"}})");
 	CHECK(mentions(unused, "no material named \"left_wal\""));
 	CHECK(mentions(unused, "left_wall, right_wall"));
 	// A mapping to a scene material that does not exist.
-	CHECK(mentions(errorIn(R"({"obj": "two.obj", "materials": {"left_wall": "nope", "right_wall": "red"}})"), "unknown material \"nope\""));
+	CHECK(mentions(
+		errorIn(R"({"obj": "two.obj", "materials": {"left_wall": "nope", "right_wall": "red"}})"),
+		"unknown material \"nope\""));
 	// "materials" only makes sense for an OBJ.
-	CHECK(mentions(errorIn(R"({"triangles": [[[0, 0, 1], [1, 0, 1], [0, 1, 1]]], "materials": {"a": "red"}})"), "only a mesh from an \"obj\""));
+	CHECK(mentions(
+		errorIn(R"({"triangles": [[[0, 0, 1], [1, 0, 1], [0, 1, 1]]], "materials": {"a": "red"}})"),
+		"only a mesh from an \"obj\""));
 	// Inline triangles still need "material".
-	CHECK(mentions(errorIn(R"({"triangles": [[[0, 0, 1], [1, 0, 1], [0, 1, 1]]]})"), "missing \"material\""));
+	CHECK(mentions(errorIn(R"({"triangles": [[[0, 0, 1], [1, 0, 1], [0, 1, 1]]]})"),
+				   "missing \"material\""));
 	std::filesystem::remove_all(dir);
 
 	const auto noUsemtl = writeTwoQuadObj("nousemtl", "", "");
@@ -217,7 +239,10 @@ TEST_CASE("scene file: a mapping for a usemtl that no face uses is rejected")
 	}
 	try
 	{
-		parse(meshScene(R"({"obj": "two.obj", "materials": {"left_wall": "red", "right_wall": "green", "ghost": "grey"}})"), dir.string());
+		parse(
+			meshScene(
+				R"({"obj": "two.obj", "materials": {"left_wall": "red", "right_wall": "green", "ghost": "grey"}})"),
+			dir.string());
 		FAIL("expected an exception");
 	}
 	catch (const std::runtime_error &e)
@@ -252,20 +277,49 @@ TEST_CASE("scene file: problems are reported with the place in the file")
 	CHECK(mentions(errorOf("[]"), "expected an object"));
 	CHECK(mentions(errorOf(R"({"lights": []})"), "missing \"camera\""));
 	CHECK(mentions(errorOf(scene(R"("sphers": [])")), "unknown key \"sphers\""));
-	CHECK(mentions(errorOf(scene(R"("spheres": [{"center": [0, 0, 0], "radius": 1, "material": "nope"}])")), "unknown material \"nope\""));
-	CHECK(mentions(errorOf(scene(R"("spheres": [{"center": [0, 0], "radius": 1, "material": "m"}])")), "spheres[0].center"));
-	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1], "kd": 2}})")), "materials.m.kd"));
-	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [-1, 1, 1]}})")), "must not be negative"));
-	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1], "gloss": 1}})")), "unknown key \"gloss\""));
-	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1], "n": 1}})")), "unknown key \"n\"")); // the old Phong exponent is gone
-	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1]}}, "spheres": [{"center": [0, 0, 0], "radius": -1, "material": "m"}])")), "spheres[0]"));
-	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"material": "m"}])")), "exactly one of"));
-	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"triangles": [], "material": "m"}])")), "no triangles"));
-	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"obj": "missing.obj", "material": "m"}])")), "missing.obj"));
-	CHECK(mentions(errorOf(R"({"camera": {"position": [0, 0, 0], "target": [0, 0, 0]}, "lights": []})"), "must differ"));
-	CHECK(mentions(errorOf(R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0], "fov": 0}, "lights": []})"), "camera.fov"));
-	CHECK(mentions(errorOf(R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0]}})"), "at least one light"));
-	CHECK(mentions(errorOf(R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0]}, "lights": [{"type": "spot"}]})"), "unknown light type"));
+	CHECK(mentions(
+		errorOf(scene(R"("spheres": [{"center": [0, 0, 0], "radius": 1, "material": "nope"}])")),
+		"unknown material \"nope\""));
+	CHECK(
+		mentions(errorOf(scene(R"("spheres": [{"center": [0, 0], "radius": 1, "material": "m"}])")),
+				 "spheres[0].center"));
+	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1], "kd": 2}})")),
+				   "materials.m.kd"));
+	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [-1, 1, 1]}})")),
+				   "must not be negative"));
+	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1], "gloss": 1}})")),
+				   "unknown key \"gloss\""));
+	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1], "n": 1}})")),
+				   "unknown key \"n\"")); // the old Phong exponent is gone
+	CHECK(mentions(
+		errorOf(scene(
+			R"("materials": {"m": {"color": [1, 1, 1]}}, "spheres": [{"center": [0, 0, 0], "radius": -1, "material": "m"}])")),
+		"spheres[0]"));
+	CHECK(
+		mentions(errorOf(scene(
+					 R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"material": "m"}])")),
+				 "exactly one of"));
+	CHECK(mentions(
+		errorOf(scene(
+			R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"triangles": [], "material": "m"}])")),
+		"no triangles"));
+	CHECK(mentions(
+		errorOf(scene(
+			R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"obj": "missing.obj", "material": "m"}])")),
+		"missing.obj"));
+	CHECK(mentions(
+		errorOf(R"({"camera": {"position": [0, 0, 0], "target": [0, 0, 0]}, "lights": []})"),
+		"must differ"));
+	CHECK(mentions(
+		errorOf(
+			R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0], "fov": 0}, "lights": []})"),
+		"camera.fov"));
+	CHECK(mentions(errorOf(R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0]}})"),
+				   "at least one light"));
+	CHECK(mentions(
+		errorOf(
+			R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0]}, "lights": [{"type": "spot"}]})"),
+		"unknown light type"));
 }
 
 TEST_CASE("scene file: a missing file is an error that names the path")
@@ -293,11 +347,14 @@ TEST_CASE("scene file: the shipped scenes load")
 	}
 }
 
-TEST_CASE("scene file: the teapot scene loads its OBJ and a ray hits the teapot before the back wall")
+TEST_CASE(
+	"scene file: the teapot scene loads its OBJ and a ray hits the teapot before the back wall")
 {
 	LoadedScene loaded = loadSceneFile(std::string(PT_SCENES_DIR) + "/cornell-teapot.json");
-	// Straight at the middle of the teapot body, whose front is near z = 185 (t about 985); the back wall is at z = 559.2.
-	std::optional<Intersection> hit = loaded.scene->intersect(Ray(Point3f(278, 60, -800), Vec3f(0, 0, 1)));
+	// Straight at the middle of the teapot body, whose front is near z = 185 (t about 985); the
+	// back wall is at z = 559.2.
+	std::optional<Intersection> hit =
+		loaded.scene->intersect(Ray(Point3f(278, 60, -800), Vec3f(0, 0, 1)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t > 900.0f);
 	CHECK(hit->t < 1100.0f);

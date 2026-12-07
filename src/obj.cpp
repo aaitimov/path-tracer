@@ -25,8 +25,10 @@ float parseFloat(const std::string &token, const std::string &source, unsigned l
 	return value;
 }
 
-/* Parses the position index of a face corner (`i`, `i/t`, `i//n` or `i/t/n`) into a 0-based vertex index. */
-unsigned parseCorner(const std::string &token, std::size_t vertexCount, const std::string &source, unsigned line)
+/* Parses the position index of a face corner (`i`, `i/t`, `i//n` or `i/t/n`) into a 0-based vertex
+ * index. */
+unsigned parseCorner(const std::string &token, std::size_t vertexCount, const std::string &source,
+					 unsigned line)
 {
 	const std::string indexText = token.substr(0, token.find('/'));
 	long index = 0;
@@ -45,7 +47,9 @@ unsigned parseCorner(const std::string &token, std::size_t vertexCount, const st
 	const long zeroBased = index < 0 ? count + index : index - 1;
 	if (index == 0 || zeroBased < 0 || zeroBased >= count)
 	{
-		fail(source, line, "vertex index " + std::to_string(index) + " is out of range (" + std::to_string(count) + " vertices defined so far)");
+		fail(source, line,
+			 "vertex index " + std::to_string(index) + " is out of range (" +
+				 std::to_string(count) + " vertices defined so far)");
 	}
 	return static_cast<unsigned>(zeroBased);
 }
@@ -54,8 +58,9 @@ unsigned parseCorner(const std::string &token, std::size_t vertexCount, const st
 ObjData parseObj(std::istream &in, const std::string &source)
 {
 	ObjData data;
-	std::string currentName;					// the usemtl name in force; empty before any usemtl
-	int currentMaterial = ObjData::kNoMaterial; // its index in materialNames, once a face has used it
+	std::string currentName; // the usemtl name in force; empty before any usemtl
+	int currentMaterial =
+		ObjData::kNoMaterial; // its index in materialNames, once a face has used it
 	std::string text;
 	unsigned lineNumber = 0;
 	while (std::getline(in, text))
@@ -80,7 +85,8 @@ ObjData parseObj(std::istream &in, const std::string &source)
 			{
 				fail(source, lineNumber, "a vertex needs 3 coordinates (and an optional w)");
 			}
-			data.positions.emplace_back(parseFloat(args[0], source, lineNumber), parseFloat(args[1], source, lineNumber),
+			data.positions.emplace_back(parseFloat(args[0], source, lineNumber),
+										parseFloat(args[1], source, lineNumber),
 										parseFloat(args[2], source, lineNumber));
 			if (args.size() == 4)
 			{
@@ -98,7 +104,8 @@ ObjData parseObj(std::istream &in, const std::string &source)
 			{
 				name += " " + args[i]; // names may contain spaces
 			}
-			// A name is recorded only once a face uses it, so materialNames lists what the faces actually use.
+			// A name is recorded only once a face uses it, so materialNames lists what the faces
+			// actually use.
 			currentName = name;
 			currentMaterial = ObjData::kNoMaterial;
 		}
@@ -116,7 +123,8 @@ ObjData parseObj(std::istream &in, const std::string &source)
 			}
 			if (!currentName.empty() && currentMaterial == ObjData::kNoMaterial)
 			{
-				const auto known = std::find(data.materialNames.begin(), data.materialNames.end(), currentName);
+				const auto known =
+					std::find(data.materialNames.begin(), data.materialNames.end(), currentName);
 				if (known == data.materialNames.end())
 				{
 					data.materialNames.push_back(currentName);
