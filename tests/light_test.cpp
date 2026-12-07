@@ -13,7 +13,7 @@
 namespace
 {
 // Every scene below registers this first, so it has id kWhite.
-const Material kWhiteMaterial(Color(1.f, 1.f, 1.f), 1.f, 1);
+const Material kWhiteMaterial(Color(1.f, 1.f, 1.f), 1.f);
 const MaterialId kWhite = 0;
 
 // A 2x2 square light at height y = 10. facingDown selects the winding, and so the normal direction.
