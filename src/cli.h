@@ -10,7 +10,7 @@ struct RenderOptions
 	unsigned samples = 64;
 	unsigned width = 512;
 	unsigned height = 512;
-	std::string scene = "cornell";	   /* "cornell", "cornell-mirror-spheres" or a scene file path */
+	std::string scene = "cornell";	   /* a name from scenes/ ("cornell", ...) or a scene file path */
 	std::string output;				   /* empty: a timestamped file name in the current directory */
 	std::optional<std::uint64_t> seed; /* unset: seeded from std::random_device */
 };

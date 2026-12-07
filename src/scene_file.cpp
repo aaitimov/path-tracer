@@ -6,6 +6,7 @@
 #include <initializer_list>
 #include <map>
 #include <stdexcept>
+#include <vector>
 #include <nlohmann/json.hpp>
 #include "light.h"
 #include "obj.h"
@@ -367,4 +368,37 @@ LoadedScene loadSceneFile(const std::string &path)
 		throw std::runtime_error("Could not open " + path);
 	}
 	return parseScene(in, path, std::filesystem::path(path).parent_path().string());
+}
+
+std::string resolveSceneName(const std::string &nameOrPath)
+{
+	namespace fs = std::filesystem;
+	std::error_code ec;
+	if (fs::is_regular_file(nameOrPath, ec))
+	{
+		return nameOrPath;
+	}
+	const fs::path scenesDir = PT_SCENES_DIR;
+	const fs::path byName = scenesDir / (nameOrPath + ".json");
+	if (fs::is_regular_file(byName, ec))
+	{
+		return byName.string();
+	}
+
+	std::vector<std::string> names;
+	for (const auto &entry : fs::directory_iterator(scenesDir, ec))
+	{
+		if (entry.path().extension() == ".json")
+		{
+			names.push_back(entry.path().stem().string());
+		}
+	}
+	std::sort(names.begin(), names.end());
+	std::string list;
+	for (const std::string &name : names)
+	{
+		list += (list.empty() ? "" : ", ") + name;
+	}
+	throw std::runtime_error("Unknown scene '" + nameOrPath + "': no such file, and no scene of that name in " + scenesDir.string() +
+							 (list.empty() ? "" : " (available: " + list + ")"));
 }
