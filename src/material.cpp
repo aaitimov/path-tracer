@@ -1,36 +1,23 @@
 #include "material.h"
-#include <stdexcept>
 
-namespace
+Material::Material(Type type, const Color &color) : m_type(type), m_color(color) {}
+
+Material Material::diffuse(const Color &albedo)
 {
-/* kd must be in [0, 1]; written so that NaN is rejected too. */
-float checkedKd(float kd)
-{
-	if (!(kd >= 0.f && kd <= 1.f))
-	{
-		throw std::invalid_argument("Kd value must be between 0 and 1");
-	}
-	return kd;
+	return Material(Type::Diffuse, albedo);
 }
-} // namespace
 
-Material::Material() : m_color(0, 0, 0), m_kd(1.0), m_ks(0.0) {}
-
-Material::Material(const Color &color, float kd)
-	: m_color(color), m_kd(checkedKd(kd)), m_ks(1.0f - kd)
+Material Material::mirror(const Color &reflectance)
 {
+	return Material(Type::Mirror, reflectance);
 }
+
+Material::Type Material::type() const
+{
+	return m_type;
+}
+
 const Color &Material::color() const
 {
 	return m_color;
-}
-
-float Material::kd() const
-{
-	return m_kd;
-}
-
-float Material::ks() const
-{
-	return m_ks;
 }

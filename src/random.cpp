@@ -71,7 +71,7 @@ float rng::floatFromBits(std::uint64_t bits, float min, float max)
 {
 	// 24 random bits are exactly the float's mantissa width, so this is a multiple of 2^-24 in [0,
 	// 1 - 2^-24]. (std::uniform_real_distribution<float> can round up to exactly max, which broke
-	// tests like `nextFloat() < ks` for ks = 1 and made cosine-weighted samples land on the
+	// tests like `nextFloat() < p` for p = 1 and made cosine-weighted samples land on the
 	// horizon.)
 	const float unit = static_cast<float>(bits >> 40) * 0x1p-24f;
 	const float value = min + (max - min) * unit;

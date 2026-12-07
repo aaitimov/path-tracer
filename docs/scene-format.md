@@ -10,8 +10,8 @@ Vectors and colours are arrays of 3 numbers. Colour components must not be negat
 {
   "camera": {"position": [278, 273, -800], "target": [278, 273, 0], "up": [0, 1, 0], "fov": 39.5},
   "materials": {
-    "white":  {"color": [1, 1, 1]},
-    "mirror": {"color": [0.95, 0.95, 0.95], "kd": 0}
+    "white":  {"type": "diffuse", "color": [1, 1, 1]},
+    "mirror": {"type": "mirror", "color": [0.95, 0.95, 0.95]}
   },
   "spheres": [{"center": [135, 55, 115], "radius": 55, "material": "mirror"}],
   "meshes": [
@@ -28,8 +28,8 @@ Vectors and colours are arrays of 3 numbers. Colour components must not be negat
 ## Keys
 
 - `camera` (required): `position`, `target`, `up` (default `[0, 1, 0]`), `fov` (vertical, degrees, in (0, 180), default 40).
-- `materials`: name to `{color, kd}`. `kd` in [0, 1] is the diffuse share (default 1); the rest, `1 - kd`, is a perfect mirror,
-  so `kd: 0` is a mirror.
+- `materials`: name to `{type, color}`. `type` is required: `diffuse` (matt, scatters light equally in all directions) or `mirror`
+  (a perfect mirror). `color` is the share of the light the surface reflects, per channel (a mirror with `[1, 1, 1]` loses none).
 - `spheres`: `center`, `radius` (> 0), `material` (a name from `materials`).
 - `meshes`: either `obj` (a path, relative to the scene file) or `triangles` (a list of `[a, b, c]` vertex triples), plus `material`.
   An `obj` mesh may also have `materials`, a map from the material names the OBJ file gives with `usemtl` to scene material names

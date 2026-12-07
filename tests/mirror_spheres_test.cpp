@@ -25,13 +25,12 @@ Ray rayThrough(const Vec3f &target)
 TEST_CASE("the mirror spheres scene has two mirror spheres where the short block was")
 {
 	auto scene = mirrorSpheresScene();
-	// Aimed at the two sphere centres: both are hit, and the surface is a perfect mirror (kd = 0).
+	// Aimed at the two sphere centres: both are hit, and the surface is a perfect mirror .
 	for (const Vec3f &center : {Vec3f(135.f, 55.f, 115.f), Vec3f(240.f, 55.f, 225.f)})
 	{
 		auto hit = scene->intersect(rayThrough(center));
 		REQUIRE(hit.has_value());
-		CHECK(scene->material(hit->material).ks() == doctest::Approx(1.f));
-		CHECK(scene->material(hit->material).kd() == doctest::Approx(0.f));
+		CHECK(scene->material(hit->material).type() == Material::Type::Mirror);
 		// The hit is on the sphere's near side, not at the centre.
 		const Vec3f point = rayThrough(center).origin + rayThrough(center).direction * hit->t;
 		CHECK(glm::length(point - center) == doctest::Approx(55.f).epsilon(0.01));
@@ -45,7 +44,7 @@ TEST_CASE("the mirror spheres scene keeps the tall block and has no short block"
 	// travels on to the floor behind it, which is diffuse.
 	auto between = scene->intersect(rayThrough(Vec3f(188.f, 165.f, 170.f)));
 	REQUIRE(between.has_value());
-	CHECK(scene->material(between->material).kd() == doctest::Approx(1.f));
+	CHECK(scene->material(between->material).type() == Material::Type::Diffuse);
 	// The tall block (x 265-472, up to y = 330) is still there.
 	auto tall = scene->intersect(rayThrough(Vec3f(380.f, 300.f, 330.f)));
 	REQUIRE(tall.has_value());

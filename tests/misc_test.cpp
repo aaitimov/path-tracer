@@ -41,16 +41,14 @@ TEST_CASE("color clamp and isBlack")
 	CHECK_FALSE(Color(0.f, 0.f, 0.01f).isBlack());
 }
 
-TEST_CASE("material derives ks from kd and validates kd")
+TEST_CASE("materials know their type and colour")
 {
-	Material m(Color(1.f, 1.f, 1.f), 0.25f);
-	CHECK(m.kd() == doctest::Approx(0.25f));
-	CHECK(m.ks() == doctest::Approx(0.75f));
-	CHECK_NOTHROW(Material(Color(1.f, 1.f, 1.f), 0.f));
-	CHECK_NOTHROW(Material(Color(1.f, 1.f, 1.f), 1.f));
-	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), 1.5f), std::invalid_argument);
-	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), -0.1f), std::invalid_argument);
-	CHECK_THROWS_AS(Material(Color(1.f, 1.f, 1.f), std::nanf("")), std::invalid_argument);
+	const Material diffuse = Material::diffuse(Color(0.25f, 0.5f, 0.75f));
+	CHECK(diffuse.type() == Material::Type::Diffuse);
+	CHECK(diffuse.color().g == doctest::Approx(0.5f));
+	const Material mirror = Material::mirror(Color(0.9f, 0.9f, 0.9f));
+	CHECK(mirror.type() == Material::Type::Mirror);
+	CHECK(mirror.color().r == doctest::Approx(0.9f));
 }
 
 TEST_CASE("seeding makes the random sequence repeatable")
@@ -125,7 +123,7 @@ TEST_CASE("BMP encoding: header, size, bottom-up BGR rows with gamma")
 TEST_CASE("scene visibility: an occluder between two points blocks them")
 {
 	auto scene = std::make_unique<Scene>();
-	const MaterialId m = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
+	const MaterialId m = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
 	scene->addObject(
 		TriangleMesh::Builder()
 			.addTriangle(Vec3f(-5.f, -5.f, 0.f), Vec3f(5.f, -5.f, 0.f), Vec3f(0.f, 5.f, 0.f), m)
@@ -139,7 +137,7 @@ TEST_CASE("scene visibility: an occluder between two points blocks them")
 TEST_CASE("scene intersection returns the nearest object")
 {
 	auto scene = std::make_unique<Scene>();
-	const MaterialId m = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
+	const MaterialId m = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
 	scene->addObject(
 		TriangleMesh::Builder()
 			.addTriangle(Vec3f(-5.f, -5.f, 2.f), Vec3f(5.f, -5.f, 2.f), Vec3f(0.f, 5.f, 2.f), m)
@@ -161,7 +159,7 @@ namespace
 std::unique_ptr<Scene> sceneWithWallAtZeroPlane()
 {
 	auto scene = std::make_unique<Scene>();
-	const MaterialId m = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
+	const MaterialId m = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
 	scene->addObject(TriangleMesh::Builder()
 						 .addTriangle(Vec3f(-50.f, -50.f, 0.f), Vec3f(50.f, -50.f, 0.f),
 									  Vec3f(0.f, 50.f, 0.f), m)
@@ -317,7 +315,7 @@ TEST_CASE("random floats from bits start at min and never reach max")
 {
 	const std::uint64_t allOnes = ~std::uint64_t(0);
 	// The old nextFloat used std::uniform_real_distribution<float>, which may round up to exactly
-	// max. A path tracer that tests `nextFloat() < ks` with ks = 1 then takes the wrong branch.
+	// max. A caller that tests `nextFloat() < p` with p = 1 then takes the wrong branch.
 	CHECK(rng::floatFromBits(0, 0.f, 1.f) == 0.f);
 	CHECK(rng::floatFromBits(allOnes, 0.f, 1.f) < 1.f);
 	CHECK(rng::floatFromBits(allOnes, 0.f, 1.f) > 0.9999f);

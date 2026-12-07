@@ -1,9 +1,9 @@
 {
   "camera": {"position": [278, 273, -800], "target": [278, 273, 0], "up": [0, 1, 0], "fov": 39.5},
   "materials": {
-    "white": {"color": [1, 1, 1], "kd": 1},
-    "left-wall": {"color": [0.67, 0.025, 0.025], "kd": 1},
-    "right-wall": {"color": [0.025, 0.236, 0.025], "kd": 1}
+    "white": {"type": "diffuse", "color": [1, 1, 1]},
+    "left-wall": {"type": "diffuse", "color": [0.67, 0.025, 0.025]},
+    "right-wall": {"type": "diffuse", "color": [0.025, 0.236, 0.025]}
   },
   "meshes": [
     {

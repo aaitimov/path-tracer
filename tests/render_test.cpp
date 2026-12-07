@@ -213,7 +213,7 @@ TEST_CASE("a path trapped in a closed white box still terminates")
 	// A closed diffuse box with albedo 1 and no light: the path throughput stays 1, so Russian
 	// roulette never ends the path. Only a cap on the number of bounces does.
 	auto scene = std::make_unique<Scene>();
-	const MaterialId white = scene->addMaterial(Material(Color(1.f, 1.f, 1.f), 1.f));
+	const MaterialId white = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
 	TriangleMesh::Builder box;
 	auto quad = [&](Vec3f a, Vec3f b, Vec3f c, Vec3f d) {
 		box.addTriangle(a, b, c, white).addTriangle(c, d, a, white);

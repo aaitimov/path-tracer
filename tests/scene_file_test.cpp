@@ -58,7 +58,7 @@ TEST_CASE("scene file: a minimal scene")
 TEST_CASE("scene file: a sphere and a triangle mesh, with materials by name")
 {
 	LoadedScene loaded = parse(scene(R"(
-		"materials": {"red": {"color": [0.7, 0.1, 0.1]}, "mirror": {"color": [1, 1, 1], "kd": 0}},
+		"materials": {"red": {"type": "diffuse", "color": [0.7, 0.1, 0.1]}, "mirror": {"type": "mirror", "color": [1, 1, 1]}},
 		"spheres": [{"center": [0, 0, 3], "radius": 1, "material": "mirror"}],
 		"meshes": [{"triangles": [[[-5, -1, 0], [5, -1, 0], [0, -1, 10]]], "material": "red"}])"));
 
@@ -67,18 +67,18 @@ TEST_CASE("scene file: a sphere and a triangle mesh, with materials by name")
 	auto sphereHit = loaded.scene->intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(sphereHit.has_value());
 	CHECK(sphereHit->t == doctest::Approx(2.f));
-	CHECK(loaded.scene->material(sphereHit->material).kd() == 0.f);
+	CHECK(loaded.scene->material(sphereHit->material).type() == Material::Type::Mirror);
 	auto floorHit = loaded.scene->intersect(Ray(Vec3f(0.f, 0.f, 2.f), Vec3f(0.f, -1.f, 0.f)));
 	REQUIRE(floorHit.has_value());
 	CHECK(floorHit->t == doctest::Approx(1.f));
-	CHECK(loaded.scene->material(floorHit->material).kd() == 1.f);
+	CHECK(loaded.scene->material(floorHit->material).type() == Material::Type::Diffuse);
 	CHECK(loaded.scene->material(floorHit->material).color().r == doctest::Approx(0.7f));
 }
 
 TEST_CASE("scene file: scale and translate apply to a mesh")
 {
 	LoadedScene loaded = parse(scene(R"(
-		"materials": {"m": {"color": [1, 1, 1]}},
+		"materials": {"m": {"type": "diffuse", "color": [1, 1, 1]}},
 		"meshes": [{"triangles": [[[-1, 0, 0], [1, 0, 0], [0, 0, 1]]], "material": "m", "scale": [2, 1, 2], "translate": [0, 5, 0]}])"));
 	// The triangle now spans x in [-2, 2] at y = 5.
 	auto hit = loaded.scene->intersect(Ray(Vec3f(1.5f, 0.f, 0.1f), Vec3f(0.f, 1.f, 0.f)));
@@ -98,7 +98,7 @@ TEST_CASE("scene file: an OBJ mesh, found relative to the base directory")
 	}
 	LoadedScene loaded = parse(
 		scene(
-			R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"obj": "quad.obj", "material": "m", "translate": [0, 2, 0], "scale": 2}])"),
+			R"("materials": {"m": {"type": "diffuse", "color": [1, 1, 1]}}, "meshes": [{"obj": "quad.obj", "material": "m", "translate": [0, 2, 0], "scale": 2}])"),
 		dir.string());
 	auto hit = loaded.scene->intersect(Ray(Vec3f(1.5f, 0.f, 1.5f), Vec3f(0.f, 1.f, 0.f)));
 	REQUIRE(hit.has_value());
@@ -123,7 +123,7 @@ std::filesystem::path writeTwoQuadObj(const std::string &name, const std::string
 }
 
 const char *const kTwoMaterials =
-	R"("materials": {"red": {"color": [1, 0, 0]}, "green": {"color": [0, 1, 0]}, "grey": {"color": [0.5, 0.5, 0.5]}})";
+	R"("materials": {"red": {"type": "diffuse", "color": [1, 0, 0]}, "green": {"type": "diffuse", "color": [0, 1, 0]}, "grey": {"type": "diffuse", "color": [0.5, 0.5, 0.5]}})";
 
 std::string meshScene(const std::string &mesh)
 {
@@ -283,29 +283,40 @@ TEST_CASE("scene file: problems are reported with the place in the file")
 	CHECK(
 		mentions(errorOf(scene(R"("spheres": [{"center": [0, 0], "radius": 1, "material": "m"}])")),
 				 "spheres[0].center"));
-	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1], "kd": 2}})")),
-				   "materials.m.kd"));
-	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [-1, 1, 1]}})")),
-				   "must not be negative"));
-	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1], "gloss": 1}})")),
-				   "unknown key \"gloss\""));
-	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1], "n": 1}})")),
-				   "unknown key \"n\"")); // the old Phong exponent is gone
+	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"type": "shiny", "color": [1, 1, 1]}})")),
+				   "unknown material type \"shiny\""));
+	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"type": 3, "color": [1, 1, 1]}})")),
+				   "materials.m.type"));
+	CHECK(mentions(errorOf(scene(R"("materials": {"m": {"color": [1, 1, 1]}})")),
+				   "missing \"type\""));
 	CHECK(mentions(
-		errorOf(scene(
-			R"("materials": {"m": {"color": [1, 1, 1]}}, "spheres": [{"center": [0, 0, 0], "radius": -1, "material": "m"}])")),
-		"spheres[0]"));
+		errorOf(scene(R"("materials": {"m": {"type": "diffuse", "color": [1, 1, 1], "kd": 1}})")),
+		"unknown key \"kd\"")); // the diffuse/mirror blend is gone
+	CHECK(
+		mentions(errorOf(scene(R"("materials": {"m": {"type": "diffuse", "color": [-1, 1, 1]}})")),
+				 "must not be negative"));
 	CHECK(
 		mentions(errorOf(scene(
-					 R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"material": "m"}])")),
-				 "exactly one of"));
+					 R"("materials": {"m": {"type": "diffuse", "color": [1, 1, 1], "gloss": 1}})")),
+				 "unknown key \"gloss\""));
+	CHECK(mentions(
+		errorOf(scene(R"("materials": {"m": {"type": "diffuse", "color": [1, 1, 1], "n": 1}})")),
+		"unknown key \"n\"")); // the old Phong exponent is gone
 	CHECK(mentions(
 		errorOf(scene(
-			R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"triangles": [], "material": "m"}])")),
+			R"("materials": {"m": {"type": "diffuse", "color": [1, 1, 1]}}, "spheres": [{"center": [0, 0, 0], "radius": -1, "material": "m"}])")),
+		"spheres[0]"));
+	CHECK(mentions(
+		errorOf(scene(
+			R"("materials": {"m": {"type": "diffuse", "color": [1, 1, 1]}}, "meshes": [{"material": "m"}])")),
+		"exactly one of"));
+	CHECK(mentions(
+		errorOf(scene(
+			R"("materials": {"m": {"type": "diffuse", "color": [1, 1, 1]}}, "meshes": [{"triangles": [], "material": "m"}])")),
 		"no triangles"));
 	CHECK(mentions(
 		errorOf(scene(
-			R"("materials": {"m": {"color": [1, 1, 1]}}, "meshes": [{"obj": "missing.obj", "material": "m"}])")),
+			R"("materials": {"m": {"type": "diffuse", "color": [1, 1, 1]}}, "meshes": [{"obj": "missing.obj", "material": "m"}])")),
 		"missing.obj"));
 	CHECK(mentions(
 		errorOf(R"({"camera": {"position": [0, 0, 0], "target": [0, 0, 0]}, "lights": []})"),

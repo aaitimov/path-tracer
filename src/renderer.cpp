@@ -24,7 +24,7 @@ BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const
 	Vec3f sample = cosineWeightedHemisphereSample(u1, u2);
 	Vec3f newDirection = sampleToWorldCoordinates(sample, normal);
 	Ray reflected(intersectionPoint, newDirection);
-	float pdf = absDot(reflected.direction, normal) / kPi * material.kd();
+	float pdf = absDot(reflected.direction, normal) / kPi;
 	return BRDFSample(reflected, material.color() / kPi, pdf);
 }
 
@@ -32,12 +32,12 @@ BRDFSample sampleSpecularBrdf(const Material &material, const Ray &ray,
 							  const Point3f &intersectionPoint, const Normal3f &normal)
 {
 	// Perfect mirror. The BRDF of a delta lobe is colour / |cos| so that the path tracer's
-	// brdf * |cos| / pdf weight is colour / ks; the cosine is clamped so a grazing hit cannot give
+	// brdf * |cos| / pdf weight is the colour; the cosine is clamped so a grazing hit cannot give
 	// an infinite value (its |cos| factor then drives the weight to zero instead of NaN).
 	constexpr float kMinCosine = 1e-6f;
 	Ray reflected(intersectionPoint, glm::reflect(ray.direction, normal));
 	float cosine = std::max(absDot(reflected.direction, normal), kMinCosine);
-	return BRDFSample(reflected, material.color() / cosine, material.ks());
+	return BRDFSample(reflected, material.color() / cosine, 1.f);
 }
 
 Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
@@ -98,7 +98,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			color = color + throughput * intersection->emission;
 		}
 
-		specularReflection = rng::nextFloat() < material.ks();
+		specularReflection = material.type() == Material::Type::Mirror;
 
 		float lightPdf = 0.0f;
 		// Light sampling
