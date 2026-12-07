@@ -26,14 +26,25 @@ FetchContent_Declare(glm
 )
 FetchContent_MakeAvailable(glm)
 
+FetchContent_Declare(CLI11
+  GIT_REPOSITORY https://github.com/CLIUtils/CLI11.git
+  GIT_TAG v2.4.2
+  GIT_SHALLOW TRUE
+  FIND_PACKAGE_ARGS NAMES CLI11
+)
+set(CLI11_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(CLI11_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(CLI11_INSTALL OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(CLI11)
+
 # Core renderer logic, built as a static library (the executable links it now;
 # tests will link it once they are added).
 add_library(pathtracer_core STATIC
   src/camera.cpp
+  src/cli.cpp
   src/color.cpp
   src/cornell_box.cpp
   src/image.cpp
-  src/input.cpp
   src/light.cpp
   src/material.cpp
   src/objects.cpp
@@ -43,7 +54,7 @@ add_library(pathtracer_core STATIC
   src/scene.cpp
 )
 target_include_directories(pathtracer_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm)
+target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm CLI11::CLI11)
 # Match the old makefile's -O2 for Release. CMake's default Release flags
 # (-O3 -DNDEBUG) are left in place, so user-supplied flags still apply.
 target_compile_options(pathtracer_core PUBLIC "$<$<CONFIG:Release>:-O2>")
