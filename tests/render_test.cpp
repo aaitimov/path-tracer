@@ -274,3 +274,164 @@ TEST_CASE("a pixel is lit exactly when the pixel is covered, not shifted by half
 		}
 	}
 }
+
+namespace
+{
+bool sameImage(const Image &a, const Image &b)
+{
+	if (a.width() != b.width() || a.height() != b.height())
+	{
+		return false;
+	}
+	for (unsigned y = 0; y < a.height(); ++y)
+	{
+		for (unsigned x = 0; x < a.width(); ++x)
+		{
+			const Color &p = a.at(x, y);
+			const Color &q = b.at(x, y);
+			if (p.r != q.r || p.g != q.g || p.b != q.b)
+			{
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+Image copyOf(const Image &image)
+{
+	return image;
+}
+
+Renderer cornellRenderer(unsigned size)
+{
+	return Renderer(cornellBoxCamera(size, size), cornellBoxScene());
+}
+} // namespace
+
+TEST_CASE("progressive: render adds samples, and samples() counts them per pixel")
+{
+	Renderer renderer = cornellRenderer(12);
+	CHECK(renderer.samples() == 0);
+	rng::seed(21);
+	renderer.render(3);
+	CHECK(renderer.samples() == 3);
+	renderer.render(5);
+	CHECK(renderer.samples() == 8);
+	renderer.render(0); // nothing to do
+	CHECK(renderer.samples() == 8);
+}
+
+TEST_CASE("progressive: a second pass uses new random numbers, not a replay of the first")
+{
+	Renderer renderer = cornellRenderer(12);
+	rng::seed(21);
+	renderer.render(4);
+	const Image afterFirst = copyOf(renderer.image());
+	renderer.render(4);
+	// A replayed stream would leave the mean unchanged up to float rounding (about 1e-7); new
+	// samples change a noisy 4-sample image by a lot more.
+	float largest = 0.f;
+	for (unsigned y = 0; y < 12; ++y)
+	{
+		for (unsigned x = 0; x < 12; ++x)
+		{
+			const Color &a = afterFirst.at(x, y);
+			const Color &b = renderer.image().at(x, y);
+			largest = std::max(largest, std::max(std::abs(a.r - b.r), std::abs(a.g - b.g)));
+		}
+	}
+	CHECK(largest > 1e-3f);
+}
+
+TEST_CASE("progressive: the same seed and passes give a bit-identical image")
+{
+	Renderer a = cornellRenderer(12);
+	Renderer b = cornellRenderer(12);
+	rng::seed(33);
+	a.render(3);
+	a.render(2);
+	rng::seed(33);
+	b.render(3);
+	b.render(2);
+	CHECK(sameImage(a.image(), b.image()));
+}
+
+TEST_CASE("progressive: reset starts over, and the first pass after it is the same as a fresh one")
+{
+	Renderer used = cornellRenderer(12);
+	rng::seed(8);
+	used.render(4);
+	used.render(4);
+	used.reset();
+	CHECK(used.samples() == 0);
+	for (unsigned y = 0; y < 12; ++y)
+	{
+		for (unsigned x = 0; x < 12; ++x)
+		{
+			CHECK(used.image().at(x, y).isBlack());
+		}
+	}
+	rng::seed(8);
+	used.render(4);
+
+	Renderer fresh = cornellRenderer(12);
+	rng::seed(8);
+	fresh.render(4);
+	CHECK(sameImage(used.image(), fresh.image()));
+}
+
+TEST_CASE("progressive: setCamera restarts and resizes the image")
+{
+	Renderer renderer = cornellRenderer(12);
+	rng::seed(2);
+	renderer.render(2);
+	renderer.setCamera(cornellBoxCamera(6, 4));
+	CHECK(renderer.samples() == 0);
+	CHECK(renderer.image().width() == 6);
+	CHECK(renderer.image().height() == 4);
+	renderer.render(2);
+	CHECK(renderer.samples() == 2);
+	CHECK_FALSE(renderer.image().at(3, 2).isBlack());
+}
+
+TEST_CASE("progressive: the first pass is seeded as a whole render always was")
+{
+	// seedForPixel(x, y) is seedForPixel(x, y, 0); later passes get their own streams.
+	rng::seed(5);
+	rng::seedForPixel(3, 4);
+	const float a = rng::nextFloat();
+	rng::seedForPixel(3, 4, 0);
+	const float b = rng::nextFloat();
+	rng::seedForPixel(3, 4, 1);
+	const float c = rng::nextFloat();
+	rng::seedForPixel(3, 4, 2);
+	const float d = rng::nextFloat();
+	CHECK(a == b);
+	CHECK(c != a);
+	CHECK(d != c);
+}
+
+TEST_CASE("progressive: passes add up to the same mean as the lit quad shows in one go")
+{
+	// A scene where every sample of a pixel has the same value (the coverage scene), so any split
+	// into passes must give that value, whatever the weights of the running mean.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId white = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
+	TriangleMesh::Builder quad;
+	quad.addTriangle(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f),
+					 white);
+	quad.addTriangle(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f), Vec3f(-0.5f, 0.5f, 0.f),
+					 white);
+	scene->addLightSource(std::make_unique<AreaLight>(quad.build(), Color(1.f, 1.f, 1.f)));
+	Renderer renderer(
+		Camera(Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 90.f, 8, 8),
+		std::move(scene));
+	rng::seed(5);
+	renderer.render(7);
+	renderer.render(1);
+	renderer.render(20);
+	// Pixel (3, 3) is well inside the quad: every sample of it is exactly 1.
+	CHECK(renderer.image().at(3, 3).r == doctest::Approx(1.f).epsilon(1e-5));
+	CHECK(renderer.samples() == 28);
+}
