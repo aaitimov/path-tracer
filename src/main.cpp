@@ -23,7 +23,7 @@ int main(int argc, char *argv[])
 
 		if (options.seed.has_value())
 		{
-			Random::seed(*options.seed);
+			rng::seed(*options.seed);
 		}
 
 		LoadedScene loaded = loadSceneFile(options.scene);

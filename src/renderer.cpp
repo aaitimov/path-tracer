@@ -44,16 +44,15 @@ Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
 
 void Renderer::render(unsigned nSamples)
 {
-	Random rng;
 	m_image->forEach([&](unsigned x, unsigned y) {
 		// Seed per pixel so the result does not depend on which thread renders it, or when.
-		Random::seedForPixel(x, y);
+		rng::seedForPixel(x, y);
 		for (unsigned i = 1; i <= nSamples; i++)
 		{
 			// Sequenced explicitly: the evaluation order of function arguments is unspecified, which
 			// would make images differ between compilers.
-			float jitterX = rng.nextFloat();
-			float jitterY = rng.nextFloat();
+			float jitterX = rng::nextFloat();
+			float jitterY = rng::nextFloat();
 			Ray ray = m_camera.generateRay(x + jitterX, y + jitterY);
 
 			Color c = tracePath(ray);
@@ -65,7 +64,6 @@ void Renderer::render(unsigned nSamples)
 Color Renderer::tracePath(const Ray &cameraRay) const
 {
 	unsigned depth = 0;
-	Random rng;
 
 	Ray ray = cameraRay;
 
@@ -95,7 +93,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			color = color + throughput * intersection->emission;
 		}
 
-		specularReflection = rng.nextFloat() < material.getKs();
+		specularReflection = rng::nextFloat() < material.getKs();
 
 		float lightPdf = 0.0f;
 		// Light sampling
@@ -120,7 +118,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		const BRDFSample &sample =
 			specularReflection
 				? sampleSpecularBrdf(material, ray, intersectionPoint, normal)
-				: sampleDiffuseBrdf(material, rng.nextFloat(), rng.nextFloat(), ray, intersectionPoint, normal);
+				: sampleDiffuseBrdf(material, rng::nextFloat(), rng::nextFloat(), ray, intersectionPoint, normal);
 		ray = sample.reflected;
 		throughput = throughput * sample.brdf * absDot(normal, ray.direction) / sample.pdf;
 
@@ -128,7 +126,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		float p = std::max(throughput.r, std::max(throughput.g, throughput.b));
 		if (depth > 3)
 		{
-			if (rng.nextFloat() > p)
+			if (rng::nextFloat() > p)
 			{
 				return color;
 			}

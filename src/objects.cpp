@@ -102,8 +102,7 @@ Vec3f Triangle::samplePoint(Vec3f &normal) const
 {
 	normal = m_normal;
 
-	Random r;
-	float r1 = r.nextFloat(), r2 = r.nextFloat();
+	float r1 = rng::nextFloat(), r2 = rng::nextFloat();
 	if (r1 + r2 >= 1)
 	{
 		r1 = 1 - r1;
@@ -154,8 +153,7 @@ bool TriangleMesh::hasIntersection(const Ray &r, float tMin, float tMax) const
 
 Vec3f TriangleMesh::samplePoint(Vec3f &normal) const
 {
-	Random rng;
-	const Triangle &face = m_triangles[rng.nextInt(0, m_triangles.size() - 1)];
+	const Triangle &face = m_triangles[rng::nextInt(0, m_triangles.size() - 1)];
 	return face.samplePoint(normal);
 }
 

@@ -67,7 +67,7 @@ SplitMix64 &generator()
 }
 } // namespace
 
-float Random::floatFromBits(std::uint64_t bits, float min, float max)
+float rng::floatFromBits(std::uint64_t bits, float min, float max)
 {
 	// 24 random bits are exactly the float's mantissa width, so this is a multiple of 2^-24 in [0, 1 - 2^-24].
 	// (std::uniform_real_distribution<float> can round up to exactly max, which broke tests like
@@ -78,24 +78,24 @@ float Random::floatFromBits(std::uint64_t bits, float min, float max)
 	return value < max ? value : std::nextafter(max, min);
 }
 
-float Random::nextFloat(float min, float max) const
+float rng::nextFloat(float min, float max)
 {
 	return floatFromBits(generator()(), min, max);
 }
 
-int Random::nextInt(int min, int max) const
+int rng::nextInt(int min, int max)
 {
 	std::uniform_int_distribution<int> dist(min, max);
 	return dist(generator());
 }
 
-void Random::seed(std::uint64_t s)
+void rng::seed(std::uint64_t s)
 {
 	baseSeed().store(s);
 	generator().seed(s);
 }
 
-void Random::seedForPixel(unsigned x, unsigned y)
+void rng::seedForPixel(unsigned x, unsigned y)
 {
 	// Fold the base seed, x and y through the mixer one after another, so different (seed, x, y)
 	// triples do not collide and neighbouring pixels start from unrelated states.
