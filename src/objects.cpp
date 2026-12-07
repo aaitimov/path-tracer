@@ -27,13 +27,23 @@ Triangle::Triangle(const Vec3f &a, const Vec3f &b, const Vec3f &c, const Materia
 */
 std::optional<Intersection> Triangle::getIntersection(const Ray &ray) const
 {
-	Vec3f p = cross(ray.direction, m_e2);
-	float det = dot(m_e1, p);
-
-	if (std::abs(dot(ray.direction, m_normal)) < kParallelEpsilon)
+	// Cheapest rejection first: rays (nearly) parallel to the plane never hit.
+	const float cosine = dot(ray.direction, m_normal);
+	if (std::abs(cosine) < kParallelEpsilon)
 	{
 		return std::nullopt;
 	}
+
+	// The ray meets the triangle's plane at t = dot(a - origin, normal) / cosine. Reject planes behind the
+	// ray by comparing signs, without the division or any of the cross products below.
+	const float planeOffset = dot(m_a - ray.origin, m_normal);
+	if ((planeOffset > 0.f) != (cosine > 0.f) || planeOffset == 0.f)
+	{
+		return std::nullopt;
+	}
+
+	Vec3f p = cross(ray.direction, m_e2);
+	float det = dot(m_e1, p);
 
 	Vec3f t = ray.origin - m_a;
 	float u = dot(t, p) / det;
@@ -97,6 +107,7 @@ Vec3f Triangle::samplePoint(Vec3f &normal) const
 TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Vec3f &v1, const Vec3f &v2, const Vec3f &v3, const Material &m)
 {
 	m_mesh->m_triangles.emplace_back(v1, v2, v3, m);
+	m_mesh->m_area += m_mesh->m_triangles.back().area();
 	return *this;
 }
 
@@ -136,16 +147,11 @@ bool TriangleMesh::hasIntersection(const Ray &r, float tMin, float tMax) const
 Vec3f TriangleMesh::samplePoint(Vec3f &normal) const
 {
 	Random rng;
-	auto face = m_triangles[rng.nextInt(0, m_triangles.size() - 1)];
+	const Triangle &face = m_triangles[rng.nextInt(0, m_triangles.size() - 1)];
 	return face.samplePoint(normal);
 }
 
 float TriangleMesh::area() const
 {
-	float area = 0;
-	for (auto &triangle : m_triangles)
-	{
-		area += triangle.area();
-	}
-	return area;
+	return m_area;
 }
