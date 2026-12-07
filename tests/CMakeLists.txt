@@ -11,6 +11,7 @@ add_executable(unit_tests
   misc_test.cpp
   obj_test.cpp
   render_test.cpp
+  scene_file_test.cpp
   sphere_test.cpp
   sample_test.cpp
   triangle_test.cpp
