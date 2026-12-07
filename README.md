@@ -50,20 +50,29 @@ pre-commit install
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
+| `--scene NAME` | `cornell` | `cornell`, or `cornell-mirror-spheres` (the short box replaced by two mirror spheres) |
 | `--seed N` | random | Same seed and options give a bit-identical image |
 
 ## Example renders
 
-The built-in Cornell box at 512x512, 10 samples per pixel (left, about 2 seconds) and 1000 samples per pixel (right, about 3 minutes) on an Apple M1:
+512x512 at 10 and 1000 samples per pixel on an Apple M1: 10 spp takes about 1 second, 1000 spp about 1.5 to 2 minutes.
+
+The default scene, a Cornell box (`--scene cornell`):
 
 | 10 spp | 1000 spp |
 | --- | --- |
 | ![Cornell box, 10 samples per pixel](docs/images/cornell-10spp.png) | ![Cornell box, 1000 samples per pixel](docs/images/cornell-1000spp.png) |
 
+The same room with the short box replaced by two perfect mirror spheres (`--scene cornell-mirror-spheres`). The spheres reflect the walls, the ceiling light and the open side of the box (the black patches):
+
+| 10 spp | 1000 spp |
+| --- | --- |
+| ![Cornell box with two mirror spheres, 10 samples per pixel](docs/images/cornell-mirror-spheres-10spp.png) | ![Cornell box with two mirror spheres, 1000 samples per pixel](docs/images/cornell-mirror-spheres-1000spp.png) |
+
 ## Current state
 
-- Triangle meshes only, brute-force intersection (no BVH yet)
-- Diffuse materials only in practice: a perfect-mirror code path exists and is unit tested, but the scene does not use it
+- Triangle meshes and analytic spheres, brute-force intersection (no BVH yet)
+- Diffuse and perfect-mirror materials (the `cornell-mirror-spheres` scene uses the mirror)
 - No multiple importance sampling (next-event estimation only)
 - Scene and camera are hard-coded (image size is a command-line option)
 - Unit tests plus a statistical render regression test; renders with the same seed are reproducible

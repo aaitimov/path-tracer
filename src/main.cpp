@@ -16,21 +16,28 @@
 
 int main(int argc, char *argv[])
 {
-	RenderOptions options;
-	if (std::optional<int> exitCode = parseCommandLine(argc, argv, options, std::cout, std::cerr))
-	{
-		return *exitCode;
-	}
-
 	try
 	{
+		RenderOptions options;
+		if (std::optional<int> exitCode = parseCommandLine(argc, argv, options, std::cout, std::cerr))
+		{
+			return *exitCode;
+		}
+
 		if (options.seed.has_value())
 		{
 			Random::seed(*options.seed);
 		}
 
 		std::unique_ptr<Scene> scene = std::make_unique<Scene>();
-		buildCornellBox(*scene);
+		if (options.scene == "cornell-mirror-spheres")
+		{
+			buildCornellBoxMirrorSpheres(*scene);
+		}
+		else
+		{
+			buildCornellBox(*scene);
+		}
 
 		Camera camera = cornellBoxCamera(options.width, options.height);
 		Renderer renderer(camera, std::move(scene));

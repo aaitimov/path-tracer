@@ -4,7 +4,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 
 ## What this is
 
-A small C++17 Monte Carlo path tracer. It renders a hard-coded Cornell box to a BMP. Triangle meshes only, brute-force intersection, diffuse materials. See `README.md` and the GitHub issues (#3 is the Phase 1 tracker, #4-#8 are later phases).
+A small C++17 Monte Carlo path tracer. It renders a hard-coded Cornell box to a BMP. Triangle meshes and analytic spheres, brute-force intersection, diffuse and perfect-mirror materials. See `README.md` and the GitHub issues (#3 is the Phase 1 tracker, #4-#8 are later phases).
 
 ## Commands
 
@@ -22,7 +22,7 @@ Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.
 
 ## Layout
 
-- `src/`: all code. `pathtracer_core` is a static library (everything except `main.cpp`); `main.cpp` holds the program flow; `cli.cpp` parses options (CLI11). The hard-coded Cornell box scene and camera are in `src/cornell_box.cpp`.
+- `src/`: all code. `pathtracer_core` is a static library (everything except `main.cpp`); `main.cpp` holds the program flow; `cli.cpp` parses options (CLI11). The hard-coded Cornell box scenes (`--scene cornell`, `cornell-mirror-spheres`) and camera are in `src/cornell_box.cpp`.
 - `tests/`: doctest unit tests, linked against `pathtracer_core`.
 - `.github/workflows/ci.yml`: lint, build + test (Ubuntu, macOS), clang-tidy.
 
