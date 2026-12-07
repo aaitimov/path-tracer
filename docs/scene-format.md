@@ -1,6 +1,6 @@
 # Scene file format
 
-A scene is one JSON object. Render it with `path-tracer --scene path/to/scene.json`. The image size, sample
+A scene is one JSON object. Render it with `path-tracer --scene path/to/scene.json`. A bare name such as `--scene cornell` loads `scenes/cornell.json` from the source tree the binary was built from (the path is fixed at build time, so a copied or installed binary needs a file path instead). The image size, sample
 count and seed come from the command line, not from the file. Unknown keys are errors, so a typo is caught
 instead of ignored. Every error names the file and the place in it (for example `room.json: spheres[1].material`).
 
