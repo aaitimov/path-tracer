@@ -15,7 +15,11 @@ class Random
 public:
 	int nextInt(int min = 0, int max = 1) const;
 
+	/* A float in [min, max): max itself is never returned. */
 	float nextFloat(float min = 0.0, float max = 1.0f) const;
+
+	/* Maps 64 random bits to a float in [min, max) (the mapping behind nextFloat, exposed for testing). */
+	static float floatFromBits(std::uint64_t bits, float min, float max);
 
 	/* Sets the base seed and reseeds the calling thread's generator. */
 	static void seed(std::uint64_t s);

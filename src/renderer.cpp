@@ -11,6 +11,12 @@ namespace
 // (float error at coordinates around 500 is about 6e-5); it should become scene-scale relative when
 // scenes come from files.
 constexpr float kSurfaceOffset = 1e-3f;
+
+// A path is cut off after this many bounces. Russian roulette ends paths with probability 1 - throughput,
+// which is 0 for a path whose throughput stays at 1 (white diffuse or mirror surfaces): one trapped in a
+// closed white box would bounce forever and hang the render. Real paths are far shorter (the chance of
+// surviving 1000 bounces with albedo 0.95 is around 1e-22), so this adds no visible bias.
+constexpr unsigned kMaxPathDepth = 1000;
 } // namespace
 
 BRDFSample sampleDiffuseBrdf(const Material &material, float u1, float u2, const Ray &ray, const Vec3f &intersectionPoint, const Vec3f &normal)
@@ -71,7 +77,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 
 	bool specularReflection = false;
 
-	while (true)
+	while (depth < kMaxPathDepth)
 	{
 		auto intersection = m_scene->getIntersection(ray);
 		if (!intersection.has_value())
@@ -133,6 +139,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		}
 		depth++;
 	}
+	return color;
 }
 
 const Image &Renderer::getImage() const

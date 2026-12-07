@@ -1,5 +1,6 @@
 #include "random.h"
 #include <atomic>
+#include <cmath>
 #include <limits>
 #include <random>
 
@@ -66,10 +67,20 @@ SplitMix64 &generator()
 }
 } // namespace
 
+float Random::floatFromBits(std::uint64_t bits, float min, float max)
+{
+	// 24 random bits are exactly the float's mantissa width, so this is a multiple of 2^-24 in [0, 1 - 2^-24].
+	// (std::uniform_real_distribution<float> can round up to exactly max, which broke tests like
+	// `nextFloat() < ks` for ks = 1 and made cosine-weighted samples land on the horizon.)
+	const float unit = static_cast<float>(bits >> 40) * 0x1p-24f;
+	const float value = min + (max - min) * unit;
+	// min + (max - min) * unit can still round up to max for wide ranges.
+	return value < max ? value : std::nextafter(max, min);
+}
+
 float Random::nextFloat(float min, float max) const
 {
-	std::uniform_real_distribution<float> dist(min, max);
-	return dist(generator());
+	return floatFromBits(generator()(), min, max);
 }
 
 int Random::nextInt(int min, int max) const

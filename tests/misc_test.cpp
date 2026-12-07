@@ -285,3 +285,35 @@ TEST_CASE("BMP bytes are rounded, not truncated, and NaN pixels are written as b
 	CHECK(px(2) == 255);
 	CHECK(px(3) == 186); // 0.5^(1/2.2) * 255 = 186.08
 }
+
+TEST_CASE("random floats from bits start at min and never reach max")
+{
+	const std::uint64_t allOnes = ~std::uint64_t(0);
+	// The old nextFloat used std::uniform_real_distribution<float>, which may round up to exactly max.
+	// A path tracer that tests `nextFloat() < ks` with ks = 1 then takes the wrong branch.
+	CHECK(Random::floatFromBits(0, 0.f, 1.f) == 0.f);
+	CHECK(Random::floatFromBits(allOnes, 0.f, 1.f) < 1.f);
+	CHECK(Random::floatFromBits(allOnes, 0.f, 1.f) > 0.9999f);
+	CHECK(Random::floatFromBits(0, 2.f, 5.f) == 2.f);
+	CHECK(Random::floatFromBits(allOnes, 2.f, 5.f) < 5.f);
+	CHECK(Random::floatFromBits(allOnes, 0.f, 1e9f) < 1e9f);
+	CHECK(Random::floatFromBits(allOnes, -3.f, -1.f) < -1.f);
+	// A range that cannot hold a smaller value still returns something inside [min, max].
+	CHECK(Random::floatFromBits(allOnes, 1.f, 1.f) == 1.f);
+}
+
+TEST_CASE("nextFloat is uniform and never reaches 1")
+{
+	Random rng;
+	Random::seed(5);
+	double sum = 0;
+	const int n = 200000;
+	for (int i = 0; i < n; i++)
+	{
+		float v = rng.nextFloat();
+		REQUIRE(v >= 0.f);
+		REQUIRE(v < 1.f);
+		sum += v;
+	}
+	CHECK(sum / n == doctest::Approx(0.5).epsilon(0.01));
+}
