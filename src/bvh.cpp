@@ -54,6 +54,8 @@ void Bvh::build(std::vector<BuildItem> &items, std::size_t begin, std::size_t en
 	}
 	const std::size_t count = end - begin;
 
+	// Callers only make a leaf of at most 0xFFFF primitives (the width of Node::count); larger
+	// groups are split first.
 	auto makeLeaf = [&]() {
 		Node &node = m_nodes[nodeIndex];
 		node.box = box;
