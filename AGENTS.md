@@ -4,7 +4,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 
 ## What this is
 
-A small C++17 Monte Carlo path tracer. It renders JSON scene files (see `scenes/`) to a BMP. Triangle meshes and analytic spheres, brute-force intersection, diffuse and perfect-mirror materials. See `README.md` and the GitHub issues (#3 and #4 were the Phase 1 and Phase 2 trackers and are done; #5-#8 are the later phases).
+A small C++17 Monte Carlo path tracer. It renders JSON scene files (see `scenes/`) to a BMP. Triangle meshes (one BVH per mesh, `src/bvh.h`) and analytic spheres, diffuse and perfect-mirror materials. See `README.md` and the GitHub issues (#3 and #4 were the Phase 1 and Phase 2 trackers and are done; #5-#8 are the later phases).
 
 ## Commands
 
