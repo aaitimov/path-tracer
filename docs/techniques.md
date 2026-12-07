@@ -1,7 +1,7 @@
 # Techniques and further reading
 
 What the renderer does, where in the code, and what to read about it. Items marked *planned* are
-not in the code yet (they are part of the glossy work, issue #6); this page is updated as they land.
+not in the code yet; this page is updated as they land.
 
 **If you read one thing:** *Physically Based Rendering: From Theory to Implementation* (Pharr,
 Jakob, Humphreys), 4th edition, free online at <https://pbr-book.org>. It covers almost everything
@@ -44,15 +44,21 @@ below, with code. "PBRT" in the lists means this book.
 - **Perfect mirror.** A *delta* BRDF: only the mirror direction carries light, so it cannot be
   sampled from a light and has no pdf in the usual sense. `sampleSpecularBrdf` in
   `src/renderer.cpp`. Read: PBRT, the section on specular reflection.
-- **Microfacet BRDF with GGX** *(planned)*. A rough surface is modelled as many tiny mirror
-  facets. Three pieces: the facet normal distribution **D** (GGX, also called Trowbridge-Reitz),
-  the shadowing and masking term **G** (Smith), and the **Fresnel** term **F** (Schlick's
-  approximation) for how reflectance changes with angle. Roughness controls the blur.
-  Read: Walter, Marschner, Li, Torrance, "Microfacet Models for Refraction through Rough Surfaces"
-  (EGSR 2007), the GGX paper; Heitz, "Understanding the Masking-Shadowing Function in
-  Microfacet-Based BRDFs" (JCGT 2014); Schlick, "An Inexpensive BRDF Model for Physically-based
-  Rendering" (1994); PBRT, the section on microfacet models. For efficient sampling of GGX: Heitz,
-  "Sampling the GGX Distribution of Visible Normals" (JCGT 2018).
+- **Microfacet BRDF with GGX.** A rough surface is modelled as many tiny mirror facets. Three
+  pieces: the facet normal distribution **D** (GGX, also called Trowbridge-Reitz), the shadowing
+  and masking term **G** (Smith), and the **Fresnel** term **F** (Schlick's approximation) for how
+  reflectance changes with angle. Roughness controls the blur (the width alpha of D is roughness
+  squared). The `glossy` material is a metal: `color` is F at normal incidence. Directions are
+  sampled from the distribution of *visible* normals, so the weight of a sample is F * G1(wi),
+  never above 1 (no fireflies at grazing angles). `src/brdf.cpp`. One known limit: this models
+  light bouncing once on a facet, so a very rough surface loses some energy (31% at the roughest
+  setting; the exact value 1 - ln 2 is checked in a test), where a real one would scatter it
+  between facets. Read: Walter, Marschner, Li, Torrance, "Microfacet Models for Refraction through
+  Rough Surfaces" (EGSR 2007), the GGX paper; Heitz, "Understanding the Masking-Shadowing Function
+  in Microfacet-Based BRDFs" (JCGT 2014); Schlick, "An Inexpensive BRDF Model for Physically-based
+  Rendering" (1994); Heitz, "Sampling the GGX Distribution of Visible Normals" (JCGT 2018); PBRT,
+  the section on microfacet models. For the energy loss: Kulla and Conty, "Revisiting Physically
+  Based Shading at Imageworks" (SIGGRAPH course 2017).
 - **Why not Phong.** The renderer's very first materials were Phong-style (a diffuse plus specular
   blend). The plain Phong model is not physically based: it is not energy conserving and
   not reciprocal in general (modified variants fix some of this). Microfacet models are built on

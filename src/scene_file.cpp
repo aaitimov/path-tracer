@@ -98,7 +98,7 @@ using MaterialTable = std::map<std::string, MaterialId>;
 Material readMaterial(const json &value, const std::string &where)
 {
 	requireObject(value, where);
-	checkKeys(value, {"type", "color"}, where);
+	checkKeys(value, {"type", "color", "roughness"}, where);
 	const json &typeValue = member(value, "type", where);
 	if (!typeValue.is_string())
 	{
@@ -106,6 +106,19 @@ Material readMaterial(const json &value, const std::string &where)
 	}
 	const Color color = readColor(member(value, "color", where), where + ".color");
 	const std::string type = typeValue.get<std::string>();
+	if (type == "glossy")
+	{
+		const float roughness = readNumber(member(value, "roughness", where), where + ".roughness");
+		if (!(roughness > 0.f && roughness <= 1.f))
+		{
+			fail(where + ".roughness", "must be in (0, 1]; use a mirror for none");
+		}
+		return Material::glossy(color, roughness);
+	}
+	if (value.contains("roughness"))
+	{
+		fail(where + ".roughness", "only a glossy material has a roughness");
+	}
 	if (type == "diffuse")
 	{
 		return Material::diffuse(color);
@@ -114,7 +127,8 @@ Material readMaterial(const json &value, const std::string &where)
 	{
 		return Material::mirror(color);
 	}
-	fail(where + ".type", "unknown material type \"" + type + "\" (use \"diffuse\" or \"mirror\")");
+	fail(where + ".type",
+		 "unknown material type \"" + type + "\" (use \"diffuse\", \"mirror\" or \"glossy\")");
 }
 
 MaterialId lookUpMaterial(const json &name, const MaterialTable &materials,

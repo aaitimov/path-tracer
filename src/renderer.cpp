@@ -147,6 +147,12 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 
 		// Russian roulette
 		float p = std::max(throughput.r, std::max(throughput.g, throughput.b));
+		// A path that carries no light (for example a glossy reflection that went below the
+		// surface) ends here; dividing by p = 0 below would give NaN.
+		if (!(p > 0.f))
+		{
+			return color;
+		}
 		if (depth > 3)
 		{
 			if (rng::nextFloat() > p)

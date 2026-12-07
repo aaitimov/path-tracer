@@ -55,6 +55,19 @@ TEST_CASE("scene file: a minimal scene")
 	CHECK(camera.height() == 4);
 }
 
+TEST_CASE("scene file: a glossy material with a roughness")
+{
+	LoadedScene loaded = parse(scene(R"(
+		"materials": {"gold": {"type": "glossy", "color": [0.9, 0.7, 0.3], "roughness": 0.25}},
+		"spheres": [{"center": [0, 0, 3], "radius": 1, "material": "gold"}])"));
+	const auto hit = loaded.scene->intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
+	REQUIRE(hit.has_value());
+	const Material &material = loaded.scene->material(hit->material);
+	CHECK(material.type() == Material::Type::Glossy);
+	CHECK(material.roughness() == doctest::Approx(0.25f));
+	CHECK(material.color().g == doctest::Approx(0.7f));
+}
+
 TEST_CASE("scene file: a sphere and a triangle mesh, with materials by name")
 {
 	LoadedScene loaded = parse(scene(R"(
