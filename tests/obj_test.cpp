@@ -117,3 +117,48 @@ TEST_CASE("obj: a missing file is an error that names the path")
 		CHECK(std::string(e.what()).find("/nonexistent/dir/model.obj") != std::string::npos);
 	}
 }
+
+TEST_CASE("obj: usemtl names the material of the faces that follow")
+{
+	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 1 1 0\n"
+							"f 1 2 3\n"
+							"usemtl red\nf 1 2 3\nf 2 4 3\n"
+							"usemtl blue\nf 1 2 3\n"
+							"usemtl red\nf 1 2 4\n");
+	REQUIRE(d.materialNames.size() == 2);
+	CHECK(d.materialNames[0] == "red"); // in order of first use
+	CHECK(d.materialNames[1] == "blue");
+	REQUIRE(d.triangleMaterials.size() == d.triangles.size());
+	const std::vector<int> expected = {ObjData::kNoMaterial, 0, 0, 1, 0};
+	CHECK(d.triangleMaterials == expected);
+}
+
+TEST_CASE("obj: every triangle of a polygon gets the material of its face")
+{
+	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nusemtl wall\nf 1 2 3 4\n");
+	REQUIRE(d.triangles.size() == 2);
+	CHECK(d.triangleMaterials == std::vector<int>{0, 0});
+}
+
+TEST_CASE("obj: a material name may contain spaces, and usemtl needs a name")
+{
+	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl dark red\nf 1 2 3\n");
+	REQUIRE(d.materialNames.size() == 1);
+	CHECK(d.materialNames[0] == "dark red");
+	CHECK(errorOf("usemtl\n").find("line 1") != std::string::npos);
+}
+
+TEST_CASE("obj: without usemtl no triangle has a material")
+{
+	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+	CHECK(d.materialNames.empty());
+	CHECK(d.triangleMaterials == std::vector<int>{ObjData::kNoMaterial});
+}
+
+TEST_CASE("obj: a usemtl no face follows is not a material of the mesh")
+{
+	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl unused\nusemtl used\nf 1 2 3\nusemtl at_the_end\n");
+	REQUIRE(d.materialNames.size() == 1);
+	CHECK(d.materialNames[0] == "used");
+	CHECK(d.triangleMaterials == std::vector<int>{0});
+}

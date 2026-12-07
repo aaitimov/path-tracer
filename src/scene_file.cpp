@@ -130,7 +130,11 @@ Vec3f readScale(const json &value, const std::string &where)
 	return readVec3(value, where);
 }
 
-/* Builds a mesh from `triangles` (a list of [a, b, c] vertex triples) or `obj` (a file), then scales and translates it. */
+/*
+ * Builds a mesh from `triangles` (a list of [a, b, c] vertex triples) or `obj` (a file), then scales and translates it.
+ * Material: inline triangles use `material`. An OBJ's faces use the scene material that `materials` maps their `usemtl`
+ * name to; faces with no name, or a name that is not mapped, use `material` if there is one, and are an error if not.
+ */
 std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &materials, std::optional<MaterialId> forcedMaterial, const std::string &baseDir,
 									   const std::string &where)
 {
@@ -141,10 +145,27 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 	}
 	else
 	{
-		checkKeys(value, {"obj", "triangles", "material", "scale", "translate"}, where);
+		checkKeys(value, {"obj", "triangles", "material", "materials", "scale", "translate"}, where);
 	}
 
-	const MaterialId material = forcedMaterial.has_value() ? *forcedMaterial : lookUpMaterial(member(value, "material", where), materials, where + ".material");
+	std::optional<MaterialId> defaultMaterial = forcedMaterial;
+	if (!forcedMaterial.has_value() && value.contains("material"))
+	{
+		defaultMaterial = lookUpMaterial(value["material"], materials, where + ".material");
+	}
+	std::map<std::string, MaterialId> objMaterials; // OBJ material name to scene material
+	if (value.contains("materials"))
+	{
+		if (!value.contains("obj"))
+		{
+			fail(where + ".materials", "only a mesh from an \"obj\" file has material names to map");
+		}
+		requireObject(value["materials"], where + ".materials");
+		for (const auto &item : value["materials"].items())
+		{
+			objMaterials.emplace(item.key(), lookUpMaterial(item.value(), materials, where + ".materials." + item.key()));
+		}
+	}
 	const Vec3f scale = value.contains("scale") ? readScale(value["scale"], where + ".scale") : Vec3f(1.f, 1.f, 1.f);
 	const Vec3f translate = value.contains("translate") ? readVec3(value["translate"], where + ".translate") : Vec3f(0.f, 0.f, 0.f);
 	const auto transform = [&](const Point3f &p) { return p * scale + translate; };
@@ -164,14 +185,47 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 		}
 		const std::filesystem::path path = std::filesystem::path(baseDir) / value["obj"].get<std::string>();
 		const ObjData obj = loadObjFile(path.string());
-		for (const auto &t : obj.triangles)
+		for (const auto &entry : objMaterials)
 		{
-			builder.addTriangle(transform(obj.positions[t[0]]), transform(obj.positions[t[1]]), transform(obj.positions[t[2]]), material);
+			if (std::find(obj.materialNames.begin(), obj.materialNames.end(), entry.first) == obj.materialNames.end())
+			{
+				std::string known;
+				for (const std::string &name : obj.materialNames)
+				{
+					known += (known.empty() ? "" : ", ") + name;
+				}
+				fail(where + ".materials", "the OBJ has no material named \"" + entry.first + "\" (it uses: " + (known.empty() ? "none" : known) + ")");
+			}
+		}
+		for (std::size_t i = 0; i < obj.triangles.size(); ++i)
+		{
+			std::optional<MaterialId> id = defaultMaterial;
+			const int named = obj.triangleMaterials[i];
+			if (named != ObjData::kNoMaterial)
+			{
+				const auto mapped = objMaterials.find(obj.materialNames[static_cast<std::size_t>(named)]);
+				if (mapped != objMaterials.end())
+				{
+					id = mapped->second;
+				}
+				else if (!id.has_value())
+				{
+					fail(where, "the OBJ material \"" + obj.materialNames[static_cast<std::size_t>(named)] +
+									"\" is not in \"materials\", and the mesh has no default \"material\"");
+				}
+			}
+			else if (!id.has_value())
+			{
+				fail(where, "the OBJ has faces before any usemtl, and the mesh has no default \"material\"");
+			}
+			const auto &t = obj.triangles[i];
+			builder.addTriangle(transform(obj.positions[t[0]]), transform(obj.positions[t[1]]), transform(obj.positions[t[2]]), *id);
 		}
 		triangleCount = obj.triangles.size();
 	}
 	else
 	{
+		const MaterialId material = defaultMaterial.has_value() ? *defaultMaterial : lookUpMaterial(member(value, "material", where), materials, where + ".material");
 		const json &triangles = value["triangles"];
 		if (!triangles.is_array())
 		{
