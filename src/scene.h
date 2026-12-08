@@ -70,4 +70,15 @@ public:
 							 const Normal3f &normal) const;
 
 	bool isPointVisible(const Point3f &pointFrom, const Point3f &point) const;
+
+	// TRIAL
+	const std::vector<Triangle> &triangles() const
+	{
+		return m_triangles;
+	}
+	const Bvh &bvh() const
+	{
+		updateBvh();
+		return m_bvh;
+	}
 };

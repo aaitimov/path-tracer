@@ -26,6 +26,20 @@ public:
 
 	std::optional<Intersection> intersect(const Ray &r) const;
 
+	// TRIAL: what a GPU needs to know about the triangle.
+	const Point3f &a() const
+	{
+		return m_a;
+	}
+	const Vec3f &e1() const
+	{
+		return m_e1;
+	}
+	const Vec3f &e2() const
+	{
+		return m_e2;
+	}
+
 	const Normal3f &normal() const;
 
 	MaterialId material() const;

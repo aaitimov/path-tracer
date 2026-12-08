@@ -74,6 +74,16 @@ public:
 	 * intersection test has. */
 	explicit Bvh(const std::vector<Aabb> &bounds);
 
+	// TRIAL: the tree as flat arrays, for upload to a GPU.
+	const std::vector<Node> &nodes() const
+	{
+		return m_nodes;
+	}
+	const std::vector<std::uint32_t> &order() const
+	{
+		return m_order;
+	}
+
 	std::size_t nodeCount() const
 	{
 		return m_nodes.size();
