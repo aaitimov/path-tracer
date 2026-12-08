@@ -4,13 +4,13 @@
 gets cleaner every moment. Drag the mouse to look around; the picture follows at once, in a coarse
 version, and refines again when you stop.
 
-It works on macOS, Linux and Windows through [SDL3](https://libsdl.org). It is an optional part of
-the build, so a plain build needs no windowing library.
+It works on macOS, Linux and Windows through [SDL3](https://libsdl.org). It is built by default;
+`-DPT_BUILD_VIEWER=OFF` leaves it out, along with the SDL3 download and the need for a windowing library.
 
 ## Build
 
 ```sh
-cmake -B build -DPT_BUILD_VIEWER=ON
+cmake -B build
 cmake --build build --target path-tracer-viewer
 ```
 
