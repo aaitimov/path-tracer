@@ -1,4 +1,4 @@
-# path-tracing
+# path-tracer
 
 A small C++17 Monte Carlo path tracer. It renders scenes described in JSON files (four Cornell box scenes are included) to a BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
 
