@@ -119,7 +119,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			{
 				color = color + throughput * intersection->emission;
 			}
-			else if (intersection->light != nullptr)
+			else
 			{
 				// A bounce found a light, which light sampling could have found too: weight the two
 				// strategies against each other (the light's side of this is in the block below).
@@ -127,8 +127,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 				// have started from as well); for a light's emitting side it is the winding normal.
 				const Point3f hitPoint = ray.origin + ray.direction * intersection->t;
 				const float lightPdf =
-					intersection->light->pdfSolidAngle(ray.origin, hitPoint, intersection->normal) /
-					m_scene->numberOfLights();
+					m_scene->lightPdfSolidAngle(ray.origin, hitPoint, intersection->normal);
 				const float weight = powerHeuristic(previousBrdfPdf, lightPdf);
 				color = color + throughput * intersection->emission * weight;
 			}
@@ -136,29 +135,22 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 
 		specularReflection = isDelta(material);
 
-		float lightPdf = 0.0f;
 		// Light sampling
 		if (!specularReflection && m_scene->numberOfLights() > 0)
 		{
-			const auto &randomLight = m_scene->chooseRandomLight();
-
-			Ray lightRay;
-			Color emission =
-				randomLight.sampleEmission(*m_scene, intersectionPoint, normal, lightPdf, lightRay);
-			lightPdf = lightPdf / m_scene->numberOfLights();
+			const LightSample light = m_scene->sampleLight(intersectionPoint);
+			const Vec3f &wi = light.ray.direction;
 
 			// One-sided: a light behind the surface (cos <= 0) must not light it. This used |cos|.
-			float cosSurface = dot(lightRay.direction, normal);
-			if (lightPdf > 0.0f && cosSurface > 0.0f && !emission.isBlack())
+			float cosSurface = dot(wi, normal);
+			if (light.pdf > 0.0f && cosSurface > 0.0f && !light.emission.isBlack())
 			{
-				Color brdf = evalBrdf(material, lightRay.direction, wo, normal) * cosSurface;
+				Color brdf = evalBrdf(material, wi, wo, normal) * cosSurface;
 				// A point light cannot be hit by a bounce, so light sampling is its only strategy.
 				const float weight =
-					randomLight.isDelta()
-						? 1.f
-						: powerHeuristic(lightPdf,
-										 pdfBrdf(material, lightRay.direction, wo, normal));
-				color = color + throughput * emission * brdf * weight / lightPdf;
+					light.isDelta ? 1.f
+								  : powerHeuristic(light.pdf, pdfBrdf(material, wi, wo, normal));
+				color = color + throughput * light.emission * brdf * weight / light.pdf;
 			}
 		}
 

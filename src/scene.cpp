@@ -17,6 +17,14 @@ void Scene::addObject(std::unique_ptr<TriangleMesh> objectPtr)
 	{
 		throw std::invalid_argument("A mesh uses a material that is not in the scene");
 	}
+	for (const Triangle &triangle : objectPtr->triangles())
+	{
+		const Color &emission = m_materials[triangle.material()].emission();
+		if (!emission.isBlack())
+		{
+			m_areaLights.add(triangle, emission);
+		}
+	}
 	m_objects.push_back(std::move(*objectPtr));
 }
 
@@ -26,47 +34,117 @@ void Scene::addSphere(const Sphere &sphere)
 	{
 		throw std::invalid_argument("A sphere uses a material that is not in the scene");
 	}
+	if (!m_materials[sphere.material()].emission().isBlack())
+	{
+		throw std::invalid_argument("An emitting sphere is not supported yet; use a mesh");
+	}
 	m_spheres.push_back(sphere);
 }
 
-int Scene::addLightSource(std::unique_ptr<Light> lightSourcePtr)
+void Scene::addPointLight(const PointLight &light)
 {
-	if (!lightSourcePtr->allMaterialIdsValid(m_materials.size()))
-	{
-		throw std::invalid_argument("A light uses a material that is not in the scene");
-	}
-	m_lights.push_back(std::move(lightSourcePtr));
-	return m_lights.size() - 1;
+	m_pointLights.push_back(light);
 }
 
 std::optional<Intersection> Scene::intersect(const Ray &r) const
 {
 	std::optional<Intersection> firstHit;
-	for (const auto &light : m_lights)
-	{
-		auto intersection = light->intersect(r);
-		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
+	bool firstEmits = false;
+	const auto consider = [&](const std::optional<Intersection> &intersection) {
+		if (!intersection.has_value())
+		{
+			return;
+		}
+		const bool emits = !m_materials[intersection->material].emission().isBlack();
+		// Of exactly equally distant hits the emitting one wins, so that a light lying in a ceiling
+		// shows whatever order they were added in.
+		if (!firstHit.has_value() || intersection->t < firstHit->t ||
+			(intersection->t == firstHit->t && emits && !firstEmits))
 		{
 			firstHit.emplace(intersection.value());
+			firstEmits = emits;
 		}
-	}
+	};
 	for (const TriangleMesh &object : m_objects)
 	{
-		auto intersection = object.intersect(r);
-		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
-		{
-			firstHit.emplace(intersection.value());
-		}
+		consider(object.intersect(r));
 	}
 	for (const Sphere &sphere : m_spheres)
 	{
-		auto intersection = sphere.intersect(r);
-		if (intersection.has_value() && (!firstHit.has_value() || (intersection->t < firstHit->t)))
-		{
-			firstHit.emplace(intersection.value());
-		}
+		consider(sphere.intersect(r));
+	}
+	// Only the side the winding normal faces emits.
+	if (firstEmits && firstHit->frontFace)
+	{
+		firstHit->emission = m_materials[firstHit->material].emission();
 	}
 	return firstHit;
+}
+
+unsigned Scene::numberOfLights() const
+{
+	return static_cast<unsigned>(m_pointLights.size()) + (m_areaLights.empty() ? 0u : 1u);
+}
+
+LightSample Scene::sampleLight(const Point3f &from) const
+{
+	const unsigned count = numberOfLights();
+	if (count == 0)
+	{
+		throw std::logic_error("The scene has no light sources");
+	}
+	// Index 0 is the emitting triangles, if there are any; the point lights follow.
+	unsigned index = static_cast<unsigned>(rng::nextInt(0, static_cast<int>(count) - 1));
+	LightSample sample;
+	if (!m_areaLights.empty())
+	{
+		if (index == 0)
+		{
+			Normal3f lightNormal;
+			Color emission;
+			const Point3f point = m_areaLights.samplePoint(lightNormal, emission);
+			sample.ray = Ray(from, normalize(point - from));
+			// The light emits only on the side its normal faces; edge-on samples (cos = 0) are
+			// discarded too, since the solid angle pdf divides by cos.
+			if (!(dot(lightNormal, sample.ray.direction * -1.f) > 0.f))
+			{
+				return sample;
+			}
+			sample.pdf = m_areaLights.pdfSolidAngle(from, point, lightNormal) / count;
+			if (isPointVisible(from, point))
+			{
+				sample.emission = emission;
+			}
+			return sample;
+		}
+		--index;
+	}
+
+	const PointLight &light = m_pointLights[index];
+	sample.isDelta = true;
+	sample.pdf = 1.f / count;
+	sample.ray = Ray(from, light.position - from);
+	if (!isPointVisible(from, light.position))
+	{
+		return sample;
+	}
+	const float r2 = lengthSquared(light.position - from);
+	if (r2 < 1e-12f)
+	{
+		return sample; // the shaded point is at the light: the 1/r^2 falloff would be infinite
+	}
+	sample.emission = light.color * light.intensity * kInvPi / (4 * r2);
+	return sample;
+}
+
+float Scene::lightPdfSolidAngle(const Point3f &from, const Point3f &point,
+								const Normal3f &normal) const
+{
+	if (m_areaLights.empty())
+	{
+		return 0.f;
+	}
+	return m_areaLights.pdfSolidAngle(from, point, normal) / numberOfLights();
 }
 
 namespace
@@ -105,18 +183,4 @@ bool Scene::isPointVisible(const Point3f &pointFrom, const Point3f &point) const
 		}
 	}
 	return true;
-}
-
-const Light &Scene::chooseRandomLight() const
-{
-	if (m_lights.empty())
-	{
-		throw std::logic_error("The scene has no light sources");
-	}
-	return *m_lights[rng::nextInt(0, static_cast<int>(m_lights.size()) - 1)];
-}
-
-unsigned Scene::numberOfLights() const
-{
-	return m_lights.size();
 }

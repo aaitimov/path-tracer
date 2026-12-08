@@ -20,88 +20,95 @@ namespace
 const Material kWhiteMaterial = Material::diffuse(Color(1.f, 1.f, 1.f));
 const MaterialId kWhite = 0;
 
+// Registers an emitting white material.
+MaterialId addLamp(Scene &scene, float strength)
+{
+	return scene.addMaterial(kWhiteMaterial.emitting(Color(strength, strength, strength)));
+}
+
 // A 2x2 square light at height y = 10. facingDown selects the winding, and so the normal direction.
-std::unique_ptr<TriangleMesh> lightQuad(bool facingDown)
+std::unique_ptr<TriangleMesh> lightQuad(bool facingDown, MaterialId material)
 {
 	TriangleMesh::Builder builder;
 	if (facingDown)
 	{
 		builder.addTriangle(Vec3f(-1.f, 10.f, -1.f), Vec3f(1.f, 10.f, -1.f), Vec3f(1.f, 10.f, 1.f),
-							kWhite);
+							material);
 		builder.addTriangle(Vec3f(-1.f, 10.f, -1.f), Vec3f(1.f, 10.f, 1.f), Vec3f(-1.f, 10.f, 1.f),
-							kWhite);
+							material);
 	}
 	else
 	{
 		builder.addTriangle(Vec3f(-1.f, 10.f, -1.f), Vec3f(1.f, 10.f, 1.f), Vec3f(1.f, 10.f, -1.f),
-							kWhite);
+							material);
 		builder.addTriangle(Vec3f(-1.f, 10.f, -1.f), Vec3f(-1.f, 10.f, 1.f), Vec3f(1.f, 10.f, 1.f),
-							kWhite);
+							material);
 	}
 	return builder.build();
+}
+
+// A scene with the white material and an area light of the given strength.
+void addQuadLight(Scene &scene, bool facingDown, float strength)
+{
+	scene.addMaterial(kWhiteMaterial);
+	scene.addObject(lightQuad(facingDown, addLamp(scene, strength)));
+}
+
+PointLight pointLight(const Point3f &position, float intensity)
+{
+	return {position, Color(1.f, 1.f, 1.f), intensity};
 }
 } // namespace
 
 TEST_CASE("an area light emits towards the side its normal faces, with a finite pdf")
 {
 	Scene scene;
-	scene.addMaterial(kWhiteMaterial);
-	AreaLight light(lightQuad(true), Color(5.f, 5.f, 5.f));
-	Ray lightRay;
-	float pdf = -1.f;
-	Color emission =
-		light.sampleEmission(scene, Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), pdf, lightRay);
-	CHECK(emission.r == doctest::Approx(5.f));
-	CHECK(std::isfinite(pdf));
-	CHECK(pdf > 0.f);
-	CHECK(lightRay.origin.y == doctest::Approx(0.f));
-	CHECK(lightRay.direction.y > 0.f);
+	addQuadLight(scene, true, 5.f);
+	const LightSample light = scene.sampleLight(Vec3f(0.f, 0.f, 0.f));
+	CHECK(light.emission.r == doctest::Approx(5.f));
+	CHECK(std::isfinite(light.pdf));
+	CHECK(light.pdf > 0.f);
+	CHECK_FALSE(light.isDelta);
+	CHECK(light.ray.origin.y == doctest::Approx(0.f));
+	CHECK(light.ray.direction.y > 0.f);
 }
 
 TEST_CASE("an area light does not emit from its back side, and reports pdf 0")
 {
 	Scene scene;
-	scene.addMaterial(kWhiteMaterial);
-	AreaLight light(lightQuad(false), Color(5.f, 5.f, 5.f));
-	Ray lightRay;
-	float pdf = -1.f;
-	Color emission =
-		light.sampleEmission(scene, Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), pdf, lightRay);
-	CHECK(emission.isBlack());
-	CHECK(pdf == 0.f);
+	addQuadLight(scene, false, 5.f);
+	const LightSample light = scene.sampleLight(Vec3f(0.f, 0.f, 0.f));
+	CHECK(light.emission.isBlack());
+	CHECK(light.pdf == 0.f);
 }
 
 TEST_CASE("an area light sampled edge-on (cos = 0) gives pdf 0, never inf or NaN")
 {
 	Scene scene;
-	scene.addMaterial(kWhiteMaterial);
-	AreaLight light(lightQuad(true), Color(5.f, 5.f, 5.f));
-	Ray lightRay;
-	float pdf = -1.f;
+	addQuadLight(scene, true, 5.f);
 	// The shaded point is in the plane of the light, so every sample direction is edge-on.
-	Color emission =
-		light.sampleEmission(scene, Vec3f(5.f, 10.f, 0.f), Vec3f(0.f, 1.f, 0.f), pdf, lightRay);
-	CHECK(emission.isBlack());
-	CHECK(std::isfinite(pdf));
-	CHECK(pdf == 0.f);
+	const LightSample light = scene.sampleLight(Vec3f(5.f, 10.f, 0.f));
+	CHECK(light.emission.isBlack());
+	CHECK(std::isfinite(light.pdf));
+	CHECK(light.pdf == 0.f);
 }
 
 TEST_CASE("a point light's ray starts at the shaded point and points at the light")
 {
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
-	PointLight light(Vec3f(0.f, 4.f, 0.f), Color(1.f, 1.f, 1.f), 2.f);
-	Ray lightRay;
-	float pdf = 0.f;
-	Color emission =
-		light.sampleEmission(scene, Vec3f(3.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), pdf, lightRay);
+	scene.addPointLight(pointLight(Vec3f(0.f, 4.f, 0.f), 2.f));
+	const LightSample light = scene.sampleLight(Vec3f(3.f, 0.f, 0.f));
+	const Ray &lightRay = light.ray;
+	const Color &emission = light.emission;
+	CHECK(light.isDelta);
 	CHECK(lightRay.origin.x == doctest::Approx(3.f));
 	CHECK(lightRay.origin.y == doctest::Approx(0.f));
 	CHECK(lightRay.direction.x == doctest::Approx(-0.6f));
 	CHECK(lightRay.direction.y == doctest::Approx(0.8f));
 	// intensity / (4 pi r^2) with r^2 = 25
 	CHECK(emission.r == doctest::Approx(2.f / (4.f * 3.14159265f * 25.f)).epsilon(1e-4));
-	CHECK(pdf == doctest::Approx(1.f));
+	CHECK(light.pdf == doctest::Approx(1.f));
 }
 
 TEST_CASE("a point light is blocked by an occluder")
@@ -112,22 +119,17 @@ TEST_CASE("a point light is blocked by an occluder")
 						.addTriangle(Vec3f(-50.f, 2.f, -50.f), Vec3f(50.f, 2.f, -50.f),
 									 Vec3f(0.f, 2.f, 50.f), kWhite)
 						.build());
-	PointLight light(Vec3f(0.f, 4.f, 0.f), Color(1.f, 1.f, 1.f), 2.f);
-	Ray lightRay;
-	float pdf = 0.f;
-	CHECK(light.sampleEmission(scene, Vec3f(1.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), pdf, lightRay)
-			  .isBlack());
+	scene.addPointLight(pointLight(Vec3f(0.f, 4.f, 0.f), 2.f));
+	CHECK(scene.sampleLight(Vec3f(1.f, 0.f, 0.f)).emission.isBlack());
 	// A point above the occluder sees the light.
-	CHECK_FALSE(
-		light.sampleEmission(scene, Vec3f(1.f, 3.f, 0.f), Vec3f(0.f, 1.f, 0.f), pdf, lightRay)
-			.isBlack());
+	CHECK_FALSE(scene.sampleLight(Vec3f(1.f, 3.f, 0.f)).emission.isBlack());
 }
 
 TEST_CASE("choosing a light with none in the scene throws instead of reading out of bounds")
 {
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
-	CHECK_THROWS_AS(scene.chooseRandomLight(), std::logic_error);
+	CHECK_THROWS_AS(scene.sampleLight(Point3f(0.f)), std::logic_error);
 }
 
 TEST_CASE("rendering a scene without lights does not crash and stays finite")
@@ -161,8 +163,7 @@ TEST_CASE("a point light behind a surface does not light that surface")
 						 .addTriangle(Vec3f(-50.f, 0.f, -50.f), Vec3f(50.f, 0.f, -50.f),
 									  Vec3f(0.f, 0.f, 50.f), kWhite)
 						 .build());
-	scene->addLightSource(
-		std::make_unique<PointLight>(Vec3f(0.f, -5.f, 0.f), Color(1.f, 1.f, 1.f), 500.f));
+	scene->addPointLight(pointLight(Vec3f(0.f, -5.f, 0.f), 500.f));
 	Renderer renderer(
 		Camera(Vec3f(0.f, 5.f, -5.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 40.f, 8, 8),
 		std::move(scene));
@@ -186,8 +187,7 @@ TEST_CASE("a point light in front of a surface does light it")
 						 .addTriangle(Vec3f(-50.f, 0.f, -50.f), Vec3f(50.f, 0.f, -50.f),
 									  Vec3f(0.f, 0.f, 50.f), kWhite)
 						 .build());
-	scene->addLightSource(
-		std::make_unique<PointLight>(Vec3f(0.f, 5.f, 0.f), Color(1.f, 1.f, 1.f), 500.f));
+	scene->addPointLight(pointLight(Vec3f(0.f, 5.f, 0.f), 500.f));
 	Renderer renderer(
 		Camera(Vec3f(0.f, 5.f, -5.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 40.f, 8, 8),
 		std::move(scene));
@@ -199,11 +199,8 @@ TEST_CASE("a point light coinciding with the shaded point gives no emission inst
 {
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
-	PointLight light(Vec3f(1.f, 2.f, 3.f), Color(1.f, 1.f, 1.f), 2.f);
-	Ray lightRay;
-	float pdf = 0.f;
-	Color emission =
-		light.sampleEmission(scene, Vec3f(1.f, 2.f, 3.f), Vec3f(0.f, 1.f, 0.f), pdf, lightRay);
+	scene.addPointLight(pointLight(Vec3f(1.f, 2.f, 3.f), 2.f));
+	const Color emission = scene.sampleLight(Vec3f(1.f, 2.f, 3.f)).emission;
 	CHECK(std::isfinite(emission.r));
 	CHECK(emission.isBlack());
 }
@@ -212,27 +209,28 @@ namespace
 {
 // The same 2x2 light as lightQuad(true), cut at x = 0.5 into a 1.5-wide and a 0.5-wide strip of two
 // triangles each, so the four triangles have areas 1.5, 1.5, 0.5 and 0.5 (not all alike).
-std::unique_ptr<TriangleMesh> unevenLightQuad()
+std::unique_ptr<TriangleMesh> unevenLightQuad(MaterialId material)
 {
 	TriangleMesh::Builder builder;
 	for (const auto &strip :
 		 {std::pair<float, float>(-1.f, 0.5f), std::pair<float, float>(0.5f, 1.f)})
 	{
 		builder.addTriangle(Vec3f(strip.first, 10.f, -1.f), Vec3f(strip.second, 10.f, -1.f),
-							Vec3f(strip.second, 10.f, 1.f), kWhite);
+							Vec3f(strip.second, 10.f, 1.f), material);
 		builder.addTriangle(Vec3f(strip.first, 10.f, -1.f), Vec3f(strip.second, 10.f, 1.f),
-							Vec3f(strip.first, 10.f, 1.f), kWhite);
+							Vec3f(strip.first, 10.f, 1.f), material);
 	}
 	return builder.build();
 }
 
 // The average of emission * cos / pdf over light samples: an estimate of the light arriving at the
 // point (the irradiance), which must not depend on how the light is cut into triangles.
-float estimatedIrradiance(std::unique_ptr<TriangleMesh> shape)
+float estimatedIrradiance(bool uneven)
 {
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
-	AreaLight light(std::move(shape), Color(1.f, 1.f, 1.f));
+	const MaterialId lamp = addLamp(scene, 1.f);
+	scene.addObject(uneven ? unevenLightQuad(lamp) : lightQuad(true, lamp));
 	// Close below the light (it is at y = 10), so the lighting changes a lot across its surface;
 	// from far away it is nearly constant and even a wrong weighting would average out.
 	const Point3f point(0.3f, 9.f, -0.2f);
@@ -242,12 +240,10 @@ float estimatedIrradiance(std::unique_ptr<TriangleMesh> shape)
 	double sum = 0.0;
 	for (int i = 0; i < samples; ++i)
 	{
-		Ray lightRay;
-		float pdf = 0.f;
-		const Color emission = light.sampleEmission(scene, point, normal, pdf, lightRay);
-		if (pdf > 0.f && !emission.isBlack())
+		const LightSample light = scene.sampleLight(point);
+		if (light.pdf > 0.f && !light.emission.isBlack())
 		{
-			sum += emission.r * dot(lightRay.direction, normal) / pdf;
+			sum += light.emission.r * dot(light.ray.direction, normal) / light.pdf;
 		}
 	}
 	return static_cast<float>(sum / samples);
@@ -258,19 +254,21 @@ TEST_CASE("an area light gives the same lighting however its triangles are cut")
 {
 	// Triangles of unequal area must be picked in proportion to their area, or the 1 / area pdf
 	// is wrong and the estimate is biased.
-	const float even = estimatedIrradiance(lightQuad(true));
-	const float uneven = estimatedIrradiance(unevenLightQuad());
+	const float even = estimatedIrradiance(false);
+	const float uneven = estimatedIrradiance(true);
 	CHECK(even > 0.f);
 	CHECK(uneven == doctest::Approx(even).epsilon(0.02));
 }
 
-TEST_CASE("an area light needs a shape with a positive area")
+TEST_CASE("an emitting triangle without area is not a light")
 {
+	Scene scene;
+	scene.addMaterial(kWhiteMaterial);
+	const MaterialId lamp = addLamp(scene, 1.f);
 	TriangleMesh::Builder flat; // three points on a line: no area
-	flat.addTriangle(Vec3f(0.f, 10.f, 0.f), Vec3f(1.f, 10.f, 0.f), Vec3f(2.f, 10.f, 0.f), kWhite);
-	CHECK_THROWS_AS(AreaLight(flat.build(), Color(1.f, 1.f, 1.f)), std::invalid_argument);
-	CHECK_THROWS_AS(AreaLight(nullptr, Color(1.f, 1.f, 1.f)), std::invalid_argument);
-	CHECK_NOTHROW(AreaLight(lightQuad(true), Color(1.f, 1.f, 1.f)));
+	flat.addTriangle(Vec3f(0.f, 10.f, 0.f), Vec3f(1.f, 10.f, 0.f), Vec3f(2.f, 10.f, 0.f), lamp);
+	scene.addObject(flat.build());
+	CHECK(scene.numberOfLights() == 0);
 }
 
 TEST_CASE("mis: the power heuristic weights of two strategies sum to 1")
@@ -290,19 +288,16 @@ TEST_CASE("mis: the power heuristic weights of two strategies sum to 1")
 TEST_CASE("an area light emits to its front side only, also when a ray hits it")
 {
 	Scene scene;
-	scene.addMaterial(kWhiteMaterial);
-	scene.addLightSource(std::make_unique<AreaLight>(lightQuad(true), Color(5.f, 5.f, 5.f)));
+	addQuadLight(scene, true, 5.f);
 	// The quad faces down. From below, a ray hits its front; from above, its back.
 	const auto front = scene.intersect(Ray(Point3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f)));
 	REQUIRE(front.has_value());
 	CHECK(front->frontFace);
 	CHECK(front->emission.r == doctest::Approx(5.f));
-	CHECK(front->light != nullptr);
 	const auto back = scene.intersect(Ray(Point3f(0.f, 20.f, 0.f), Vec3f(0.f, -1.f, 0.f)));
 	REQUIRE(back.has_value());
 	CHECK_FALSE(back->frontFace);
 	CHECK(back->emission.isBlack());
-	CHECK(back->light == nullptr);
 }
 
 namespace
@@ -315,10 +310,9 @@ void checkStrategiesAgree(const Material &material, const Vec3f &wo, double tole
 {
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
-	scene.addLightSource(std::make_unique<AreaLight>(unevenLightQuad(), Color(1.f, 1.f, 1.f)));
+	scene.addObject(unevenLightQuad(addLamp(scene, 1.f)));
 	const Point3f point(0.3f, 9.f, -0.2f);
 	const Normal3f normal(0.f, 1.f, 0.f);
-	const Light &light = scene.chooseRandomLight(); // the only light
 
 	rng::seed(2024);
 	const int samples = 150000;
@@ -326,9 +320,10 @@ void checkStrategiesAgree(const Material &material, const Vec3f &wo, double tole
 	for (int i = 0; i < samples; ++i)
 	{
 		// Strategy 1: sample the light.
-		Ray lightRay;
-		float lightPdf = 0.f;
-		const Color emission = light.sampleEmission(scene, point, normal, lightPdf, lightRay);
+		const LightSample light = scene.sampleLight(point);
+		const Ray &lightRay = light.ray;
+		const float lightPdf = light.pdf;
+		const Color &emission = light.emission;
 		const float cosLight = dot(lightRay.direction, normal);
 		if (lightPdf > 0.f && cosLight > 0.f && !emission.isBlack())
 		{
@@ -345,10 +340,10 @@ void checkStrategiesAgree(const Material &material, const Vec3f &wo, double tole
 		const float u2 = rng::nextFloat();
 		const BrdfSample s = sampleBrdf(material, wo, normal, u1, u2);
 		const auto hit = scene.intersect(Ray::withUnitDirection(point, s.direction));
-		if (hit.has_value() && hit->light != nullptr)
+		if (hit.has_value() && !hit->emission.isBlack())
 		{
 			const Point3f hitPoint = point + s.direction * hit->t;
-			const float pdfLight = hit->light->pdfSolidAngle(point, hitPoint, hit->normal);
+			const float pdfLight = scene.lightPdfSolidAngle(point, hitPoint, hit->normal);
 			const float value = hit->emission.r * s.f.r * dot(s.direction, normal) / s.pdf;
 			viaBrdf += value;
 			viaMis += value * powerHeuristic(s.pdf, pdfLight);
@@ -374,4 +369,111 @@ TEST_CASE("mis: light sampling, BRDF sampling and their weighted sum agree, for 
 	const Vec3f wo = normalize(Vec3f(0.3f, 1.f, 0.1f));
 	checkStrategiesAgree(Material::glossy(Color(1.f, 1.f, 1.f), 0.5f), wo, 0.03);
 	checkStrategiesAgree(Material::glossy(Color(0.9f, 0.6f, 0.3f), 0.8f), wo, 0.03);
+}
+
+TEST_CASE("an emitting surface blocks light from other lights")
+{
+	// A lamp between the shaded point and a point light: the point light must not shine through.
+	Scene scene;
+	addQuadLight(scene, false, 1.f); // at y = 10, emitting upwards, away from the point below
+	scene.addPointLight(pointLight(Point3f(0.f, 20.f, 0.f), 100.f));
+	REQUIRE(scene.numberOfLights() == 2);
+	CHECK_FALSE(scene.isPointVisible(Point3f(0.f, 0.f, 0.f), Point3f(0.f, 20.f, 0.f)));
+	rng::seed(3);
+	for (int i = 0; i < 50; ++i)
+	{
+		// Neither the lamp (seen from behind) nor the point light behind it lights this point.
+		CHECK(scene.sampleLight(Point3f(0.f, 0.f, 0.f)).emission.isBlack());
+	}
+}
+
+TEST_CASE("the light pdf includes the choice between lights")
+{
+	Scene one;
+	addQuadLight(one, true, 1.f);
+	Scene two;
+	addQuadLight(two, true, 1.f);
+	two.addPointLight(pointLight(Point3f(5.f, 5.f, 0.f), 1.f));
+	const Point3f from(0.f, 0.f, 0.f);
+	const Point3f onLight(0.2f, 10.f, 0.1f);
+	const Normal3f normal(0.f, -1.f, 0.f);
+	CHECK(two.lightPdfSolidAngle(from, onLight, normal) ==
+		  doctest::Approx(one.lightPdfSolidAngle(from, onLight, normal) / 2.f));
+	rng::seed(8);
+	int points = 0;
+	for (int i = 0; i < 4000; ++i)
+	{
+		const LightSample light = two.sampleLight(from);
+		points += light.isDelta;
+		if (light.isDelta)
+		{
+			CHECK(light.pdf == doctest::Approx(0.5f));
+		}
+		else
+		{
+			// The sampled direction must carry the same pdf as a bounce that hits it there.
+			const auto hit = two.intersect(light.ray);
+			REQUIRE(hit.has_value());
+			const Point3f hitPoint = from + light.ray.direction * hit->t;
+			CHECK(
+				light.pdf ==
+				doctest::Approx(two.lightPdfSolidAngle(from, hitPoint, hit->normal)).epsilon(1e-3));
+		}
+	}
+	CHECK(points == doctest::Approx(2000).epsilon(0.08));
+}
+
+TEST_CASE("a light lying in a surface shows, whatever order they were added in")
+{
+	for (bool lampFirst : {true, false})
+	{
+		Scene scene;
+		scene.addMaterial(kWhiteMaterial);
+		const MaterialId lamp = addLamp(scene, 5.f);
+		// The same quad twice: once emitting, once an ordinary ceiling.
+		if (lampFirst)
+		{
+			scene.addObject(lightQuad(true, lamp));
+			scene.addObject(lightQuad(true, kWhite));
+		}
+		else
+		{
+			scene.addObject(lightQuad(true, kWhite));
+			scene.addObject(lightQuad(true, lamp));
+		}
+		const auto hit = scene.intersect(Ray(Point3f(0.3f, 0.f, 0.1f), Vec3f(0.f, 1.f, 0.f)));
+		REQUIRE(hit.has_value());
+		CAPTURE(lampFirst);
+		CHECK(hit->material == lamp);
+		CHECK(hit->emission.r == doctest::Approx(5.f));
+	}
+}
+
+TEST_CASE("only the emitting triangles of a mesh are lights")
+{
+	Scene scene;
+	scene.addMaterial(kWhiteMaterial);
+	const MaterialId lamp = addLamp(scene, 2.f);
+	TriangleMesh::Builder builder;
+	builder.addTriangle(Vec3f(-1.f, 10.f, -1.f), Vec3f(1.f, 10.f, -1.f), Vec3f(1.f, 10.f, 1.f),
+						lamp);
+	builder.addTriangle(Vec3f(20.f, 10.f, -1.f), Vec3f(22.f, 10.f, -1.f), Vec3f(22.f, 10.f, 1.f),
+						kWhite);
+	scene.addObject(builder.build());
+	REQUIRE(scene.numberOfLights() == 1);
+	rng::seed(4);
+	for (int i = 0; i < 200; ++i)
+	{
+		const LightSample light = scene.sampleLight(Point3f(0.f, 0.f, 0.f));
+		// Towards the lamp triangle (x in [-1, 1] at height 10), never the other one.
+		CHECK(std::abs(light.ray.direction.x / light.ray.direction.y) < 0.11f);
+		CHECK(light.emission.r == doctest::Approx(2.f));
+	}
+}
+
+TEST_CASE("an emitting sphere is rejected, as it could not be sampled")
+{
+	Scene scene;
+	const MaterialId lamp = addLamp(scene, 1.f);
+	CHECK_THROWS_AS(scene.addSphere(Sphere(Point3f(0.f), 1.f, lamp)), std::invalid_argument);
 }

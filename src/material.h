@@ -26,6 +26,7 @@ private:
 	Type m_type;
 	Color m_color;
 	float m_roughness;
+	Color m_emission; // black unless set with emitting()
 
 	Material(Type type, const Color &color, float roughness);
 
@@ -50,6 +51,13 @@ public:
 	 * refraction of 1.5). The coat's highlight is white, not tinted by `albedo`. `roughness` is of
 	 * the coat, in (0, 1], as for glossy(). Throws std::invalid_argument otherwise. */
 	static Material plastic(const Color &albedo, float roughness);
+
+	/* The same material, also giving off light of this colour and strength from the side the
+	 * surface's normal faces. A mesh with such a material is an area light. */
+	Material emitting(const Color &emission) const;
+
+	/* Black for a material that does not emit. */
+	const Color &emission() const;
 
 	Type type() const;
 
