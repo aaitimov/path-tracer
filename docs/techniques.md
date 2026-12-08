@@ -118,9 +118,10 @@ below, with code. "PBRT" in the lists means this book.
 
 - **Moller-Trumbore ray/triangle intersection.** `Triangle::intersect` in `src/objects.cpp`.
   Read: Moller and Trumbore, "Fast, Minimum Storage Ray/Triangle Intersection" (JGT 1997).
-- **Bounding volume hierarchy (BVH).** Triangles are grouped in a tree of bounding boxes so that a
-  ray skips whole groups it misses. It turned the 6320-triangle teapot from 6 minutes to 3
-  seconds. `src/bvh.h`, `src/bvh.cpp`. Read: PBRT, the chapter on primitives and intersection
+- **Bounding volume hierarchy (BVH).** One tree over all the triangles and spheres of a scene
+  (`Scene` in `src/scene.cpp`). Primitives are grouped in a tree of bounding boxes so that a ray
+  skips whole groups it misses. It turned the 6320-triangle teapot from 6 minutes to 3 seconds.
+  `src/bvh.h`, `src/bvh.cpp`. Read: PBRT, the chapter on primitives and intersection
   acceleration.
 - **Surface area heuristic (SAH), binned.** How the tree is split: choose the split with the
   lowest expected ray cost, estimated from the surface areas of the two halves. Binning

@@ -1,6 +1,5 @@
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <stdexcept>
 #include "objects.h"
 #include "random.h"
@@ -144,48 +143,7 @@ TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Point3f &v1, con
 
 std::unique_ptr<TriangleMesh> TriangleMesh::Builder::build()
 {
-	std::vector<Aabb> bounds;
-	bounds.reserve(m_mesh->m_triangles.size());
-	for (const Triangle &triangle : m_mesh->m_triangles)
-	{
-		bounds.push_back(triangle.bounds());
-	}
-	m_mesh->m_bvh = Bvh(bounds);
 	return std::move(m_mesh);
-}
-
-std::optional<Intersection> TriangleMesh::intersect(const Ray &r) const
-{
-	std::optional<Intersection> firstHit;
-	std::uint32_t firstIndex = 0;
-	m_bvh.traverse(r, std::numeric_limits<float>::infinity(),
-				   [&](std::uint32_t index, float &tMax) {
-					   auto intersection = m_triangles[index].intersect(r);
-					   // The BVH visits triangles in no particular order. Of equally distant hits
-					   // the lowest index wins, which is what a plain loop over the triangles
-					   // gives.
-					   if (intersection.has_value() &&
-						   (!firstHit.has_value() || intersection->t < firstHit->t ||
-							(intersection->t == firstHit->t && index < firstIndex)))
-					   {
-						   firstHit.emplace(intersection.value());
-						   firstIndex = index;
-						   tMax = intersection->t;
-					   }
-					   return false;
-				   });
-	return firstHit;
-}
-
-bool TriangleMesh::occluded(const Ray &r, float tMin, float tMax) const
-{
-	bool blocked = false;
-	m_bvh.traverse(r, tMax, [&](std::uint32_t index, float &) {
-		auto intersection = m_triangles[index].intersect(r);
-		blocked = intersection.has_value() && intersection->t > tMin && intersection->t < tMax;
-		return blocked;
-	});
-	return blocked;
 }
 
 const std::vector<Triangle> &TriangleMesh::triangles() const
@@ -253,6 +211,17 @@ bool Sphere::occluded(const Ray &ray, float tMin, float tMax) const
 		return false;
 	}
 	return (t0 > tMin && t0 < tMax) || (t1 > tMin && t1 < tMax);
+}
+
+Aabb Sphere::bounds() const
+{
+	const Vec3f magnitude = glm::abs(m_center);
+	const float farthest = std::max(magnitude.x, std::max(magnitude.y, magnitude.z));
+	const float padding = 1e-4f * (m_radius + farthest);
+	Aabb box;
+	box.grow(m_center - Vec3f(m_radius + padding));
+	box.grow(m_center + Vec3f(m_radius + padding));
+	return box;
 }
 
 MaterialId Sphere::material() const

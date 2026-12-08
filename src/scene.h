@@ -1,8 +1,11 @@
 #pragma once
+#include <atomic>
 #include <cassert>
-#include <vector>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <vector>
+#include "bvh.h"
 #include "geometry.h"
 #include "random.h"
 #include "objects.h"
@@ -11,11 +14,21 @@
 class Scene
 {
 private:
-	std::vector<TriangleMesh> m_objects;
+	// Flat arrays: the triangles of all meshes together, and the spheres. The BVH covers both; its
+	// primitive i is triangle i, or sphere i - m_triangles.size().
+	std::vector<Triangle> m_triangles;
 	std::vector<Material> m_materials;
 	std::vector<Sphere> m_spheres;
 	std::vector<PointLight> m_pointLights;
-	AreaLights m_areaLights; // the triangles of m_objects whose material emits
+	AreaLights m_areaLights; // the triangles whose material emits
+
+	// Built by the first query after something was added. Queries run on many threads at once, so
+	// the build is guarded; adding while querying is not allowed.
+	mutable Bvh m_bvh;
+	mutable std::atomic<bool> m_bvhStale{false};
+	mutable std::mutex m_bvhMutex;
+
+	void updateBvh() const;
 
 public:
 	/* Adds a material to the scene's table and returns its id. Objects and lights refer to
