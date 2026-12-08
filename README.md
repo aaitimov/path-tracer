@@ -56,7 +56,7 @@ There is also an optional realtime viewer, `path-tracer-viewer`, that opens a wi
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
-| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with the Utah teapot, and a glossy one |
+| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with the Utah teapot, a glossy one, and a plastic one |
 | `--seed N` | random | Same seed and options give a bit-identical image |
 
 ## Example renders
@@ -81,12 +81,18 @@ A glossy Cornell box (`--scene scenes/cornell-glossy.json`): a gold teapot (roug
 | --- | --- |
 | ![Glossy Cornell box, 10 samples per pixel](docs/images/cornell-glossy-10spp.png) | ![Glossy Cornell box, 1000 samples per pixel](docs/images/cornell-glossy-1000spp.png) |
 
+A plastic Cornell box (`--scene scenes/cornell-plastic.json`): a yellow plastic teapot, a blue sphere with a sharp coat (roughness 0.08, right) and a white sphere with a broad one (roughness 0.4, left). The base carries the colour and the highlights are white, which is what separates plastic from the coloured highlights of the metals above.
+
+| 10 spp | 1000 spp |
+| --- | --- |
+| ![Plastic Cornell box, 10 samples per pixel](docs/images/cornell-plastic-10spp.png) | ![Plastic Cornell box, 1000 samples per pixel](docs/images/cornell-plastic-1000spp.png) |
+
 The teapot scene (`scenes/cornell-teapot.json`, 6320 triangles from `scenes/teapot.obj`) is the many-triangle test case: 400x400 at 64 samples per pixel takes about 3 seconds on an M1. Before the BVH (testing every ray against every triangle) the same image took 6 minutes 11 seconds, and the two images are byte-identical. `scripts/make_teapot.py` regenerates the mesh from the Newell patch data.
 
 ## Current state
 
 - Triangle meshes (each with a bounding volume hierarchy, built with the surface area heuristic) and analytic spheres
-- Diffuse, perfect-mirror and glossy (GGX microfacet metal with a roughness) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
+- Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness) and plastic (diffuse base under a glossy coat) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
 - Next-event estimation combined with BRDF sampling by multiple importance sampling (power heuristic)
 - Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; the Cornell box scenes and the teapot are files in `scenes/` (image size is a command-line option)
 - Unit tests plus a statistical render regression test; renders with the same seed are reproducible

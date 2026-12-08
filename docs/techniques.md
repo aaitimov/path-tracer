@@ -59,6 +59,19 @@ below, with code. "PBRT" in the lists means this book.
   Rendering" (1994); Heitz, "Sampling the GGX Distribution of Visible Normals" (JCGT 2018); PBRT,
   the section on microfacet models. For the energy loss: Kulla and Conty, "Revisiting Physically
   Based Shading at Imageworks" (SIGGRAPH course 2017).
+- **Plastic (a coated diffuse).** The `plastic` material: a coloured diffuse base under a clear
+  glossy coat (a billiard ball, a toy). It does not simulate the light bending into the coat,
+  scattering off the base and coming out again. The usual shortcut is used instead: the BRDF is
+  the sum of a white glossy lobe (GGX, with a Fresnel reflectance of 4% at normal incidence, an
+  index of refraction of 1.5) and a coloured diffuse lobe, and the diffuse lobe is scaled by what
+  the coat lets through on the way in and out, (1 - F(wi)) * (1 - F(wo)), so energy is conserved
+  and the BRDF is symmetric. The sampler picks one lobe at random (the glossy one with the
+  Fresnel share, kept between 25% and 75%) and the pdf is the mix of both. The approximation
+  ignores light that bounces between the coat and the base more than once and the colour
+  change from the coat's refraction. `src/brdf.cpp`. Read: Burley, "Physically Based Shading at
+  Disney" (SIGGRAPH course 2012); PBRT, the Fresnel section and the layered BSDF section;
+  Weidlich and Wilkie, "Arbitrarily Layered Micro-Facet Surfaces" (GRAPHITE 2007) for the
+  physically based version.
 - **Why not Phong.** The renderer's very first materials were Phong-style (a diffuse plus specular
   blend). The plain Phong model is not physically based: it is not energy conserving and
   not reciprocal in general (modified variants fix some of this). Microfacet models are built on
@@ -67,13 +80,6 @@ below, with code. "PBRT" in the lists means this book.
 
 ## Planned: more materials (issue #6)
 
-- **Plastic (a coated diffuse).** A coloured diffuse base under a clear glossy coat. Light that
-  enters the coat bends (refracts), scatters off the base and leaves again. The usual real-time and
-  offline shortcut does not simulate that: it adds a diffuse lobe and a glossy lobe and uses the
-  Fresnel term to share the energy between them (the diffuse part is scaled down by what the
-  coat reflects). Read: Burley, "Physically Based Shading at Disney" (SIGGRAPH course 2012); PBRT,
-  the Fresnel section and the layered BSDF section; Weidlich and Wilkie, "Arbitrarily Layered
-  Micro-Facet Surfaces" (GRAPHITE 2007) for the physically based version.
 - **Glass and other dielectrics.** A *transmissive* material: light bends at the surface (Snell's
   law), and the Fresnel equations decide how much reflects and how much passes through. Needs a
   BSDF with a transmission lobe, a way to know when a ray is inside the object, and care with the

@@ -26,6 +26,15 @@ Material Material::glossy(const Color &reflectance, float roughness)
 	return Material(Type::Glossy, reflectance, roughness);
 }
 
+Material Material::plastic(const Color &albedo, float roughness)
+{
+	if (!(roughness > 0.f && roughness <= 1.f))
+	{
+		throw std::invalid_argument("Roughness must be in (0, 1]");
+	}
+	return Material(Type::Plastic, albedo, roughness);
+}
+
 Material::Type Material::type() const
 {
 	return m_type;
