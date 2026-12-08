@@ -424,6 +424,27 @@ TEST_CASE("random: a stream depends on the seed, the pixel and the pass, and on 
 	CHECK(rng.nextFloat() != a); // and each draw is new
 }
 
+TEST_CASE("random: floats stay below 1, and indices below count and equally likely")
+{
+	// Russian roulette (u > p with p = 1) and sampling on a triangle rely on 1 never coming out.
+	CHECK(Rng::unitFloat(0u) == 0.f);
+	CHECK(Rng::unitFloat(0xFFFFFFFFu) < 1.f);
+	CHECK(Rng::unitFloat(0xFFFFFFFFu) > 0.9999f);
+	Rng rng(2, 0, 0, 0);
+	unsigned counts[3] = {0, 0, 0};
+	for (int i = 0; i < 300000; ++i)
+	{
+		const unsigned index = rng.nextIndex(3);
+		REQUIRE(index < 3u);
+		++counts[index];
+	}
+	for (unsigned count : counts)
+	{
+		CHECK(count / 300000.0 == doctest::Approx(1.0 / 3.0).epsilon(0.01));
+	}
+	CHECK(rng.nextIndex(1) == 0u);
+}
+
 TEST_CASE("random: draws are uniform, and neighbouring pixels and passes are uncorrelated")
 {
 	// Mean 1/2 and variance 1/12 for uniform [0, 1); for independent streams the correlation of

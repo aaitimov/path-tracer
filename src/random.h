@@ -19,4 +19,7 @@ public:
 
 	/* A whole number in [0, count), for count > 0. */
 	unsigned nextIndex(unsigned count);
+
+	/* The float nextFloat makes from 32 random bits (exposed for testing). */
+	static float unitFloat(std::uint32_t bits);
 };

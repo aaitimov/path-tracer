@@ -1,4 +1,5 @@
-// Random numbers for the renderer, written once for CPU and GPU (src/random.h wraps them for C++).
+// Random numbers for the renderer, written once for CPU and GPU (src/random.h wraps them for C++,
+// through shaders/cpu.slang).
 //
 // Counter-based: a number is a hash of a key, and the key holds the pixel, the pass over the image,
 // the seed and how many numbers were drawn before. There is no hidden state, every pixel and pass
@@ -39,40 +40,30 @@ public Rng makeRng(uint seedLow, uint seedHigh, uint x, uint y, uint pass)
 	return rng;
 }
 
-// A float in [0, 1): 24 random bits, the width of a float's mantissa, so 1 is never reached.
-public float nextFloat(inout Rng rng)
+// 32 random bits.
+uint nextBits(inout Rng rng)
 {
 	const uint bits = pcg4d(rng.key).x;
 	rng.key.w += 1u;
+	return bits;
+}
+
+// The top 24 of 32 random bits as a float in [0, 1): 24 bits are the width of a float's mantissa,
+// so the conversion is exact and the largest value is 1 - 2^-24.
+public float unitFloat(uint bits)
+{
 	return float(bits >> 8u) * (1.0f / 16777216.0f);
 }
 
-// A whole number in [0, count), for count > 0.
+// A float in [0, 1).
+public float nextFloat(inout Rng rng)
+{
+	return unitFloat(nextBits(rng));
+}
+
+// A whole number in [0, count), for count > 0. Each is equally likely up to 2^-32 (scaling the 32
+// bits in integers; a float scaled by count would favour some indices by up to count * 2^-24).
 public uint nextIndex(inout Rng rng, uint count)
 {
-	return min(uint(nextFloat(rng) * float(count)), count - 1u);
-}
-
-// For C++: the key alone, as four numbers.
-export __extern_cpp uint4 slangMakeRng(uint seedLow, uint seedHigh, uint x, uint y, uint pass)
-{
-	return makeRng(seedLow, seedHigh, x, y, pass).key;
-}
-
-export __extern_cpp float slangNextFloat(inout uint4 key)
-{
-	Rng rng;
-	rng.key = key;
-	const float value = nextFloat(rng);
-	key = rng.key;
-	return value;
-}
-
-export __extern_cpp uint slangNextIndex(inout uint4 key, uint count)
-{
-	Rng rng;
-	rng.key = key;
-	const uint value = nextIndex(rng, count);
-	key = rng.key;
-	return value;
+	return uint((uint64_t(nextBits(rng)) * uint64_t(count)) >> 32u);
 }

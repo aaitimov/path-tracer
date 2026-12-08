@@ -103,6 +103,11 @@ float Rng::nextFloat()
 	return value;
 }
 
+float Rng::unitFloat(std::uint32_t bits)
+{
+	return slangUnitFloat(bits);
+}
+
 unsigned Rng::nextIndex(unsigned count)
 {
 	UInt4 key{m_key[0], m_key[1], m_key[2], m_key[3]};
