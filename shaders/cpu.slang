@@ -33,3 +33,38 @@ export __extern_cpp uint slangNextIndex(inout uint4 key, uint count)
 	key = rng.key;
 	return value;
 }
+
+// Ray queries (shaders/scene.slang). Structs are passed to C++ as pointers.
+import scene;
+
+export __extern_cpp SurfaceHit slangHitTriangle(TriangleData triangle, float3 origin,
+												float3 direction)
+{
+	float t;
+	return intersectTriangle(triangle, origin, direction, t) ? triangleHit(triangle, direction, t)
+															 : noHit();
+}
+
+export __extern_cpp SurfaceHit slangHitSphere(SphereData sphere, float3 origin, float3 direction)
+{
+	const float t = intersectSphere(sphere, origin, direction, 0.0f);
+	return t > 0.0f ? sphereHit(sphere, origin, direction, t) : noHit();
+}
+
+export __extern_cpp bool slangSphereOccludes(SphereData sphere, float3 origin, float3 direction,
+											  float tMin, float tMax)
+{
+	const float t = intersectSphere(sphere, origin, direction, tMin);
+	return t > tMin && t < tMax;
+}
+
+export __extern_cpp SurfaceHit slangIntersectScene(SceneView scene, float3 origin, float3 direction)
+{
+	return intersectScene(scene, origin, direction);
+}
+
+export __extern_cpp bool slangOccluded(SceneView scene, float3 origin, float3 direction, float tMin,
+									   float tMax)
+{
+	return occluded(scene, origin, direction, tMin, tMax);
+}

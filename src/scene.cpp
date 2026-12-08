@@ -2,6 +2,7 @@
 #include <limits>
 #include <stdexcept>
 #include "scene.h"
+#include "shaders.h"
 
 MaterialId Scene::addMaterial(const Material &material)
 {
@@ -77,39 +78,7 @@ void Scene::updateBvh() const
 std::optional<Intersection> Scene::intersect(const Ray &r) const
 {
 	updateBvh();
-	std::optional<Intersection> firstHit;
-	std::uint32_t firstIndex = 0;
-	bool firstEmits = false;
-	const std::size_t triangles = m_triangles.size();
-	m_bvh.traverse(
-		r, std::numeric_limits<float>::infinity(), [&](std::uint32_t index, float &tMax) {
-			const std::optional<Intersection> hit = index < triangles
-														? m_triangles[index].intersect(r)
-														: m_spheres[index - triangles].intersect(r);
-			if (!hit.has_value())
-			{
-				return false;
-			}
-			const bool emits = !m_materials[hit->material].emission().isBlack();
-			// The BVH visits primitives in no particular order. Of exactly equally distant hits an
-			// emitting one wins (a light lying in a ceiling shows), and otherwise the one added
-			// first, triangles before spheres.
-			if (!firstHit.has_value() || hit->t < firstHit->t ||
-				(hit->t == firstHit->t && (emits != firstEmits ? emits : index < firstIndex)))
-			{
-				firstHit.emplace(hit.value());
-				firstIndex = index;
-				firstEmits = emits;
-				tMax = hit->t;
-			}
-			return false;
-		});
-	// Only the side the winding normal faces emits.
-	if (firstEmits && firstHit->frontFace)
-	{
-		firstHit->emission = m_materials[firstHit->material].emission();
-	}
-	return firstHit;
+	return intersectScene({m_triangles, m_spheres, m_materials, m_bvh}, r);
 }
 
 unsigned Scene::numberOfLights() const
@@ -205,21 +174,7 @@ bool Scene::isPointVisible(const Point3f &pointFrom, const Point3f &point) const
 	const float size = std::max(magnitude.x, std::max(magnitude.y, magnitude.z)) + distance;
 	float maxT = distance - std::max(kShadowEpsilon, kShadowRelativeEpsilon * size);
 	updateBvh();
-	bool blocked = false;
-	const std::size_t triangles = m_triangles.size();
-	// Any hit will do (no nearest-hit search), and hits within epsilon of the start are the origin
-	// surface itself.
-	m_bvh.traverse(ray, maxT, [&](std::uint32_t index, float &) {
-		if (index < triangles)
-		{
-			const auto hit = m_triangles[index].intersect(ray);
-			blocked = hit.has_value() && hit->t > kShadowEpsilon && hit->t < maxT;
-		}
-		else
-		{
-			blocked = m_spheres[index - triangles].occluded(ray, kShadowEpsilon, maxT);
-		}
-		return blocked;
-	});
-	return !blocked;
+	// Hits within epsilon of the start are the surface the ray leaves from.
+	return !occludedInScene({m_triangles, m_spheres, m_materials, m_bvh}, ray, kShadowEpsilon,
+							maxT);
 }

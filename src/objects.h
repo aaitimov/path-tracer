@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include "bvh.h" // Aabb
 #include "material.h"
@@ -7,19 +8,21 @@
 
 struct Intersection;
 
-/* Aligned to 16 bytes (80 bytes in all). Without it a triangle is 76 bytes, so consecutive
- * triangles straddle cache lines unevenly and the render was about 10% slower (scripts/bench.sh,
- * M1). Re-measure before changing the layout. */
+/* The layout is TriangleData in shaders/scene.slang (checked in src/shaders.cpp): 64 bytes, aligned
+ * to 16, so a triangle never straddles a cache line unevenly (at 76 bytes, unaligned, the render
+ * was about 10% slower; scripts/bench.sh, M1). The vertices b and c are a + e1 and a + e2. */
 class alignas(16) Triangle
 {
 private:
+	friend struct ShaderLayout;
 	Point3f m_a;
-	Point3f m_b;
-	Point3f m_c;
-	Normal3f m_normal;
-	Vec3f m_e1;
-	Vec3f m_e2;
 	MaterialId m_material;
+	Vec3f m_e1;
+	float m_pad1 = 0.f;
+	Vec3f m_e2;
+	float m_pad2 = 0.f;
+	Normal3f m_normal;
+	float m_pad3 = 0.f;
 
 public:
 	Triangle(const Point3f &a, const Point3f &b, const Point3f &c, MaterialId material);
@@ -62,9 +65,12 @@ struct Intersection
 class Sphere
 {
 private:
+	// The layout is SphereData in shaders/scene.slang (checked in src/shaders.cpp).
+	friend struct ShaderLayout;
 	Point3f m_center;
 	float m_radius;
 	MaterialId m_material;
+	std::uint32_t m_pad[3] = {0, 0, 0};
 
 public:
 	/* Throws std::invalid_argument unless the radius is positive and finite. */

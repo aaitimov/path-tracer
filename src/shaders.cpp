@@ -1,9 +1,11 @@
 // The C++ side of the shaders: converts between the renderer's types and the C++ that the Slang
 // compiler generates from shaders/cpu.slang. The code itself is in the shaders. The generated code
 // can be included in one file only, so every wrapper is here.
+#include <cstddef>
 #include "brdf.h"
 #include "random.h"
 #include "sample.h"
+#include "shaders.h"
 
 #include "shaders_cpu.inc" // generated from shaders/cpu.slang
 
@@ -114,4 +116,103 @@ unsigned Rng::nextIndex(unsigned count)
 	const unsigned value = slangNextIndex(&key, count);
 	m_key[3] = key.w;
 	return value;
+}
+
+// The C++ types whose arrays the shaders read have the shaders' layouts (shaders/scene.slang): the
+// same size, and the members at the offsets the Slang declarations give them. The ray query tests
+// would fail on a mismatch too; these say where it is.
+struct ShaderLayout
+{
+	static_assert(sizeof(Vec3f) == 12 && sizeof(Color) == 12, "float3 is 12 bytes in the shaders");
+
+	static_assert(sizeof(Triangle) == sizeof(TriangleData) && sizeof(Triangle) == 64);
+	static_assert(offsetof(Triangle, m_a) == 0 && offsetof(Triangle, m_material) == 12);
+	static_assert(offsetof(Triangle, m_e1) == 16 && offsetof(Triangle, m_e2) == 32);
+	static_assert(offsetof(Triangle, m_normal) == 48);
+
+	static_assert(sizeof(Sphere) == sizeof(SphereData) && sizeof(Sphere) == 32);
+	static_assert(offsetof(Sphere, m_center) == 0 && offsetof(Sphere, m_radius) == 12);
+	static_assert(offsetof(Sphere, m_material) == 16);
+
+	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 32);
+	static_assert(offsetof(Material, m_color) == 0 && offsetof(Material, m_type) == 12);
+	static_assert(offsetof(Material, m_emission) == 16 && offsetof(Material, m_roughness) == 28);
+
+	static_assert(sizeof(Bvh::Node) == sizeof(BvhNode) && sizeof(Bvh::Node) == 32);
+	static_assert(offsetof(Bvh::Node, boxMin) == 0 && offsetof(Bvh::Node, offset) == 12);
+	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, count) == 28);
+	static_assert(offsetof(Bvh::Node, axis) == 30, "countAndAxis: count in the low 16 bits");
+};
+
+namespace
+{
+// A shader reads the C++ arrays in place, through pointers to the shader's own structs of the same
+// layout (ShaderLayout). The generated functions take non-const pointers but do not write.
+template <class Shader, class Cpp> StructuredBuffer<Shader> bufferOf(const std::vector<Cpp> &items)
+{
+	StructuredBuffer<Shader> buffer;
+	buffer.data = reinterpret_cast<Shader *>(const_cast<Cpp *>(items.data()));
+	buffer.count = items.size();
+	return buffer;
+}
+
+template <class Shader, class Cpp> Shader *asShader(const Cpp &item)
+{
+	return reinterpret_cast<Shader *>(const_cast<Cpp *>(&item));
+}
+
+SceneView viewOf(const SceneArrays &scene)
+{
+	SceneView view;
+	view.triangles_0 = bufferOf<TriangleData>(scene.triangles);
+	view.spheres_0 = bufferOf<SphereData>(scene.spheres);
+	view.materials_0 = bufferOf<MaterialData>(scene.materials);
+	view.nodes_0 = bufferOf<BvhNode>(scene.bvh.nodes());
+	view.order_0 = bufferOf<std::uint32_t>(scene.bvh.order());
+	view.triangleCount_0 = static_cast<std::uint32_t>(scene.triangles.size());
+	view.nodeCount_0 = static_cast<std::uint32_t>(scene.bvh.nodes().size());
+	return view;
+}
+
+std::optional<Intersection> toIntersection(const SurfaceHit &hit)
+{
+	if (!hit.found_0)
+	{
+		return std::nullopt;
+	}
+	Intersection intersection(hit.t_0, hit.material_1, toVector(hit.normal_1));
+	intersection.frontFace = hit.frontFace_0;
+	intersection.emission = toColor(hit.emission_0);
+	return intersection;
+}
+} // namespace
+
+std::optional<Intersection> Triangle::intersect(const Ray &ray) const
+{
+	return toIntersection(slangHitTriangle(asShader<TriangleData>(*this), toSlang(ray.origin),
+										   toSlang(ray.direction)));
+}
+
+std::optional<Intersection> Sphere::intersect(const Ray &ray) const
+{
+	return toIntersection(
+		slangHitSphere(asShader<SphereData>(*this), toSlang(ray.origin), toSlang(ray.direction)));
+}
+
+bool Sphere::occluded(const Ray &ray, float tMin, float tMax) const
+{
+	return slangSphereOccludes(asShader<SphereData>(*this), toSlang(ray.origin),
+							   toSlang(ray.direction), tMin, tMax);
+}
+
+std::optional<Intersection> intersectScene(const SceneArrays &scene, const Ray &ray)
+{
+	SceneView view = viewOf(scene);
+	return toIntersection(slangIntersectScene(&view, toSlang(ray.origin), toSlang(ray.direction)));
+}
+
+bool occludedInScene(const SceneArrays &scene, const Ray &ray, float tMin, float tMax)
+{
+	SceneView view = viewOf(scene);
+	return slangOccluded(&view, toSlang(ray.origin), toSlang(ray.direction), tMin, tMax);
 }

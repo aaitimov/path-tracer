@@ -1,0 +1,332 @@
+// The scene as the renderer sees it: flat arrays of triangles, spheres, materials and a bounding
+// volume hierarchy (BVH) over the triangles and spheres, and the ray queries on them. Written once
+// for CPU and GPU; src/scene.cpp builds the arrays and calls these through shaders/cpu.slang.
+//
+// The structs are the memory layout of the arrays. The C++ types that fill them (Triangle, Sphere,
+// Material, Bvh::Node) have the same layout, which src/shaders.cpp checks when it compiles. Every
+// float3 is followed by a 4-byte member, so the layout is also what a GPU expects.
+module scene;
+
+// Rays whose direction makes |cos| below this with the triangle normal are treated as parallel to
+// its plane. Using the cosine (rather than the raw determinant, which scales with the triangle's
+// size) keeps the test scale invariant. Ray directions are always normalised.
+static const float kParallelEpsilon = 1e-6f;
+
+// Barycentric coordinates may fall this far outside [0, 1] and still count as a hit. Float error
+// can put a ray that passes exactly through an edge or vertex just outside of both triangles
+// sharing it; with zero tolerance such rays slip through the crack (about 1 in 100 rays aimed at an
+// edge), and a path that ends up inside a closed box never leaves it. The coordinates are relative
+// to the triangle, so this is scale invariant. Neighbours overlap by this tiny amount instead of
+// leaving a gap.
+static const float kEdgeEpsilon = 1e-5f;
+
+static const uint kNoPrimitive = 0xffffffffu;
+
+__extern_cpp public struct TriangleData
+{
+	public float3 a;	   // a vertex; the others are a + e1 and a + e2
+	public uint material;  // index into SceneView::materials
+	public float3 e1;
+	public float pad1;
+	public float3 e2;
+	public float pad2;
+	public float3 normal;  // unit length, on the side from which a, b, c are counter-clockwise
+	public float pad3;
+}
+
+__extern_cpp public struct SphereData
+{
+	public float3 center;
+	public float radius;
+	public uint material;
+	public uint pad1;
+	public uint pad2;
+	public uint pad3;
+}
+
+__extern_cpp public struct MaterialData
+{
+	public float3 color;
+	public uint type;		// see shaders/brdf.slang
+	public float3 emission; // black unless the material emits
+	public float roughness;
+}
+
+// An inner node has its left child right after it (index + 1) and `offset` is the index of its
+// right child. A leaf has count > 0 primitives, at `offset` in SceneView::order.
+__extern_cpp public struct BvhNode
+{
+	public float3 boxMin;
+	public uint offset;
+	public float3 boxMax;
+	public uint countAndAxis; // count in the low 16 bits; the axis an inner node splits on above
+}
+
+__extern_cpp public struct SceneView
+{
+	public StructuredBuffer<TriangleData> triangles;
+	public StructuredBuffer<SphereData> spheres;
+	public StructuredBuffer<MaterialData> materials;
+	public StructuredBuffer<BvhNode> nodes;
+	// Primitive indices grouped by leaf: i < triangleCount is triangle i, otherwise sphere
+	// i - triangleCount.
+	public StructuredBuffer<uint> order;
+	public uint triangleCount;
+	public uint nodeCount;
+}
+
+// What a ray hit, with the normal turned to face the ray.
+__extern_cpp public struct SurfaceHit
+{
+	public float t;
+	public uint material;
+	public float3 normal;
+	public bool frontFace;	 // the ray arrived on the side the winding normal faces
+	public float3 emission; // black unless the surface emits towards the ray
+	public bool found;
+}
+
+/* Moller-Trumbore ray/triangle intersection (Moller and Trumbore, "Fast, Minimum Storage
+ * Ray/Triangle Intersection", 1997), with the hit distance in t. False for t <= 0. */
+public bool intersectTriangle(TriangleData triangle, float3 origin, float3 direction, out float t)
+{
+	t = 0.0f;
+	// Cheapest rejection first: rays (nearly) parallel to the plane never hit.
+	const float cosine = dot(direction, triangle.normal);
+	if (abs(cosine) < kParallelEpsilon)
+	{
+		return false;
+	}
+
+	// The ray meets the triangle's plane at t = dot(a - origin, normal) / cosine. Reject planes
+	// behind the ray by comparing signs, without the division or any of the cross products below.
+	const float planeOffset = dot(triangle.a - origin, triangle.normal);
+	if ((planeOffset > 0.0f) != (cosine > 0.0f) || planeOffset == 0.0f)
+	{
+		return false;
+	}
+
+	const float3 p = cross(direction, triangle.e2);
+	const float det = dot(triangle.e1, p);
+	const float3 s = origin - triangle.a;
+	const float u = dot(s, p) / det;
+	// One comparison per test (|u - 0.5| <= 0.5 + eps is u in [-eps, 1 + eps]); written as <= so
+	// NaN is rejected.
+	if (!(abs(u - 0.5f) <= 0.5f + kEdgeEpsilon))
+	{
+		return false;
+	}
+	const float3 q = cross(s, triangle.e1);
+	const float v = dot(direction, q) / det;
+	// v and the third barycentric coordinate 1 - u - v must both be >= -eps.
+	if (!(min(v, 1.0f - u - v) >= -kEdgeEpsilon))
+	{
+		return false;
+	}
+	t = dot(triangle.e2, q) / det;
+	return t > 0.0f;
+}
+
+/* The first crossing of the sphere's surface at a distance above tMin, or -1 if there is none. Rays
+ * that start inside hit the inner surface. */
+public float intersectSphere(SphereData sphere, float3 origin, float3 direction, float tMin)
+{
+	const float3 oc = origin - sphere.center;
+	const float b = dot(oc, direction);
+	const float c = dot(oc, oc) - sphere.radius * sphere.radius;
+	const float discriminant = b * b - c;
+	if (!(discriminant >= 0.0f))
+	{
+		return -1.0f;
+	}
+	const float root = sqrt(discriminant);
+	const float t0 = -b - root;
+	if (t0 > tMin)
+	{
+		return t0;
+	}
+	const float t1 = -b + root;
+	return t1 > tMin ? t1 : -1.0f;
+}
+
+/* The slab test: does the ray enter the node's box at a distance in [0, tMax]? A NaN only arises as
+ * 0 * infinity, for a ray that is parallel to a slab and starts exactly on one of its faces; such
+ * rays are a measure-zero case, and the boxes are padded anyway. */
+bool enters(BvhNode node, float3 origin, float3 invDirection, float tMax)
+{
+	const float3 t1 = (node.boxMin - origin) * invDirection;
+	const float3 t2 = (node.boxMax - origin) * invDirection;
+	const float3 near = min(t1, t2);
+	const float3 far = max(t1, t2);
+	const float tNear = max(max(0.0f, near.x), max(near.y, near.z));
+	const float tFar = min(min(tMax, far.x), min(far.y, far.z));
+	return tNear <= tFar;
+}
+
+bool emits(SceneView scene, uint material)
+{
+	const float3 emission = scene.materials[material].emission;
+	return emission.x != 0.0f || emission.y != 0.0f || emission.z != 0.0f;
+}
+
+/* Walks the BVH. With anyHit, stops at the first primitive crossed at a distance in (tMin, tMax)
+ * and returns its index (or kNoPrimitive); otherwise finds the nearest hit at a distance above 0
+ * and returns its index, with the distance in tMax. Of exactly equally distant hits an emitting one
+ * wins (a light lying in a ceiling shows), and otherwise the lowest index, triangles before
+ * spheres, whatever order the tree visits them in. */
+uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inout float tMax,
+			  bool anyHit)
+{
+	if (scene.nodeCount == 0u)
+	{
+		return kNoPrimitive;
+	}
+	const float3 invDirection = 1.0f / direction;
+	uint best = kNoPrimitive;
+	bool bestEmits = false;
+	uint stack[64];
+	int top = 0;
+	uint current = 0u;
+	while (true)
+	{
+		const BvhNode node = scene.nodes[current];
+		if (enters(node, origin, invDirection, tMax))
+		{
+			const uint count = node.countAndAxis & 0xffffu;
+			if (count > 0u)
+			{
+				for (uint i = 0u; i < count; ++i)
+				{
+					const uint index = scene.order[node.offset + i];
+					float t = -1.0f;
+					uint material = 0u;
+					if (index < scene.triangleCount)
+					{
+						const TriangleData triangle = scene.triangles[index];
+						if (!intersectTriangle(triangle, origin, direction, t))
+						{
+							continue;
+						}
+						material = triangle.material;
+					}
+					else
+					{
+						const SphereData sphere = scene.spheres[index - scene.triangleCount];
+						t = intersectSphere(sphere, origin, direction, anyHit ? tMin : 0.0f);
+						material = sphere.material;
+					}
+					if (anyHit)
+					{
+						if (t > tMin && t < tMax)
+						{
+							return index;
+						}
+						continue;
+					}
+					if (!(t > 0.0f))
+					{
+						continue;
+					}
+					const bool hitEmits = emits(scene, material);
+					if (best == kNoPrimitive || t < tMax ||
+						(t == tMax && (hitEmits != bestEmits ? hitEmits : index < best)))
+					{
+						best = index;
+						bestEmits = hitEmits;
+						tMax = t;
+					}
+				}
+			}
+			else
+			{
+				// Look at the child on the ray's side of the split first: a hit there lowers tMax
+				// and often lets the far child be skipped.
+				const uint axis = node.countAndAxis >> 16u;
+				if (invDirection[axis] < 0.0f)
+				{
+					stack[top++] = current + 1u;
+					current = node.offset;
+				}
+				else
+				{
+					stack[top++] = node.offset;
+					current += 1u;
+				}
+				continue;
+			}
+		}
+		if (top == 0)
+		{
+			return best;
+		}
+		current = stack[--top];
+	}
+	return best;
+}
+
+public SurfaceHit noHit()
+{
+	SurfaceHit hit;
+	hit.t = 1.#INF;
+	hit.found = false;
+	hit.material = 0u;
+	hit.normal = float3(0.0f);
+	hit.frontFace = true;
+	hit.emission = float3(0.0f);
+	return hit;
+}
+
+/* The hit at distance t on a triangle the ray crosses there. No emission. */
+public SurfaceHit triangleHit(TriangleData triangle, float3 direction, float t)
+{
+	SurfaceHit hit = noHit();
+	hit.found = true;
+	hit.t = t;
+	hit.material = triangle.material;
+	// Orient the normal towards the incoming ray so that shading and bounce directions are always
+	// on the side the ray arrived from, whatever the triangle's winding.
+	hit.frontFace = dot(triangle.normal, direction) < 0.0f;
+	hit.normal = hit.frontFace ? triangle.normal : -triangle.normal;
+	return hit;
+}
+
+/* The hit at distance t on a sphere the ray crosses there. No emission. */
+public SurfaceHit sphereHit(SphereData sphere, float3 origin, float3 direction, float t)
+{
+	SurfaceHit hit = noHit();
+	hit.found = true;
+	hit.t = t;
+	hit.material = sphere.material;
+	const float3 normal = (origin + direction * t - sphere.center) / sphere.radius;
+	// Face the incoming ray, as the triangles do (matters for rays that start inside).
+	hit.normal = dot(normal, direction) > 0.0f ? -normal : normal;
+	return hit;
+}
+
+/* The nearest surface the ray hits (at a distance above 0). `direction` is unit length. */
+public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 direction)
+{
+	float t = 1.#INF;
+	const uint index = traverse(scene, origin, direction, 0.0f, t, false);
+	if (index == kNoPrimitive)
+	{
+		return noHit();
+	}
+	SurfaceHit hit = index < scene.triangleCount
+						 ? triangleHit(scene.triangles[index], direction, t)
+						 : sphereHit(scene.spheres[index - scene.triangleCount], origin, direction, t);
+	// Only the side the winding normal faces emits.
+	if (hit.frontFace)
+	{
+		hit.emission = scene.materials[hit.material].emission;
+	}
+	return hit;
+}
+
+/* Shadow-ray query: true if some surface is crossed at a distance in (tMin, tMax). Stops at the
+ * first such crossing instead of looking for the nearest. */
+public bool occluded(SceneView scene, float3 origin, float3 direction, float tMin, float tMax)
+{
+	float limit = tMax;
+	return traverse(scene, origin, direction, tMin, limit, true) != kNoPrimitive;
+}

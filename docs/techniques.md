@@ -116,13 +116,13 @@ below, with code. "PBRT" in the lists means this book.
 
 ## Geometry and speed
 
-- **Moller-Trumbore ray/triangle intersection.** `Triangle::intersect` in `src/objects.cpp`.
+- **Moller-Trumbore ray/triangle intersection.** `intersectTriangle` in `shaders/scene.slang`.
   Read: Moller and Trumbore, "Fast, Minimum Storage Ray/Triangle Intersection" (JGT 1997).
 - **Bounding volume hierarchy (BVH).** One tree over all the triangles and spheres of a scene
   (`Scene` in `src/scene.cpp`). Primitives are grouped in a tree of bounding boxes so that a ray
   skips whole groups it misses. It turned the 6320-triangle teapot from 6 minutes to 3 seconds.
-  `src/bvh.h`, `src/bvh.cpp`. Read: PBRT, the chapter on primitives and intersection
-  acceleration.
+  Built in `src/bvh.cpp`, walked in `shaders/scene.slang`. Read: PBRT, the chapter on primitives
+  and intersection acceleration.
 - **Surface area heuristic (SAH), binned.** How the tree is split: choose the split with the
   lowest expected ray cost, estimated from the surface areas of the two halves. Binning
   (16 bins) keeps the build fast. Read: MacDonald and Booth, "Heuristics for Ray Tracing Using

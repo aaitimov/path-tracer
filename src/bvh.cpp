@@ -60,7 +60,8 @@ void Bvh::build(std::vector<BuildItem> &items, std::size_t begin, std::size_t en
 	// groups are split first.
 	auto makeLeaf = [&]() {
 		Node &node = m_nodes[nodeIndex];
-		node.box = box;
+		node.boxMin = box.min;
+		node.boxMax = box.max;
 		node.offset = static_cast<std::uint32_t>(begin);
 		node.count = static_cast<std::uint16_t>(count);
 		node.axis = 0;
@@ -86,7 +87,8 @@ void Bvh::build(std::vector<BuildItem> &items, std::size_t begin, std::size_t en
 		{
 			const std::size_t middle = begin + count / 2;
 			Node &node = m_nodes[nodeIndex];
-			node.box = box;
+			node.boxMin = box.min;
+			node.boxMax = box.max;
 			node.count = 0;
 			node.axis = 0;
 			build(items, begin, middle);
@@ -185,7 +187,8 @@ void Bvh::build(std::vector<BuildItem> &items, std::size_t begin, std::size_t en
 	}
 
 	Node &node = m_nodes[nodeIndex];
-	node.box = box;
+	node.boxMin = box.min;
+	node.boxMax = box.max;
 	node.count = 0;
 	node.axis = static_cast<std::uint16_t>(axis);
 	build(items, begin, middle);
