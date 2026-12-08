@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <limits>
 #include <stdexcept>
 #include "scene.h"
 #include "shaders.h"
@@ -21,12 +20,11 @@ void Scene::addMesh(const std::vector<Triangle> &mesh)
 	}
 	for (const Triangle &triangle : mesh)
 	{
-		m_triangles.push_back(triangle);
-		const Color &emission = m_materials[triangle.material()].emission();
-		if (!emission.isBlack())
+		if (!m_materials[triangle.material()].emission().isBlack())
 		{
-			m_areaLights.add(triangle, emission);
+			m_areaLights.add(static_cast<std::uint32_t>(m_triangles.size()), triangle);
 		}
+		m_triangles.push_back(triangle);
 	}
 	m_bvhStale = true;
 }
@@ -75,10 +73,15 @@ void Scene::updateBvh() const
 	m_bvhStale.store(false, std::memory_order_release);
 }
 
-std::optional<Intersection> Scene::intersect(const Ray &r) const
+SceneArrays Scene::arrays() const
 {
 	updateBvh();
-	return intersectScene({m_triangles, m_spheres, m_materials, m_bvh}, r);
+	return {m_triangles, m_spheres, m_materials, m_bvh, m_areaLights, m_pointLights};
+}
+
+std::optional<Intersection> Scene::intersect(const Ray &r) const
+{
+	return intersectScene(arrays(), r);
 }
 
 unsigned Scene::numberOfLights() const
@@ -88,93 +91,20 @@ unsigned Scene::numberOfLights() const
 
 LightSample Scene::sampleLight(const Point3f &from, Rng &rng) const
 {
-	const unsigned count = numberOfLights();
-	if (count == 0)
+	if (numberOfLights() == 0)
 	{
 		throw std::logic_error("The scene has no light sources");
 	}
-	// Index 0 is the emitting triangles, if there are any; the point lights follow.
-	unsigned index = rng.nextIndex(count);
-	LightSample sample;
-	if (!m_areaLights.empty())
-	{
-		if (index == 0)
-		{
-			Normal3f lightNormal;
-			Color emission;
-			const Point3f point = m_areaLights.samplePoint(rng, lightNormal, emission);
-			sample.ray = Ray(from, normalize(point - from));
-			// The light emits only on the side its normal faces; edge-on samples (cos = 0) are
-			// discarded too, since the solid angle pdf divides by cos.
-			if (!(dot(lightNormal, sample.ray.direction * -1.f) > 0.f))
-			{
-				return sample;
-			}
-			sample.pdf = m_areaLights.pdfSolidAngle(from, point, lightNormal) / count;
-			if (isPointVisible(from, point))
-			{
-				sample.emission = emission;
-			}
-			return sample;
-		}
-		--index;
-	}
-
-	const PointLight &light = m_pointLights[index];
-	sample.isDelta = true;
-	sample.pdf = 1.f / count;
-	sample.ray = Ray(from, light.position - from);
-	if (!isPointVisible(from, light.position))
-	{
-		return sample;
-	}
-	const float r2 = lengthSquared(light.position - from);
-	if (r2 < 1e-12f)
-	{
-		return sample; // the shaded point is at the light: the 1/r^2 falloff would be infinite
-	}
-	sample.emission = light.color * light.intensity * kInvPi / (4 * r2);
-	return sample;
+	return sampleLightInScene(arrays(), from, rng);
 }
 
 float Scene::lightPdfSolidAngle(const Point3f &from, const Point3f &point,
 								const Normal3f &normal) const
 {
-	if (m_areaLights.empty())
-	{
-		return 0.f;
-	}
-	return m_areaLights.pdfSolidAngle(from, point, normal) / numberOfLights();
+	return lightPdfInScene(arrays(), from, point, normal);
 }
-
-namespace
-{
-// Occluders closer than this to either end of the segment are ignored. At the target end a point
-// lying on a surface (a sample on a ceiling light that is coplanar with other geometry) is not
-// shadowed by it; at the start it keeps the surface the ray leaves from from shadowing itself.
-constexpr float kShadowEpsilon = 1e-3f;
-
-// At the target end the margin also grows with the numbers involved, because the rounding error of
-// a hit distance does: the target may be on an emitting triangle, which must not block the ray
-// aimed at it.
-constexpr float kShadowRelativeEpsilon = 2e-6f;
-} // namespace
 
 bool Scene::isPointVisible(const Point3f &pointFrom, const Point3f &point) const
 {
-	Vec3f toPoint = point - pointFrom;
-	float distance = glm::length(toPoint);
-	if (distance <= kShadowEpsilon)
-	{
-		return true;
-	}
-
-	Ray ray(pointFrom, toPoint / distance);
-	const Vec3f magnitude = glm::abs(point);
-	const float size = std::max(magnitude.x, std::max(magnitude.y, magnitude.z)) + distance;
-	float maxT = distance - std::max(kShadowEpsilon, kShadowRelativeEpsilon * size);
-	updateBvh();
-	// Hits within epsilon of the start are the surface the ray leaves from.
-	return !occludedInScene({m_triangles, m_spheres, m_materials, m_bvh}, ray, kShadowEpsilon,
-							maxT);
+	return pointVisibleInScene(arrays(), pointFrom, point);
 }

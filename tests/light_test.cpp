@@ -57,7 +57,7 @@ void addQuadLight(Scene &scene, bool facingDown, float strength)
 
 PointLight pointLight(const Point3f &position, float intensity)
 {
-	return {position, Color(1.f, 1.f, 1.f), intensity};
+	return {position, intensity, Color(1.f, 1.f, 1.f)};
 }
 } // namespace
 
@@ -513,4 +513,35 @@ TEST_CASE("a light does not shadow itself in a scene with large coordinates")
 		CAPTURE(scale);
 		CHECK(blocked == 0);
 	}
+}
+
+TEST_CASE("sampling the lights picks triangles in proportion to their area")
+{
+	// Areas 0.5 and 3, both facing down (-y) in the plane y = 0: the large triangle should receive
+	// 3 / 3.5 = 86% of the points. The light sampling pdf (1 / total area) is only correct if this
+	// holds.
+	Scene scene;
+	scene.addMaterial(kWhiteMaterial);
+	const MaterialId dim = addLamp(scene, 1.f);
+	const MaterialId bright = addLamp(scene, 2.f);
+	scene.addMesh({Triangle(Point3f(0, 0, 0), Point3f(1, 0, 0), Point3f(0, 0, 1), dim)});
+	scene.addMesh({Triangle(Point3f(10, 0, 0), Point3f(13, 0, 0), Point3f(10, 0, 2), bright)});
+
+	const Point3f from(5.f, -10.f, 0.f);
+	Rng stream(123, 0, 0, 0);
+	const int samples = 40000;
+	int inLarge = 0;
+	for (int i = 0; i < samples; ++i)
+	{
+		const LightSample light = scene.sampleLight(from, stream);
+		// Where the ray towards the light crosses the plane y = 0.
+		const Point3f p = from + light.ray.direction * (-from.y / light.ray.direction.y);
+		const bool large = p.x >= 5.f;
+		inLarge += large;
+		CHECK(p.x >= (large ? 10.f : 0.f) - 1e-3f);
+		CHECK(p.x <= (large ? 13.f : 1.f) + 1e-3f);
+		// Each point comes with its triangle's emission.
+		CHECK(light.emission.r == (large ? 2.f : 1.f));
+	}
+	CHECK(static_cast<double>(inLarge) / samples == doctest::Approx(3.0 / 3.5).epsilon(0.01));
 }

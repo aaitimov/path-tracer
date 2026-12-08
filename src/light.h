@@ -1,17 +1,18 @@
 #pragma once
+#include <cstdint>
 #include <vector>
 #include "color.h"
 #include "geometry.h"
 #include "objects.h"
-#include "random.h"
 
 /* A light without a surface: it shines equally in all directions from one point, so only light
- * sampling can find it. */
+ * sampling can find it. Has the layout of PointLightData in shaders/lights.slang. */
 struct PointLight
 {
 	Point3f position;
-	Color color;
 	float intensity;
+	Color color;
+	std::uint32_t pad = 0;
 };
 
 /* A direction towards a light, picked from a point (Scene::sampleLight). */
@@ -23,29 +24,39 @@ struct LightSample
 	bool isDelta = false; // a point light: a bounce can never hit it
 };
 
-/* All the emitting triangles of a scene, sampled as one light: a triangle is picked with a
- * probability proportional to its area and then a point on it, so every point of the emitting
- * surface is equally likely. A triangle emits only on the side its normal faces. */
+/* All the emitting triangles of a scene, as one light: shaders/lights.slang picks a triangle with
+ * a probability proportional to its area and then a point on it, so every point of the emitting
+ * surface is equally likely. A triangle emits only on the side its normal faces. This holds what
+ * the sampling needs: which of the scene's triangles emit, and the running total of their areas. */
 class AreaLights
 {
 private:
-	std::vector<Triangle> m_triangles;
-	std::vector<Color> m_emission;		 // per triangle
-	std::vector<float> m_cumulativeArea; // m_cumulativeArea[i]: areas of triangles 0..i added up
+	std::vector<std::uint32_t> m_triangles; // indices into the scene's triangles
+	std::vector<float> m_cumulativeArea;	// m_cumulativeArea[i]: areas of triangles 0..i added up
 	float m_area = 0.f;
 
 public:
-	/* A triangle without area is ignored: it has no points to sample. */
-	void add(const Triangle &triangle, const Color &emission);
+	/* Triangle number `index` of the scene emits. A triangle without area is ignored: it has no
+	 * points to sample. */
+	void add(std::uint32_t index, const Triangle &triangle);
 
-	bool empty() const;
+	bool empty() const
+	{
+		return m_triangles.empty();
+	}
 
-	/* A point of the emitting surface, with the surface normal and emission there. Draws three
-	 * numbers from `rng`. Not to be called when empty(). */
-	Point3f samplePoint(Rng &rng, Normal3f &normal, Color &emission) const;
+	const std::vector<std::uint32_t> &triangles() const
+	{
+		return m_triangles;
+	}
 
-	/* The density, per unit solid angle seen from `from`, with which samplePoint picks the
-	 * direction towards `point` on the emitting surface. `normal` is the surface normal there, on
-	 * the side facing `from`. 0 when seen edge-on. */
-	float pdfSolidAngle(const Point3f &from, const Point3f &point, const Normal3f &normal) const;
+	const std::vector<float> &cumulativeArea() const
+	{
+		return m_cumulativeArea;
+	}
+
+	float area() const
+	{
+		return m_area;
+	}
 };

@@ -9,6 +9,7 @@ class Rng
 {
 private:
 	std::uint32_t m_key[4];
+	friend struct ShaderLayout; // src/shaders.cpp passes the key to the shaders
 
 public:
 	/* The stream of pixel (x, y) in pass `pass` (0 for the first). */

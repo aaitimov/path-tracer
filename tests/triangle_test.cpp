@@ -237,27 +237,3 @@ TEST_CASE("rays aimed at a vertex shared by triangles hit at least one of them")
 	}
 	CHECK(misses == 0);
 }
-
-TEST_CASE("sampling the lights picks triangles in proportion to their area")
-{
-	// Areas 0.5 and 3: the large triangle should receive 3 / 3.5 = 86% of the points. The light
-	// sampling pdf (1 / total area) is only correct if this holds.
-	AreaLights lights;
-	lights.add(Triangle(Point3f(0, 0, 0), Point3f(1, 0, 0), Point3f(0, 0, 1), 0), Color(1, 1, 1));
-	lights.add(Triangle(Point3f(10, 0, 0), Point3f(13, 0, 0), Point3f(10, 0, 2), 0),
-			   Color(2, 2, 2));
-
-	Rng stream(123, 0, 0, 0);
-	const int samples = 40000;
-	int inLarge = 0;
-	for (int i = 0; i < samples; ++i)
-	{
-		Normal3f normal;
-		Color emission;
-		const Point3f p = lights.samplePoint(stream, normal, emission);
-		const bool large = p.x >= 10.f;
-		inLarge += large;
-		CHECK(emission.r == (large ? 2.f : 1.f)); // each point comes with its triangle's emission
-	}
-	CHECK(static_cast<double>(inLarge) / samples == doctest::Approx(3.0 / 3.5).epsilon(0.01));
-}

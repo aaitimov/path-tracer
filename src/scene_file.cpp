@@ -352,7 +352,7 @@ void readLight(const json &value, Scene &scene, const std::string &where)
 	{
 		fail(where + ".intensity", "must be positive");
 	}
-	scene.addPointLight({position, color, intensity});
+	scene.addPointLight({position, intensity, color});
 }
 
 LoadedScene build(const json &root, const std::string &source, const std::string &baseDir)

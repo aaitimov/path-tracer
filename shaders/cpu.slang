@@ -5,6 +5,38 @@
 import brdf;
 import random;
 
+// BRDFs (shaders/brdf.slang).
+export __extern_cpp float3 slangCosineWeightedHemisphere(float u1, float u2)
+{
+	return cosineWeightedHemisphere(u1, u2);
+}
+
+export __extern_cpp float3 slangToWorld(float3 s, float3 normal)
+{
+	return toWorld(s, normal);
+}
+
+export __extern_cpp float3 slangEvalBrdf(uint type, float3 color, float roughness, float3 wi,
+										 float3 wo, float3 normal)
+{
+	return evalBrdf(type, color, roughness, wi, wo, normal);
+}
+
+export __extern_cpp float slangPdfBrdf(uint type, float roughness, float3 wi, float3 wo,
+									   float3 normal)
+{
+	return pdfBrdf(type, roughness, wi, wo, normal);
+}
+
+export __extern_cpp void slangSampleBrdf(uint type, float3 color, float roughness, float3 wo,
+										 float3 normal, float u1, float u2, out float3 direction,
+										 out float3 f, out float pdf, out bool isDelta)
+{
+	sampleBrdf(type, color, roughness, wo, normal, u1, u2, direction, f, pdf, isDelta);
+}
+
+// Random numbers (shaders/random.slang).
+
 // For C++: the key alone, as four numbers.
 export __extern_cpp uint4 slangMakeRng(uint seedLow, uint seedHigh, uint x, uint y, uint pass)
 {
@@ -83,4 +115,32 @@ export __extern_cpp bool slangRayEntersBox(float3 boxMin, float3 boxMax, float3 
 	node.countAndAxis = 0u;
 	const float3 invDirection = 1.0f / direction;
 	return enters(node, origin, invDirection, tMax, any(isinf(invDirection)));
+}
+
+// Lights (shaders/lights.slang).
+import lights;
+
+export __extern_cpp float3 slangSampleTrianglePoint(TriangleData triangle, float u1, float u2)
+{
+	return sampleTrianglePoint(triangle, u1, u2);
+}
+
+export __extern_cpp LightSampleData slangSampleLight(SceneView scene, LightsView lights,
+													 float3 from, inout uint4 key)
+{
+	Rng rng;
+	rng.key = key;
+	const LightSampleData sample = sampleLight(scene, lights, from, rng);
+	key = rng.key;
+	return sample;
+}
+
+export __extern_cpp float slangLightPdf(LightsView lights, float3 from, float3 point, float3 normal)
+{
+	return lightPdfSolidAngle(lights, from, point, normal);
+}
+
+export __extern_cpp bool slangPointVisible(SceneView scene, float3 from, float3 point)
+{
+	return isPointVisible(scene, from, point);
 }

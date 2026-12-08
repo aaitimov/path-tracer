@@ -40,20 +40,6 @@ Aabb Triangle::bounds() const
 	return box;
 }
 
-Point3f Triangle::samplePoint(float u1, float u2, Normal3f &normal) const
-{
-	normal = m_normal;
-
-	float r1 = u1, r2 = u2;
-	if (r1 + r2 >= 1)
-	{
-		r1 = 1 - r1;
-		r2 = 1 - r2;
-	}
-
-	return m_a + m_e1 * r1 + m_e2 * r2;
-}
-
 Sphere::Sphere(const Point3f &center, float radius, MaterialId material)
 	: m_center(center), m_radius(radius), m_material(material)
 {
