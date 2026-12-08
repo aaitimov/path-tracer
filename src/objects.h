@@ -32,7 +32,9 @@ public:
 
 	float area() const;
 
-	Point3f samplePoint(Normal3f &normal) const;
+	/* A point of the triangle, uniformly distributed by area for u1 and u2 uniform in [0, 1), and
+	 * the triangle's normal. */
+	Point3f samplePoint(float u1, float u2, Normal3f &normal) const;
 
 	/* The triangle's bounding box, grown enough to contain every point intersect() can report as
 	 * a hit (it accepts rays that pass a hair outside an edge). */

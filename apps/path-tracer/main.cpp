@@ -9,7 +9,6 @@
 #include <string>
 #include "cli.h"
 #include "scene_file.h"
-#include "random.h"
 
 int main(int argc, char *argv[])
 {
@@ -22,14 +21,13 @@ int main(int argc, char *argv[])
 			return *exitCode;
 		}
 
-		if (options.seed.has_value())
-		{
-			rng::seed(*options.seed);
-		}
-
 		LoadedScene loaded = loadSceneFile(options.scene);
 		Renderer renderer(loaded.camera.makeCamera(options.width, options.height),
 						  std::move(loaded.scene));
+		if (options.seed.has_value())
+		{
+			renderer.setSeed(*options.seed);
+		}
 
 		auto begin = std::chrono::steady_clock::now();
 

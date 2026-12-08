@@ -67,7 +67,6 @@ FetchContent_MakeAvailable(nlohmann_json)
 # Core renderer logic, built as a static library (the executable links it now;
 # tests will link it once they are added).
 add_library(pathtracer_core STATIC
-  src/brdf.cpp
   src/bvh.cpp
   src/camera.cpp
   src/cli.cpp
@@ -77,19 +76,19 @@ add_library(pathtracer_core STATIC
   src/material.cpp
   src/obj.cpp
   src/objects.cpp
-  src/random.cpp
   src/orbit_camera.cpp
   src/renderer.cpp
   src/sample.cpp
   src/scene.cpp
   src/scene_file.cpp
+  src/shaders.cpp
   src/view_controller.cpp
 )
 target_include_directories(pathtracer_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm CLI11::CLI11 nlohmann_json::nlohmann_json)
 
-# The BRDFs are written in Slang (shaders/), so that CPU and GPU can share them. The Slang compiler
-# turns them into C++ at build time. It is taken from SLANG_DIR if given, and otherwise a pinned
+# The rendering code is written in Slang (shaders/), so that CPU and GPU can share it. The Slang
+# compiler turns it into C++ at build time. It is taken from SLANG_DIR if given, and otherwise a pinned
 # release is downloaded.
 if(NOT SLANG_DIR)
   set(PT_SLANG_VERSION 2026.23.1)
@@ -125,19 +124,21 @@ execute_process(COMMAND ${SLANGC_EXE} -v OUTPUT_VARIABLE PT_SLANGC_OUT ERROR_VAR
 set(PT_SLANG_STAMP ${CMAKE_CURRENT_BINARY_DIR}/generated/slangc.stamp)
 file(CONFIGURE OUTPUT ${PT_SLANG_STAMP} CONTENT "${SLANGC_EXE}\n${PT_SLANGC_OUT}${PT_SLANGC_ERR}")
 
-set(PT_SLANG_GENERATED ${CMAKE_CURRENT_BINARY_DIR}/generated/brdf_slang.inc)
+# shaders/cpu.slang imports the modules the CPU renderer uses; all of them become one C++ file.
+file(GLOB PT_SHADERS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.slang)
+set(PT_SLANG_GENERATED ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders_cpu.inc)
 add_custom_command(
   OUTPUT ${PT_SLANG_GENERATED}
   COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/generated
-  COMMAND ${SLANGC_EXE} ${CMAKE_CURRENT_SOURCE_DIR}/shaders/brdf.slang -target cpp -o ${PT_SLANG_GENERATED}
-  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/shaders/brdf.slang ${PT_SLANG_STAMP}
+  COMMAND ${SLANGC_EXE} ${CMAKE_CURRENT_SOURCE_DIR}/shaders/cpu.slang -target cpp -o ${PT_SLANG_GENERATED}
+  DEPENDS ${PT_SHADERS} ${PT_SLANG_STAMP}
   VERBATIM
 )
 add_custom_target(pt_slang DEPENDS ${PT_SLANG_GENERATED})
 add_dependencies(pathtracer_core pt_slang)
 # SYSTEM: warnings from the compiler's headers and generated code are not ours to fix.
 target_include_directories(pathtracer_core SYSTEM PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated ${SLANG_DIR}/include)
-set_source_files_properties(src/brdf.cpp PROPERTIES OBJECT_DEPENDS ${PT_SLANG_GENERATED})
+set_source_files_properties(src/shaders.cpp PROPERTIES OBJECT_DEPENDS ${PT_SLANG_GENERATED})
 
 # The renderer executable. Programs live in apps/, one folder each; the library is in src/.
 add_executable(path-tracer apps/path-tracer/main.cpp)

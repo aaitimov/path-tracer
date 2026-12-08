@@ -117,7 +117,7 @@ unsigned Scene::numberOfLights() const
 	return static_cast<unsigned>(m_pointLights.size()) + (m_areaLights.empty() ? 0u : 1u);
 }
 
-LightSample Scene::sampleLight(const Point3f &from) const
+LightSample Scene::sampleLight(const Point3f &from, Rng &rng) const
 {
 	const unsigned count = numberOfLights();
 	if (count == 0)
@@ -125,7 +125,7 @@ LightSample Scene::sampleLight(const Point3f &from) const
 		throw std::logic_error("The scene has no light sources");
 	}
 	// Index 0 is the emitting triangles, if there are any; the point lights follow.
-	unsigned index = static_cast<unsigned>(rng::nextInt(0, static_cast<int>(count) - 1));
+	unsigned index = rng.nextIndex(count);
 	LightSample sample;
 	if (!m_areaLights.empty())
 	{
@@ -133,7 +133,7 @@ LightSample Scene::sampleLight(const Point3f &from) const
 		{
 			Normal3f lightNormal;
 			Color emission;
-			const Point3f point = m_areaLights.samplePoint(lightNormal, emission);
+			const Point3f point = m_areaLights.samplePoint(rng, lightNormal, emission);
 			sample.ray = Ray(from, normalize(point - from));
 			// The light emits only on the side its normal faces; edge-on samples (cos = 0) are
 			// discarded too, since the solid angle pdf divides by cos.

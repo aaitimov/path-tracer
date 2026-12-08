@@ -3,7 +3,7 @@
 #include <cmath>
 
 #include "geometry.h"
-#include "random.h"
+#include "test_random.h"
 #include "sample.h"
 
 namespace

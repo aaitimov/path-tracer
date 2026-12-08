@@ -8,6 +8,7 @@
 #include "objects.h"
 #include "scene.h"
 #include "random.h"
+#include "test_random.h"
 
 namespace
 {
@@ -73,7 +74,9 @@ TEST_CASE("sampled points lie inside the triangle")
 	for (int i = 0; i < 1000; i++)
 	{
 		Vec3f normal;
-		Vec3f p = t.samplePoint(normal);
+		const float u1 = rng::nextFloat();
+		const float u2 = rng::nextFloat();
+		Vec3f p = t.samplePoint(u1, u2, normal);
 		CHECK(p.z == doctest::Approx(0.f));
 		CHECK(p.x >= -1e-5f);
 		CHECK(p.y >= -1e-5f);
@@ -244,14 +247,14 @@ TEST_CASE("sampling the lights picks triangles in proportion to their area")
 	lights.add(Triangle(Point3f(10, 0, 0), Point3f(13, 0, 0), Point3f(10, 0, 2), 0),
 			   Color(2, 2, 2));
 
-	rng::seed(123);
+	Rng stream(123, 0, 0, 0);
 	const int samples = 40000;
 	int inLarge = 0;
 	for (int i = 0; i < samples; ++i)
 	{
 		Normal3f normal;
 		Color emission;
-		const Point3f p = lights.samplePoint(normal, emission);
+		const Point3f p = lights.samplePoint(stream, normal, emission);
 		const bool large = p.x >= 10.f;
 		inLarge += large;
 		CHECK(emission.r == (large ? 2.f : 1.f)); // each point comes with its triangle's emission

@@ -6,7 +6,7 @@
 #include "geometry.h"
 #include "material.h"
 #include "objects.h"
-#include "random.h"
+#include "test_random.h"
 #include "scene.h"
 
 namespace
