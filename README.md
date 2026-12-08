@@ -17,6 +17,13 @@ cmake --build build
 
 `cmake -B build -DCMAKE_BUILD_TYPE=Debug` gives a debug build; the default is Release.
 
+This also builds the realtime viewer, `path-tracer-viewer`, which needs [SDL3](https://libsdl.org) (downloaded and built for you, which adds the download and about half a minute) and, on Linux, the X11 or Wayland development packages (see [docs/viewer.md](docs/viewer.md)). If you only want the command-line renderer, skip all of that:
+
+```sh
+cmake -B build -DPT_BUILD_VIEWER=OFF
+cmake --build build
+```
+
 Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/CLIUtils/CLI11), [nlohmann/json](https://github.com/nlohmann/json), [doctest](https://github.com/doctest/doctest)) are fetched automatically with CMake's FetchContent (glm, CLI11 and nlohmann/json are taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
 
 ## Test
@@ -49,7 +56,7 @@ pre-commit install
 
 (With multi-config generators such as Xcode or Visual Studio the binary is under `build/<Config>/`.)
 
-There is also an optional realtime viewer, `path-tracer-viewer`, that opens a window, lets you orbit, pan and zoom with the mouse, and refines the image as you look (macOS, Linux and Windows, through SDL3). Build it with `-DPT_BUILD_VIEWER=ON`; see [docs/viewer.md](docs/viewer.md).
+There is also an optional realtime viewer, `path-tracer-viewer`, that opens a window, lets you orbit, pan and zoom with the mouse, and refines the image as you look (macOS, Linux and Windows, through SDL3). It is built by default; see [docs/viewer.md](docs/viewer.md).
 
 | Option | Default | Meaning |
 | --- | --- | --- |

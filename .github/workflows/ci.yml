@@ -31,7 +31,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DPT_BUILD_VIEWER=OFF
       - run: cmake --build build --parallel
       - run: ctest --test-dir build --output-on-failure
 
@@ -40,7 +40,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -B build
+      - run: cmake -B build -DPT_BUILD_VIEWER=OFF
       - run: cmake --build build --config Release --parallel
       - run: ctest --test-dir build -C Release --output-on-failure
 
@@ -91,5 +91,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y clang-tidy-18
-      - run: cmake -B build -DPT_CLANG_TIDY=ON -DCLANG_TIDY_EXE=clang-tidy-18 -DPT_BUILD_TESTS=OFF
+      - run: cmake -B build -DPT_CLANG_TIDY=ON -DCLANG_TIDY_EXE=clang-tidy-18 -DPT_BUILD_TESTS=OFF -DPT_BUILD_VIEWER=OFF
       - run: cmake --build build --parallel
