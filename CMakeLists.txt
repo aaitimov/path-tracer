@@ -111,19 +111,26 @@ if(NOT SLANG_DIR)
   endif()
   FetchContent_Declare(slang
     URL https://github.com/shader-slang/slang/releases/download/v${PT_SLANG_VERSION}/slang-${PT_SLANG_VERSION}-${PT_SLANG_PLATFORM}.tar.gz
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    DOWNLOAD_EXTRACT_TIMESTAMP FALSE
   )
   FetchContent_MakeAvailable(slang)
   set(SLANG_DIR ${slang_SOURCE_DIR})
 endif()
 find_program(SLANGC_EXE slangc PATHS ${SLANG_DIR}/bin NO_DEFAULT_PATH NO_CACHE REQUIRED)
 
+# A different compiler at the same path must regenerate the code too, which timestamps do not
+# guarantee. The stamp holds the compiler's path and version, and is rewritten only when they change.
+execute_process(COMMAND ${SLANGC_EXE} -v OUTPUT_VARIABLE PT_SLANGC_OUT ERROR_VARIABLE PT_SLANGC_ERR
+  COMMAND_ERROR_IS_FATAL ANY)
+set(PT_SLANG_STAMP ${CMAKE_CURRENT_BINARY_DIR}/generated/slangc.stamp)
+file(CONFIGURE OUTPUT ${PT_SLANG_STAMP} CONTENT "${SLANGC_EXE}\n${PT_SLANGC_OUT}${PT_SLANGC_ERR}")
+
 set(PT_SLANG_GENERATED ${CMAKE_CURRENT_BINARY_DIR}/generated/brdf_slang.inc)
 add_custom_command(
   OUTPUT ${PT_SLANG_GENERATED}
   COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/generated
   COMMAND ${SLANGC_EXE} ${CMAKE_CURRENT_SOURCE_DIR}/shaders/brdf.slang -target cpp -o ${PT_SLANG_GENERATED}
-  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/shaders/brdf.slang
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/shaders/brdf.slang ${PT_SLANG_STAMP}
   VERBATIM
 )
 add_custom_target(pt_slang DEPENDS ${PT_SLANG_GENERATED})
