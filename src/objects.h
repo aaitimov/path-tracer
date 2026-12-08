@@ -3,7 +3,7 @@
 #include <memory>
 #include <optional>
 #include <vector>
-#include "bvh.h"
+#include "bvh.h" // Aabb
 #include "material.h"
 #include "geometry.h"
 
@@ -77,25 +77,22 @@ public:
 	 * such crossing instead of looking for the nearest. */
 	bool occluded(const Ray &ray, float tMin, float tMax) const;
 
+	/* The sphere's bounding box, with a margin for the rounding error of intersect(). */
+	Aabb bounds() const;
+
 	MaterialId material() const;
 };
 
+/* A list of triangles, built with TriangleMesh::Builder and handed to a Scene, which holds the
+ * triangles of all its meshes together and finds the ones a ray hits. */
 class TriangleMesh
 {
 private:
 	std::vector<Triangle> m_triangles;
-	Bvh m_bvh; // over m_triangles, built once by the builder
 	TriangleMesh() {}
 
 public:
 	class Builder;
-
-	/* The nearest hit, or nullopt. */
-	std::optional<Intersection> intersect(const Ray &r) const;
-
-	/* Shadow-ray query: true if any triangle is hit with tMin < t < tMax. Stops at the first such
-	 * hit. */
-	bool occluded(const Ray &r, float tMin, float tMax) const;
 
 	const std::vector<Triangle> &triangles() const;
 

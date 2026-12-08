@@ -5,12 +5,24 @@
 #include <vector>
 #include "bvh.h"
 #include "objects.h"
+#include "random.h"
+#include "scene.h"
+#include <thread>
 
 namespace
 {
+// A scene has the materials 0 .. count - 1, so that triangles can be told apart by their id.
+void addMaterials(Scene &scene, int count)
+{
+	for (int i = 0; i < count; ++i)
+	{
+		scene.addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
+	}
+}
+
 struct Soup
 {
-	std::unique_ptr<TriangleMesh> mesh;
+	std::unique_ptr<Scene> scene;
 	std::vector<Triangle>
 		triangles; // the same triangles, in the same order, for the reference loop
 };
@@ -31,11 +43,13 @@ Soup randomSoup(std::mt19937 &gen, int count, float size)
 		builder.addTriangle(a, b, c, material);
 		soup.triangles.emplace_back(a, b, c, material);
 	}
-	soup.mesh = builder.build();
+	soup.scene = std::make_unique<Scene>();
+	addMaterials(*soup.scene, 3);
+	soup.scene->addObject(builder.build());
 	return soup;
 }
 
-// What TriangleMesh::intersect did before the BVH: the first of the nearest hits.
+// Without a BVH: test everything, keep the first of the nearest hits.
 std::optional<Intersection> bruteForce(const std::vector<Triangle> &triangles, const Ray &ray)
 {
 	std::optional<Intersection> first;
@@ -84,7 +98,7 @@ TEST_CASE("bvh: nearest hit matches a loop over all triangles, on random triangl
 		{
 			const Ray ray = randomRay(gen);
 			const auto expected = bruteForce(soup.triangles, ray);
-			const auto actual = soup.mesh->intersect(ray);
+			const auto actual = soup.scene->intersect(ray);
 			REQUIRE(actual.has_value() == expected.has_value());
 			if (expected.has_value())
 			{
@@ -109,7 +123,9 @@ TEST_CASE("bvh: shadow queries match a loop over all triangles")
 		const Ray ray = randomRay(gen);
 		const float tMax = distance(gen);
 		const bool expected = bruteForceOccluded(soup.triangles, ray, 1e-3f, tMax);
-		CHECK(soup.mesh->occluded(ray, 1e-3f, tMax) == expected);
+		// isPointVisible ignores hits within 1e-3 of either end.
+		const Point3f target = ray.origin + ray.direction * (tMax + 1e-3f);
+		CHECK(soup.scene->isPointVisible(ray.origin, target) == !expected);
 		blocked += expected;
 	}
 	CHECK(blocked > 0);
@@ -130,8 +146,10 @@ TEST_CASE("bvh: of equally distant hits the lowest triangle index wins, whatever
 		builder.addTriangle(Point3f(-1, 0, -1), Point3f(1 + extra, 0, -1), Point3f(0, 0, 1),
 							static_cast<MaterialId>(i));
 	}
-	const auto mesh = builder.build();
-	const auto hit = mesh->intersect(Ray(Point3f(0, 5, 0), Vec3f(0, -1, 0)));
+	Scene scene;
+	addMaterials(scene, 40);
+	scene.addObject(builder.build());
+	const auto hit = scene.intersect(Ray(Point3f(0, 5, 0), Vec3f(0, -1, 0)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == 5.f);
 	CHECK(hit->material == 0);
@@ -143,24 +161,28 @@ TEST_CASE("bvh: flat axis-aligned triangles are found (their boxes have no thick
 	// height. Rays straight down, along an axis, and at a slant must all find it.
 	TriangleMesh::Builder builder;
 	builder.addTriangle(Point3f(0, 0, 0), Point3f(10, 0, 0), Point3f(0, 0, 10), 0);
-	const auto mesh = builder.build();
-	CHECK(mesh->intersect(Ray(Point3f(2, 5, 2), Vec3f(0, -1, 0))).has_value());
-	CHECK(mesh->intersect(Ray(Point3f(2, 5, 2), Vec3f(0.1f, -1, 0.1f))).has_value());
-	CHECK_FALSE(mesh->intersect(Ray(Point3f(20, 5, 20), Vec3f(0, -1, 0))).has_value());
+	Scene scene;
+	addMaterials(scene, 1);
+	scene.addObject(builder.build());
+	CHECK(scene.intersect(Ray(Point3f(2, 5, 2), Vec3f(0, -1, 0))).has_value());
+	CHECK(scene.intersect(Ray(Point3f(2, 5, 2), Vec3f(0.1f, -1, 0.1f))).has_value());
+	CHECK_FALSE(scene.intersect(Ray(Point3f(20, 5, 20), Vec3f(0, -1, 0))).has_value());
 	// Parallel to the plane: never a hit.
-	CHECK_FALSE(mesh->intersect(Ray(Point3f(-5, 0, 2), Vec3f(1, 0, 0))).has_value());
+	CHECK_FALSE(scene.intersect(Ray(Point3f(-5, 0, 2), Vec3f(1, 0, 0))).has_value());
 }
 
-TEST_CASE("bvh: an empty mesh and a mesh behind the ray have no hits")
+TEST_CASE("bvh: an empty scene and a triangle behind the ray have no hits")
 {
-	const auto empty = TriangleMesh::Builder().build();
-	CHECK_FALSE(empty->intersect(Ray(Point3f(0, 0, 0), Vec3f(0, 0, 1))).has_value());
-	CHECK_FALSE(empty->occluded(Ray(Point3f(0, 0, 0), Vec3f(0, 0, 1)), 0.f, 100.f));
+	Scene empty;
+	CHECK_FALSE(empty.intersect(Ray(Point3f(0, 0, 0), Vec3f(0, 0, 1))).has_value());
+	CHECK(empty.isPointVisible(Point3f(0, 0, 0), Point3f(0, 0, 100)));
 
 	TriangleMesh::Builder builder;
 	builder.addTriangle(Point3f(-1, -1, -5), Point3f(1, -1, -5), Point3f(0, 1, -5), 0);
-	const auto behind = builder.build();
-	CHECK_FALSE(behind->intersect(Ray(Point3f(0, 0, 0), Vec3f(0, 0, 1))).has_value());
+	Scene behind;
+	addMaterials(behind, 1);
+	behind.addObject(builder.build());
+	CHECK_FALSE(behind.intersect(Ray(Point3f(0, 0, 0), Vec3f(0, 0, 1))).has_value());
 }
 
 TEST_CASE("bvh: thousands of triangles at one point build and are traversed correctly")
@@ -172,8 +194,10 @@ TEST_CASE("bvh: thousands of triangles at one point build and are traversed corr
 	{
 		builder.addTriangle(Point3f(-1, 0, -1), Point3f(1, 0, -1), Point3f(0, 0, 1), 0);
 	}
-	const auto mesh = builder.build();
-	const auto hit = mesh->intersect(Ray(Point3f(0, 5, 0), Vec3f(0, -1, 0)));
+	Scene scene;
+	addMaterials(scene, 1);
+	scene.addObject(builder.build());
+	const auto hit = scene.intersect(Ray(Point3f(0, 5, 0), Vec3f(0, -1, 0)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(5.f));
 }
@@ -194,4 +218,135 @@ TEST_CASE("bvh: the tree has fewer than two nodes per primitive")
 	const Bvh bvh(boxes);
 	CHECK(bvh.nodeCount() < 2 * boxes.size());
 	CHECK(bvh.nodeCount() > 1);
+}
+
+TEST_CASE("bvh: several meshes and spheres in one tree match a loop over all of them")
+{
+	std::mt19937 gen(31);
+	std::uniform_real_distribution<float> position(0.f, 100.f);
+	std::uniform_real_distribution<float> radius(0.5f, 6.f);
+	std::uniform_real_distribution<float> offset(-8.f, 8.f);
+	Scene scene;
+	addMaterials(scene, 1);
+	std::vector<Triangle> triangles;
+	std::vector<Sphere> spheres;
+	for (int mesh = 0; mesh < 5; ++mesh)
+	{
+		TriangleMesh::Builder builder;
+		for (int i = 0; i < 60; ++i)
+		{
+			const Point3f a(position(gen), position(gen), position(gen));
+			const Point3f b = a + Vec3f(offset(gen), offset(gen), offset(gen));
+			const Point3f c = a + Vec3f(offset(gen), offset(gen), offset(gen));
+			builder.addTriangle(a, b, c, 0);
+			triangles.emplace_back(a, b, c, 0);
+		}
+		scene.addObject(builder.build());
+		for (int i = 0; i < 8; ++i)
+		{
+			spheres.emplace_back(Point3f(position(gen), position(gen), position(gen)), radius(gen),
+								 0);
+			scene.addSphere(spheres.back());
+		}
+	}
+
+	int sphereHits = 0;
+	for (int i = 0; i < 4000; ++i)
+	{
+		const Ray ray = randomRay(gen);
+		auto expected = bruteForce(triangles, ray);
+		bool sphereFirst = false;
+		for (const Sphere &sphere : spheres)
+		{
+			const auto hit = sphere.intersect(ray);
+			if (hit.has_value() && (!expected.has_value() || hit->t < expected->t))
+			{
+				expected.emplace(hit.value());
+				sphereFirst = true;
+			}
+		}
+		const auto actual = scene.intersect(ray);
+		REQUIRE(actual.has_value() == expected.has_value());
+		if (expected.has_value())
+		{
+			sphereHits += sphereFirst;
+			CHECK(actual->t == expected->t);
+			CHECK(actual->normal == expected->normal);
+		}
+
+		const float tMax = 40.f;
+		bool blocked = bruteForceOccluded(triangles, ray, 1e-3f, tMax);
+		for (const Sphere &sphere : spheres)
+		{
+			blocked = blocked || sphere.occluded(ray, 1e-3f, tMax);
+		}
+		const Point3f target = ray.origin + ray.direction * (tMax + 1e-3f);
+		CHECK(scene.isPointVisible(ray.origin, target) == !blocked);
+	}
+	CHECK(sphereHits > 50);
+}
+
+TEST_CASE("bvh: something added after a query is found by the next one")
+{
+	Scene scene;
+	addMaterials(scene, 2);
+	const Ray ray(Point3f(0, 0, 0), Vec3f(0, 0, 1));
+	TriangleMesh::Builder far;
+	far.addTriangle(Point3f(-1, -1, 10), Point3f(1, -1, 10), Point3f(0, 1, 10), 0);
+	scene.addObject(far.build());
+	REQUIRE(scene.intersect(ray).has_value());
+
+	TriangleMesh::Builder near;
+	near.addTriangle(Point3f(-1, -1, 5), Point3f(1, -1, 5), Point3f(0, 1, 5), 1);
+	scene.addObject(near.build());
+	CHECK(scene.intersect(ray)->material == 1);
+	CHECK_FALSE(scene.isPointVisible(Point3f(0, 0, 0), Point3f(0, 0, 7)));
+
+	scene.addSphere(Sphere(Point3f(0, 0, 2), 0.5f, 0));
+	CHECK(scene.intersect(ray)->t == doctest::Approx(1.5f));
+}
+
+TEST_CASE("bvh: the first queries may come from many threads at once")
+{
+	std::mt19937 gen(99);
+	const Soup soup = randomSoup(gen, 3000, 6.f);
+	std::vector<Ray> rays;
+	std::vector<bool> expected;
+	for (int i = 0; i < 200; ++i)
+	{
+		rays.push_back(randomRay(gen));
+		expected.push_back(bruteForce(soup.triangles, rays.back()).has_value());
+	}
+	std::vector<int> wrong(8, 0);
+	std::vector<std::thread> threads;
+	for (int t = 0; t < 8; ++t)
+	{
+		threads.emplace_back([&, t] {
+			for (std::size_t i = 0; i < rays.size(); ++i)
+			{
+				wrong[t] += soup.scene->intersect(rays[i]).has_value() != expected[i];
+			}
+		});
+	}
+	for (std::thread &thread : threads)
+	{
+		thread.join();
+	}
+	for (int count : wrong)
+	{
+		CHECK(count == 0);
+	}
+}
+
+TEST_CASE("bvh: of equally distant hits the mesh added first wins")
+{
+	Scene scene;
+	addMaterials(scene, 2);
+	for (MaterialId material : {0u, 1u})
+	{
+		TriangleMesh::Builder builder;
+		builder.addTriangle(Point3f(-1, 0, -1), Point3f(1, 0, -1), Point3f(0, 0, 1), material);
+		scene.addObject(builder.build());
+	}
+	CHECK(scene.intersect(Ray(Point3f(0, 5, 0), Vec3f(0, -1, 0)))->material == 0);
 }
