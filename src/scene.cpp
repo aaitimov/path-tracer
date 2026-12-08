@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <stdexcept>
 #include "scene.h"
 
@@ -153,6 +154,11 @@ namespace
 // lying on a surface (a sample on a ceiling light that is coplanar with other geometry) is not
 // shadowed by it; at the start it keeps the surface the ray leaves from from shadowing itself.
 constexpr float kShadowEpsilon = 1e-3f;
+
+// At the target end the margin also grows with the numbers involved, because the rounding error of
+// a hit distance does: the target may be on an emitting triangle, which must not block the ray
+// aimed at it.
+constexpr float kShadowRelativeEpsilon = 2e-6f;
 } // namespace
 
 bool Scene::isPointVisible(const Point3f &pointFrom, const Point3f &point) const
@@ -165,7 +171,9 @@ bool Scene::isPointVisible(const Point3f &pointFrom, const Point3f &point) const
 	}
 
 	Ray ray(pointFrom, toPoint / distance);
-	float maxT = distance - kShadowEpsilon;
+	const Vec3f magnitude = glm::abs(point);
+	const float size = std::max(magnitude.x, std::max(magnitude.y, magnitude.z)) + distance;
+	float maxT = distance - std::max(kShadowEpsilon, kShadowRelativeEpsilon * size);
 	for (const TriangleMesh &object : m_objects)
 	{
 		// Any hit will do (no nearest-hit search), and hits within epsilon of the start are the

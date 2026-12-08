@@ -477,3 +477,39 @@ TEST_CASE("an emitting sphere is rejected, as it could not be sampled")
 	const MaterialId lamp = addLamp(scene, 1.f);
 	CHECK_THROWS_AS(scene.addSphere(Sphere(Point3f(0.f), 1.f, lamp)), std::invalid_argument);
 }
+
+TEST_CASE("a light does not shadow itself in a scene with large coordinates")
+{
+	// Emitting triangles block shadow rays, including the one being sampled: the ray must stop
+	// short of it by more than the rounding error of the hit distance, which grows with the size of
+	// the coordinates. Nothing else is in the scene, so no sample may be blocked.
+	for (const float scale : {1.f, 100.f, 3000.f, 30000.f})
+	{
+		Scene scene;
+		scene.addMaterial(kWhiteMaterial);
+		const MaterialId lamp = addLamp(scene, 1.f);
+		const Vec3f centre = Vec3f(1.3f, 1.7f, 0.9f) * scale;
+		const auto corner = [&](float x, float z) {
+			return centre + Vec3f(x, 0.13f * x + 0.07f * z, z) * scale;
+		}; // tilted
+		TriangleMesh::Builder builder;
+		builder.addTriangle(corner(-1.f, -1.f), corner(1.f, -1.f), corner(1.f, 1.f), lamp);
+		builder.addTriangle(corner(-1.f, -1.f), corner(1.f, 1.f), corner(-1.f, 1.f), lamp);
+		scene.addObject(builder.build());
+
+		rng::seed(17);
+		int blocked = 0;
+		const int samples = 20000;
+		for (int i = 0; i < samples; ++i)
+		{
+			const Point3f from =
+				centre +
+				Vec3f(rng::nextFloat() * 4.f - 2.f, -3.f, rng::nextFloat() * 4.f - 2.f) * scale;
+			const LightSample light = scene.sampleLight(from);
+			REQUIRE(light.pdf > 0.f);
+			blocked += light.emission.isBlack();
+		}
+		CAPTURE(scale);
+		CHECK(blocked == 0);
+	}
+}
