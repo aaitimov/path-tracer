@@ -87,11 +87,8 @@ TEST_CASE("intersection returns the nearest triangle of a mesh")
 	const MaterialId m = kMaterial;
 	Scene scene;
 	scene.addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
-	scene.addObject(
-		TriangleMesh::Builder()
-			.addTriangle(Vec3f(0.f, 0.f, 0.f), Vec3f(2.f, 0.f, 0.f), Vec3f(0.f, 2.f, 0.f), m)
-			.addTriangle(Vec3f(0.f, 0.f, 1.f), Vec3f(2.f, 0.f, 1.f), Vec3f(0.f, 2.f, 1.f), m)
-			.build());
+	scene.addMesh({{Vec3f(0.f, 0.f, 0.f), Vec3f(2.f, 0.f, 0.f), Vec3f(0.f, 2.f, 0.f), m},
+				   {Vec3f(0.f, 0.f, 1.f), Vec3f(2.f, 0.f, 1.f), Vec3f(0.f, 2.f, 1.f), m}});
 	auto hit = scene.intersect(Ray(Vec3f(0.5f, 0.5f, 5.f), Vec3f(0.f, 0.f, -1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(4.f));
@@ -147,12 +144,11 @@ TEST_CASE("every face of a closed box shades from the side the ray arrives on")
 	const MaterialId m = kMaterial;
 	Scene scene;
 	scene.addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
-	scene.addObject(TriangleMesh::Builder()
-						.addTriangle(Vec3f(-1.f, -1.f, 1.f), Vec3f(1.f, -1.f, 1.f),
-									 Vec3f(0.f, 1.f, 1.f), m) // normal +z
-						.addTriangle(Vec3f(-1.f, -1.f, -1.f), Vec3f(0.f, 1.f, -1.f),
-									 Vec3f(1.f, -1.f, -1.f), m) // normal -z (opposite winding)
-						.build());
+	scene.addMesh({
+		{Vec3f(-1.f, -1.f, 1.f), Vec3f(1.f, -1.f, 1.f), Vec3f(0.f, 1.f, 1.f), m}, // normal +z
+		{Vec3f(-1.f, -1.f, -1.f), Vec3f(0.f, 1.f, -1.f), Vec3f(1.f, -1.f, -1.f),
+		 m} // normal -z (opposite winding)
+	});
 	for (float z : {5.f, -5.f})
 	{
 		Vec3f dir(0.f, 0.f, z > 0 ? -1.f : 1.f);

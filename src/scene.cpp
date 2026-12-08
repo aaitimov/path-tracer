@@ -9,17 +9,16 @@ MaterialId Scene::addMaterial(const Material &material)
 	return static_cast<MaterialId>(m_materials.size() - 1);
 }
 
-void Scene::addObject(std::unique_ptr<TriangleMesh> objectPtr)
+void Scene::addMesh(const std::vector<Triangle> &mesh)
 {
-	if (objectPtr == nullptr)
-	{
-		throw std::invalid_argument("A null mesh cannot be added to the scene");
-	}
-	if (!objectPtr->allMaterialIdsValid(m_materials.size()))
+	// Check the whole mesh first, so that a rejected one leaves the scene as it was.
+	if (!std::all_of(mesh.begin(), mesh.end(), [this](const Triangle &triangle) {
+			return triangle.material() < m_materials.size();
+		}))
 	{
 		throw std::invalid_argument("A mesh uses a material that is not in the scene");
 	}
-	for (const Triangle &triangle : objectPtr->triangles())
+	for (const Triangle &triangle : mesh)
 	{
 		m_triangles.push_back(triangle);
 		const Color &emission = m_materials[triangle.material()].emission();

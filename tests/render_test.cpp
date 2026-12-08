@@ -217,9 +217,10 @@ TEST_CASE("a path trapped in a closed white box still terminates")
 	// roulette never ends the path. Only a cap on the number of bounces does.
 	auto scene = std::make_unique<Scene>();
 	const MaterialId white = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
-	TriangleMesh::Builder box;
+	std::vector<Triangle> box;
 	auto quad = [&](Vec3f a, Vec3f b, Vec3f c, Vec3f d) {
-		box.addTriangle(a, b, c, white).addTriangle(c, d, a, white);
+		box.emplace_back(a, b, c, white);
+		box.emplace_back(c, d, a, white);
 	};
 	const float s = 100.f;
 	quad(Vec3f(-s, -s, -s), Vec3f(s, -s, -s), Vec3f(s, s, -s), Vec3f(-s, s, -s));
@@ -229,7 +230,7 @@ TEST_CASE("a path trapped in a closed white box still terminates")
 	quad(Vec3f(-s, -s, -s), Vec3f(-s, -s, s), Vec3f(s, -s, s), Vec3f(s, -s, -s));
 	quad(Vec3f(-s, s, -s), Vec3f(s, s, -s), Vec3f(s, s, s), Vec3f(-s, s, s));
 
-	scene->addObject(box.build());
+	scene->addMesh(box);
 	Renderer renderer(
 		Camera(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 1.f, 0.f), 60.0, 8, 8),
 		std::move(scene));
@@ -249,12 +250,12 @@ TEST_CASE("a pixel is lit exactly when the pixel is covered, not shifted by half
 	auto scene = std::make_unique<Scene>();
 	const MaterialId lamp =
 		scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)).emitting(Color(1.f, 1.f, 1.f)));
-	TriangleMesh::Builder quad;
-	quad.addTriangle(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f),
-					 lamp);
-	quad.addTriangle(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f), Vec3f(-0.5f, 0.5f, 0.f),
-					 lamp);
-	scene->addObject(quad.build());
+	std::vector<Triangle> quad;
+	quad.emplace_back(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f),
+					  lamp);
+	quad.emplace_back(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f), Vec3f(-0.5f, 0.5f, 0.f),
+					  lamp);
+	scene->addMesh(quad);
 	Renderer renderer(
 		Camera(Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 90.f, 8, 8),
 		std::move(scene));
@@ -420,12 +421,12 @@ TEST_CASE("progressive: passes add up to the same mean as the lit quad shows in 
 	auto scene = std::make_unique<Scene>();
 	const MaterialId lamp =
 		scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)).emitting(Color(1.f, 1.f, 1.f)));
-	TriangleMesh::Builder quad;
-	quad.addTriangle(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f),
-					 lamp);
-	quad.addTriangle(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f), Vec3f(-0.5f, 0.5f, 0.f),
-					 lamp);
-	scene->addObject(quad.build());
+	std::vector<Triangle> quad;
+	quad.emplace_back(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f),
+					  lamp);
+	quad.emplace_back(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f), Vec3f(-0.5f, 0.5f, 0.f),
+					  lamp);
+	scene->addMesh(quad);
 	Renderer renderer(
 		Camera(Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 90.f, 8, 8),
 		std::move(scene));

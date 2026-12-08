@@ -134,23 +134,6 @@ Point3f Triangle::samplePoint(Normal3f &normal) const
 	return m_a + m_e1 * r1 + m_e2 * r2;
 }
 
-TriangleMesh::Builder &TriangleMesh::Builder::addTriangle(const Point3f &v1, const Point3f &v2,
-														  const Point3f &v3, MaterialId material)
-{
-	m_mesh->m_triangles.emplace_back(v1, v2, v3, material);
-	return *this;
-}
-
-std::unique_ptr<TriangleMesh> TriangleMesh::Builder::build()
-{
-	return std::move(m_mesh);
-}
-
-const std::vector<Triangle> &TriangleMesh::triangles() const
-{
-	return m_triangles;
-}
-
 Sphere::Sphere(const Point3f &center, float radius, MaterialId material)
 	: m_center(center), m_radius(radius), m_material(material)
 {
@@ -227,10 +210,4 @@ Aabb Sphere::bounds() const
 MaterialId Sphere::material() const
 {
 	return m_material;
-}
-
-bool TriangleMesh::allMaterialIdsValid(std::size_t materialCount) const
-{
-	return std::all_of(m_triangles.begin(), m_triangles.end(),
-					   [materialCount](const Triangle &t) { return t.material() < materialCount; });
 }

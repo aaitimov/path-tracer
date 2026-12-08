@@ -175,8 +175,8 @@ Vec3f readScale(const json &value, const std::string &where)
  * material that `materials` maps their `usemtl` name to; faces with no name, or a name that is not
  * mapped, use `material` if there is one, and are an error if not.
  */
-std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &materials,
-									   const std::string &baseDir, const std::string &where)
+std::vector<Triangle> readMesh(const json &value, const MaterialTable &materials,
+							   const std::string &baseDir, const std::string &where)
 {
 	requireObject(value, where);
 	checkKeys(value, {"obj", "triangles", "material", "materials", "scale", "translate"}, where);
@@ -213,7 +213,7 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 		fail(where, "give exactly one of \"obj\" and \"triangles\"");
 	}
 
-	TriangleMesh::Builder builder;
+	std::vector<Triangle> mesh;
 	std::size_t triangleCount = 0;
 	if (value.contains("obj"))
 	{
@@ -266,8 +266,8 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 					"the OBJ has faces before any usemtl, and the mesh has no default \"material\"");
 			}
 			const auto &t = obj.triangles[i];
-			builder.addTriangle(transform(obj.positions[t[0]]), transform(obj.positions[t[1]]),
-								transform(obj.positions[t[2]]), *id);
+			mesh.emplace_back(transform(obj.positions[t[0]]), transform(obj.positions[t[1]]),
+							  transform(obj.positions[t[2]]), *id);
 		}
 		triangleCount = obj.triangles.size();
 	}
@@ -292,7 +292,7 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 			const Point3f a = readVec3(triangles[i][0], at + "[0]");
 			const Point3f b = readVec3(triangles[i][1], at + "[1]");
 			const Point3f c = readVec3(triangles[i][2], at + "[2]");
-			builder.addTriangle(transform(a), transform(b), transform(c), material);
+			mesh.emplace_back(transform(a), transform(b), transform(c), material);
 		}
 		triangleCount = triangles.size();
 	}
@@ -300,7 +300,7 @@ std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &m
 	{
 		fail(where, "the mesh has no triangles");
 	}
-	return builder.build();
+	return mesh;
 }
 
 void readCamera(const json &value, CameraSettings &camera, const std::string &where)
@@ -413,7 +413,7 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 	for (std::size_t i = 0; i < meshes.size(); ++i)
 	{
 		const std::string where = source + ": meshes[" + std::to_string(i) + "]";
-		loaded.scene->addObject(readMesh(meshes[i], materials, baseDir, where));
+		loaded.scene->addMesh(readMesh(meshes[i], materials, baseDir, where));
 	}
 
 	const json &lights = arrayOf("lights");

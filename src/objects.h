@@ -1,8 +1,6 @@
 #pragma once
 #include <cstddef>
-#include <memory>
 #include <optional>
-#include <vector>
 #include "bvh.h" // Aabb
 #include "material.h"
 #include "geometry.h"
@@ -81,34 +79,4 @@ public:
 	Aabb bounds() const;
 
 	MaterialId material() const;
-};
-
-/* A list of triangles, built with TriangleMesh::Builder and handed to a Scene, which holds the
- * triangles of all its meshes together and finds the ones a ray hits. */
-class TriangleMesh
-{
-private:
-	std::vector<Triangle> m_triangles;
-	TriangleMesh() {}
-
-public:
-	class Builder;
-
-	const std::vector<Triangle> &triangles() const;
-
-	/* True if every triangle's material id is valid for a material table with `materialCount`
-	 * entries, i.e. smaller than `materialCount`. */
-	bool allMaterialIdsValid(std::size_t materialCount) const;
-};
-
-class TriangleMesh::Builder
-{
-private:
-	std::unique_ptr<TriangleMesh> m_mesh{new TriangleMesh};
-
-public:
-	TriangleMesh::Builder &addTriangle(const Point3f &v1, const Point3f &v2, const Point3f &v3,
-									   MaterialId material);
-
-	std::unique_ptr<TriangleMesh> build();
 };
