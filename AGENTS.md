@@ -4,7 +4,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 
 ## What this is
 
-A small C++17 Monte Carlo path tracer. It renders JSON scene files (see `scenes/`) to a BMP. Triangle meshes and analytic spheres (one BVH over the whole scene, `src/bvh.h`), diffuse, perfect-mirror, glossy (GGX metal) and plastic materials. See `README.md` and the GitHub issues (#3 and #4 were the Phase 1 and Phase 2 trackers and are done; #5-#8 are the later phases).
+A small C++17 Monte Carlo path tracer. It renders JSON scene files (see `scenes/`) to a BMP. Triangle meshes and analytic spheres (one BVH over the whole scene, `src/bvh.h`), diffuse, perfect-mirror, glossy (GGX metal) and plastic materials. See `README.md` and the GitHub issues (#3 and #4 were the Phase 1 and Phase 2 trackers and are done; #5-#8 are the later phases). The renderer is moving into Slang (`shaders/`) so that the CPU and the GPU run the same code; the last plain C++ version is the tag `v1.0.0`.
 
 ## Commands
 
@@ -26,13 +26,12 @@ Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.
 - `apps/`: one folder per program, each with a `main.cpp` that holds only the program flow: `apps/path-tracer/` (the command-line renderer) and `apps/path-tracer-viewer/` (the SDL3 window; built by default, `-DPT_BUILD_VIEWER=OFF` leaves it out, docs in `docs/viewer.md`).
 - `shaders/`: code shared by CPU and GPU, in Slang (the BRDFs). The build generates C++ from it into `<build>/generated/`; `src/brdf.cpp` only wraps it. Change BRDFs here, never in the generated file.
 - `tests/`: doctest unit tests, linked against `pathtracer_core`.
-- `.github/workflows/ci.yml`: lint, build + test (Ubuntu, macOS), clang-tidy, and an informational Windows build + test (not required). CI minutes cost money on a private repo and macOS is about 10 times the price of Linux, so push once per change where you can, after running the tests, clang-tidy and pre-commit locally.
+- `.github/workflows/ci.yml`: lint, build + test (Ubuntu, macOS), clang-tidy, and an informational Windows build + test (not required). Push once per change where you can, after running the tests, clang-tidy and pre-commit locally.
 
 ## Code style
 
 - Formatting is enforced by clang-format (`.clang-format`: Allman braces, tabs, right-aligned pointers, 100-column limit). Run `pre-commit install` once to format on commit.
 - clang-tidy config is in `.clang-tidy` (bugprone, analyzer, performance, a few modernize rules). Different clang-tidy versions disagree; CI pins `clang-tidy-18`. Use `// NOLINT(check): reason` only with a reason.
-- `Vec3<T>::norm()` returns the squared length (a known trap, to be replaced by glm).
 - To hide the reformat commit from `git blame`: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 ## Workflow (GitHub Flow)
