@@ -1,17 +1,15 @@
 #include <doctest/doctest.h>
-#include <memory>
 #include <stdexcept>
+#include <vector>
 #include "light.h"
 #include "objects.h"
 #include "scene.h"
 
 namespace
 {
-std::unique_ptr<TriangleMesh> triangleWithMaterial(MaterialId id)
+std::vector<Triangle> triangleWithMaterial(MaterialId id)
 {
-	return TriangleMesh::Builder()
-		.addTriangle(Vec3f(-1.f, -1.f, 5.f), Vec3f(1.f, -1.f, 5.f), Vec3f(0.f, 1.f, 5.f), id)
-		.build();
+	return {{Vec3f(-1.f, -1.f, 5.f), Vec3f(1.f, -1.f, 5.f), Vec3f(0.f, 1.f, 5.f), id}};
 }
 } // namespace
 
@@ -31,46 +29,29 @@ TEST_CASE("material registry: a hit carries the id of the surface it hit")
 	Scene scene;
 	scene.addMaterial(Material::diffuse(Color(1.f, 0.f, 0.f)));
 	const MaterialId green = scene.addMaterial(Material::diffuse(Color(0.f, 1.f, 0.f)));
-	scene.addObject(triangleWithMaterial(green));
+	scene.addMesh(triangleWithMaterial(green));
 	auto hit = scene.intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->material == green);
 	CHECK(scene.material(hit->material).color().g == 1.f);
 }
 
-TEST_CASE("material registry: triangles may share one material")
-{
-	Scene scene;
-	const MaterialId white = scene.addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
-	const auto mesh =
-		TriangleMesh::Builder()
-			.addTriangle(Vec3f(0.f, 0.f, 0.f), Vec3f(1.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), white)
-			.addTriangle(Vec3f(0.f, 0.f, 1.f), Vec3f(1.f, 0.f, 1.f), Vec3f(0.f, 1.f, 1.f), white)
-			.build();
-	CHECK(mesh->allMaterialIdsValid(1));
-	CHECK_FALSE(mesh->allMaterialIdsValid(0));
-}
-
 TEST_CASE("material registry: a mesh or sphere that uses a missing material is rejected")
 {
 	Scene scene;
 	scene.addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f))); // only id 0 exists
-	CHECK_NOTHROW(scene.addObject(triangleWithMaterial(0)));
-	CHECK_THROWS_AS(scene.addObject(triangleWithMaterial(1)), std::invalid_argument);
+	CHECK_NOTHROW(scene.addMesh(triangleWithMaterial(0)));
+	CHECK_THROWS_AS(scene.addMesh(triangleWithMaterial(1)), std::invalid_argument);
 	CHECK_NOTHROW(scene.addSphere(Sphere(Vec3f(0.f, 0.f, 5.f), 1.f, 0)));
 	CHECK_THROWS_AS(scene.addSphere(Sphere(Vec3f(0.f, 0.f, 5.f), 1.f, 1)), std::invalid_argument);
 }
 
-TEST_CASE("material registry: a rejected object is not added")
+TEST_CASE("material registry: a rejected mesh adds none of its triangles")
 {
 	Scene scene;
-	CHECK_THROWS_AS(scene.addObject(triangleWithMaterial(0)),
-					std::invalid_argument); // the table is empty
+	scene.addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f))); // only id 0 exists
+	std::vector<Triangle> mesh = triangleWithMaterial(0);
+	mesh.push_back(triangleWithMaterial(1).front()); // the second triangle is the bad one
+	CHECK_THROWS_AS(scene.addMesh(mesh), std::invalid_argument);
 	CHECK_FALSE(scene.intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f))).has_value());
-}
-
-TEST_CASE("scene: a null mesh is rejected")
-{
-	Scene scene;
-	CHECK_THROWS_AS(scene.addObject(nullptr), std::invalid_argument);
 }

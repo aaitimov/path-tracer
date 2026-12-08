@@ -32,7 +32,7 @@ Soup randomSoup(std::mt19937 &gen, int count, float size)
 {
 	std::uniform_real_distribution<float> position(0.f, 100.f);
 	std::uniform_real_distribution<float> offset(-size, size);
-	TriangleMesh::Builder builder;
+	std::vector<Triangle> builder;
 	Soup soup;
 	for (int i = 0; i < count; ++i)
 	{
@@ -40,12 +40,12 @@ Soup randomSoup(std::mt19937 &gen, int count, float size)
 		const Point3f b = a + Vec3f(offset(gen), offset(gen), offset(gen));
 		const Point3f c = a + Vec3f(offset(gen), offset(gen), offset(gen));
 		const MaterialId material = static_cast<MaterialId>(i % 3);
-		builder.addTriangle(a, b, c, material);
+		builder.emplace_back(a, b, c, material);
 		soup.triangles.emplace_back(a, b, c, material);
 	}
 	soup.scene = std::make_unique<Scene>();
 	addMaterials(*soup.scene, 3);
-	soup.scene->addObject(builder.build());
+	soup.scene->addMesh(builder);
 	return soup;
 }
 
@@ -139,16 +139,16 @@ TEST_CASE("bvh: of equally distant hits the lowest triangle index wins, whatever
 	// small integers, so the arithmetic is exact). Triangle i extends 39 - i units further to
 	// the right than the last, so the centroids differ, and the tree visits the high indices (on
 	// the left) first. A plain loop over the triangles reports index 0.
-	TriangleMesh::Builder builder;
+	std::vector<Triangle> builder;
 	for (int i = 0; i < 40; ++i)
 	{
 		const float extra = static_cast<float>(39 - i);
-		builder.addTriangle(Point3f(-1, 0, -1), Point3f(1 + extra, 0, -1), Point3f(0, 0, 1),
-							static_cast<MaterialId>(i));
+		builder.emplace_back(Point3f(-1, 0, -1), Point3f(1 + extra, 0, -1), Point3f(0, 0, 1),
+							 static_cast<MaterialId>(i));
 	}
 	Scene scene;
 	addMaterials(scene, 40);
-	scene.addObject(builder.build());
+	scene.addMesh(builder);
 	const auto hit = scene.intersect(Ray(Point3f(0, 5, 0), Vec3f(0, -1, 0)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == 5.f);
@@ -159,11 +159,11 @@ TEST_CASE("bvh: flat axis-aligned triangles are found (their boxes have no thick
 {
 	// The walls of the Cornell box are like this: a triangle in the plane y = 0 has a box of zero
 	// height. Rays straight down, along an axis, and at a slant must all find it.
-	TriangleMesh::Builder builder;
-	builder.addTriangle(Point3f(0, 0, 0), Point3f(10, 0, 0), Point3f(0, 0, 10), 0);
+	std::vector<Triangle> builder;
+	builder.emplace_back(Point3f(0, 0, 0), Point3f(10, 0, 0), Point3f(0, 0, 10), 0);
 	Scene scene;
 	addMaterials(scene, 1);
-	scene.addObject(builder.build());
+	scene.addMesh(builder);
 	CHECK(scene.intersect(Ray(Point3f(2, 5, 2), Vec3f(0, -1, 0))).has_value());
 	CHECK(scene.intersect(Ray(Point3f(2, 5, 2), Vec3f(0.1f, -1, 0.1f))).has_value());
 	CHECK_FALSE(scene.intersect(Ray(Point3f(20, 5, 20), Vec3f(0, -1, 0))).has_value());
@@ -177,11 +177,11 @@ TEST_CASE("bvh: an empty scene and a triangle behind the ray have no hits")
 	CHECK_FALSE(empty.intersect(Ray(Point3f(0, 0, 0), Vec3f(0, 0, 1))).has_value());
 	CHECK(empty.isPointVisible(Point3f(0, 0, 0), Point3f(0, 0, 100)));
 
-	TriangleMesh::Builder builder;
-	builder.addTriangle(Point3f(-1, -1, -5), Point3f(1, -1, -5), Point3f(0, 1, -5), 0);
+	std::vector<Triangle> builder;
+	builder.emplace_back(Point3f(-1, -1, -5), Point3f(1, -1, -5), Point3f(0, 1, -5), 0);
 	Scene behind;
 	addMaterials(behind, 1);
-	behind.addObject(builder.build());
+	behind.addMesh(builder);
 	CHECK_FALSE(behind.intersect(Ray(Point3f(0, 0, 0), Vec3f(0, 0, 1))).has_value());
 }
 
@@ -189,14 +189,14 @@ TEST_CASE("bvh: thousands of triangles at one point build and are traversed corr
 {
 	// Identical centroids cannot be separated by any split; the build must still end and keep
 	// every triangle reachable (a leaf holds at most 65535).
-	TriangleMesh::Builder builder;
+	std::vector<Triangle> builder;
 	for (int i = 0; i < 70000; ++i)
 	{
-		builder.addTriangle(Point3f(-1, 0, -1), Point3f(1, 0, -1), Point3f(0, 0, 1), 0);
+		builder.emplace_back(Point3f(-1, 0, -1), Point3f(1, 0, -1), Point3f(0, 0, 1), 0);
 	}
 	Scene scene;
 	addMaterials(scene, 1);
-	scene.addObject(builder.build());
+	scene.addMesh(builder);
 	const auto hit = scene.intersect(Ray(Point3f(0, 5, 0), Vec3f(0, -1, 0)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(5.f));
@@ -232,16 +232,16 @@ TEST_CASE("bvh: several meshes and spheres in one tree match a loop over all of 
 	std::vector<Sphere> spheres;
 	for (int mesh = 0; mesh < 5; ++mesh)
 	{
-		TriangleMesh::Builder builder;
+		std::vector<Triangle> builder;
 		for (int i = 0; i < 60; ++i)
 		{
 			const Point3f a(position(gen), position(gen), position(gen));
 			const Point3f b = a + Vec3f(offset(gen), offset(gen), offset(gen));
 			const Point3f c = a + Vec3f(offset(gen), offset(gen), offset(gen));
-			builder.addTriangle(a, b, c, 0);
+			builder.emplace_back(a, b, c, 0);
 			triangles.emplace_back(a, b, c, 0);
 		}
-		scene.addObject(builder.build());
+		scene.addMesh(builder);
 		for (int i = 0; i < 8; ++i)
 		{
 			spheres.emplace_back(Point3f(position(gen), position(gen), position(gen)), radius(gen),
@@ -291,14 +291,14 @@ TEST_CASE("bvh: something added after a query is found by the next one")
 	Scene scene;
 	addMaterials(scene, 2);
 	const Ray ray(Point3f(0, 0, 0), Vec3f(0, 0, 1));
-	TriangleMesh::Builder far;
-	far.addTriangle(Point3f(-1, -1, 10), Point3f(1, -1, 10), Point3f(0, 1, 10), 0);
-	scene.addObject(far.build());
+	std::vector<Triangle> far;
+	far.emplace_back(Point3f(-1, -1, 10), Point3f(1, -1, 10), Point3f(0, 1, 10), 0);
+	scene.addMesh(far);
 	REQUIRE(scene.intersect(ray).has_value());
 
-	TriangleMesh::Builder near;
-	near.addTriangle(Point3f(-1, -1, 5), Point3f(1, -1, 5), Point3f(0, 1, 5), 1);
-	scene.addObject(near.build());
+	std::vector<Triangle> near;
+	near.emplace_back(Point3f(-1, -1, 5), Point3f(1, -1, 5), Point3f(0, 1, 5), 1);
+	scene.addMesh(near);
 	CHECK(scene.intersect(ray)->material == 1);
 	CHECK_FALSE(scene.isPointVisible(Point3f(0, 0, 0), Point3f(0, 0, 7)));
 
@@ -344,9 +344,9 @@ TEST_CASE("bvh: of equally distant hits the mesh added first wins")
 	addMaterials(scene, 2);
 	for (MaterialId material : {0u, 1u})
 	{
-		TriangleMesh::Builder builder;
-		builder.addTriangle(Point3f(-1, 0, -1), Point3f(1, 0, -1), Point3f(0, 0, 1), material);
-		scene.addObject(builder.build());
+		std::vector<Triangle> builder;
+		builder.emplace_back(Point3f(-1, 0, -1), Point3f(1, 0, -1), Point3f(0, 0, 1), material);
+		scene.addMesh(builder);
 	}
 	CHECK(scene.intersect(Ray(Point3f(0, 5, 0), Vec3f(0, -1, 0)))->material == 0);
 }

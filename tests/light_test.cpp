@@ -27,31 +27,31 @@ MaterialId addLamp(Scene &scene, float strength)
 }
 
 // A 2x2 square light at height y = 10. facingDown selects the winding, and so the normal direction.
-std::unique_ptr<TriangleMesh> lightQuad(bool facingDown, MaterialId material)
+std::vector<Triangle> lightQuad(bool facingDown, MaterialId material)
 {
-	TriangleMesh::Builder builder;
+	std::vector<Triangle> builder;
 	if (facingDown)
 	{
-		builder.addTriangle(Vec3f(-1.f, 10.f, -1.f), Vec3f(1.f, 10.f, -1.f), Vec3f(1.f, 10.f, 1.f),
-							material);
-		builder.addTriangle(Vec3f(-1.f, 10.f, -1.f), Vec3f(1.f, 10.f, 1.f), Vec3f(-1.f, 10.f, 1.f),
-							material);
+		builder.emplace_back(Vec3f(-1.f, 10.f, -1.f), Vec3f(1.f, 10.f, -1.f), Vec3f(1.f, 10.f, 1.f),
+							 material);
+		builder.emplace_back(Vec3f(-1.f, 10.f, -1.f), Vec3f(1.f, 10.f, 1.f), Vec3f(-1.f, 10.f, 1.f),
+							 material);
 	}
 	else
 	{
-		builder.addTriangle(Vec3f(-1.f, 10.f, -1.f), Vec3f(1.f, 10.f, 1.f), Vec3f(1.f, 10.f, -1.f),
-							material);
-		builder.addTriangle(Vec3f(-1.f, 10.f, -1.f), Vec3f(-1.f, 10.f, 1.f), Vec3f(1.f, 10.f, 1.f),
-							material);
+		builder.emplace_back(Vec3f(-1.f, 10.f, -1.f), Vec3f(1.f, 10.f, 1.f), Vec3f(1.f, 10.f, -1.f),
+							 material);
+		builder.emplace_back(Vec3f(-1.f, 10.f, -1.f), Vec3f(-1.f, 10.f, 1.f), Vec3f(1.f, 10.f, 1.f),
+							 material);
 	}
-	return builder.build();
+	return builder;
 }
 
 // A scene with the white material and an area light of the given strength.
 void addQuadLight(Scene &scene, bool facingDown, float strength)
 {
 	scene.addMaterial(kWhiteMaterial);
-	scene.addObject(lightQuad(facingDown, addLamp(scene, strength)));
+	scene.addMesh(lightQuad(facingDown, addLamp(scene, strength)));
 }
 
 PointLight pointLight(const Point3f &position, float intensity)
@@ -115,10 +115,8 @@ TEST_CASE("a point light is blocked by an occluder")
 {
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
-	scene.addObject(TriangleMesh::Builder()
-						.addTriangle(Vec3f(-50.f, 2.f, -50.f), Vec3f(50.f, 2.f, -50.f),
-									 Vec3f(0.f, 2.f, 50.f), kWhite)
-						.build());
+	scene.addMesh(
+		{{Vec3f(-50.f, 2.f, -50.f), Vec3f(50.f, 2.f, -50.f), Vec3f(0.f, 2.f, 50.f), kWhite}});
 	scene.addPointLight(pointLight(Vec3f(0.f, 4.f, 0.f), 2.f));
 	CHECK(scene.sampleLight(Vec3f(1.f, 0.f, 0.f)).emission.isBlack());
 	// A point above the occluder sees the light.
@@ -136,10 +134,7 @@ TEST_CASE("rendering a scene without lights does not crash and stays finite")
 {
 	auto scene = std::make_unique<Scene>();
 	scene->addMaterial(kWhiteMaterial);
-	scene->addObject(TriangleMesh::Builder()
-						 .addTriangle(Vec3f(-5.f, -5.f, 0.f), Vec3f(5.f, -5.f, 0.f),
-									  Vec3f(0.f, 5.f, 0.f), kWhite)
-						 .build());
+	scene->addMesh({{Vec3f(-5.f, -5.f, 0.f), Vec3f(5.f, -5.f, 0.f), Vec3f(0.f, 5.f, 0.f), kWhite}});
 	Renderer renderer(
 		Camera(Vec3f(0.f, 0.f, -5.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 40.f, 4, 4),
 		std::move(scene));
@@ -159,10 +154,8 @@ TEST_CASE("a point light behind a surface does not light that surface")
 	// not shadowed at its own start, so the cosine term must reject the light being behind it.
 	auto scene = std::make_unique<Scene>();
 	scene->addMaterial(kWhiteMaterial);
-	scene->addObject(TriangleMesh::Builder()
-						 .addTriangle(Vec3f(-50.f, 0.f, -50.f), Vec3f(50.f, 0.f, -50.f),
-									  Vec3f(0.f, 0.f, 50.f), kWhite)
-						 .build());
+	scene->addMesh(
+		{{Vec3f(-50.f, 0.f, -50.f), Vec3f(50.f, 0.f, -50.f), Vec3f(0.f, 0.f, 50.f), kWhite}});
 	scene->addPointLight(pointLight(Vec3f(0.f, -5.f, 0.f), 500.f));
 	Renderer renderer(
 		Camera(Vec3f(0.f, 5.f, -5.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 40.f, 8, 8),
@@ -183,10 +176,8 @@ TEST_CASE("a point light in front of a surface does light it")
 {
 	auto scene = std::make_unique<Scene>();
 	scene->addMaterial(kWhiteMaterial);
-	scene->addObject(TriangleMesh::Builder()
-						 .addTriangle(Vec3f(-50.f, 0.f, -50.f), Vec3f(50.f, 0.f, -50.f),
-									  Vec3f(0.f, 0.f, 50.f), kWhite)
-						 .build());
+	scene->addMesh(
+		{{Vec3f(-50.f, 0.f, -50.f), Vec3f(50.f, 0.f, -50.f), Vec3f(0.f, 0.f, 50.f), kWhite}});
 	scene->addPointLight(pointLight(Vec3f(0.f, 5.f, 0.f), 500.f));
 	Renderer renderer(
 		Camera(Vec3f(0.f, 5.f, -5.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 40.f, 8, 8),
@@ -209,18 +200,18 @@ namespace
 {
 // The same 2x2 light as lightQuad(true), cut at x = 0.5 into a 1.5-wide and a 0.5-wide strip of two
 // triangles each, so the four triangles have areas 1.5, 1.5, 0.5 and 0.5 (not all alike).
-std::unique_ptr<TriangleMesh> unevenLightQuad(MaterialId material)
+std::vector<Triangle> unevenLightQuad(MaterialId material)
 {
-	TriangleMesh::Builder builder;
+	std::vector<Triangle> builder;
 	for (const auto &strip :
 		 {std::pair<float, float>(-1.f, 0.5f), std::pair<float, float>(0.5f, 1.f)})
 	{
-		builder.addTriangle(Vec3f(strip.first, 10.f, -1.f), Vec3f(strip.second, 10.f, -1.f),
-							Vec3f(strip.second, 10.f, 1.f), material);
-		builder.addTriangle(Vec3f(strip.first, 10.f, -1.f), Vec3f(strip.second, 10.f, 1.f),
-							Vec3f(strip.first, 10.f, 1.f), material);
+		builder.emplace_back(Vec3f(strip.first, 10.f, -1.f), Vec3f(strip.second, 10.f, -1.f),
+							 Vec3f(strip.second, 10.f, 1.f), material);
+		builder.emplace_back(Vec3f(strip.first, 10.f, -1.f), Vec3f(strip.second, 10.f, 1.f),
+							 Vec3f(strip.first, 10.f, 1.f), material);
 	}
-	return builder.build();
+	return builder;
 }
 
 // The average of emission * cos / pdf over light samples: an estimate of the light arriving at the
@@ -230,7 +221,7 @@ float estimatedIrradiance(bool uneven)
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
 	const MaterialId lamp = addLamp(scene, 1.f);
-	scene.addObject(uneven ? unevenLightQuad(lamp) : lightQuad(true, lamp));
+	scene.addMesh(uneven ? unevenLightQuad(lamp) : lightQuad(true, lamp));
 	// Close below the light (it is at y = 10), so the lighting changes a lot across its surface;
 	// from far away it is nearly constant and even a wrong weighting would average out.
 	const Point3f point(0.3f, 9.f, -0.2f);
@@ -265,9 +256,9 @@ TEST_CASE("an emitting triangle without area is not a light")
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
 	const MaterialId lamp = addLamp(scene, 1.f);
-	TriangleMesh::Builder flat; // three points on a line: no area
-	flat.addTriangle(Vec3f(0.f, 10.f, 0.f), Vec3f(1.f, 10.f, 0.f), Vec3f(2.f, 10.f, 0.f), lamp);
-	scene.addObject(flat.build());
+	std::vector<Triangle> flat; // three points on a line: no area
+	flat.emplace_back(Vec3f(0.f, 10.f, 0.f), Vec3f(1.f, 10.f, 0.f), Vec3f(2.f, 10.f, 0.f), lamp);
+	scene.addMesh(flat);
 	CHECK(scene.numberOfLights() == 0);
 }
 
@@ -310,7 +301,7 @@ void checkStrategiesAgree(const Material &material, const Vec3f &wo, double tole
 {
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
-	scene.addObject(unevenLightQuad(addLamp(scene, 1.f)));
+	scene.addMesh(unevenLightQuad(addLamp(scene, 1.f)));
 	const Point3f point(0.3f, 9.f, -0.2f);
 	const Normal3f normal(0.f, 1.f, 0.f);
 
@@ -433,13 +424,13 @@ TEST_CASE("a light lying in a surface shows, whatever order they were added in")
 		// The same quad twice: once emitting, once an ordinary ceiling.
 		if (lampFirst)
 		{
-			scene.addObject(lightQuad(true, lamp));
-			scene.addObject(lightQuad(true, kWhite));
+			scene.addMesh(lightQuad(true, lamp));
+			scene.addMesh(lightQuad(true, kWhite));
 		}
 		else
 		{
-			scene.addObject(lightQuad(true, kWhite));
-			scene.addObject(lightQuad(true, lamp));
+			scene.addMesh(lightQuad(true, kWhite));
+			scene.addMesh(lightQuad(true, lamp));
 		}
 		const auto hit = scene.intersect(Ray(Point3f(0.3f, 0.f, 0.1f), Vec3f(0.f, 1.f, 0.f)));
 		REQUIRE(hit.has_value());
@@ -454,12 +445,12 @@ TEST_CASE("only the emitting triangles of a mesh are lights")
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
 	const MaterialId lamp = addLamp(scene, 2.f);
-	TriangleMesh::Builder builder;
-	builder.addTriangle(Vec3f(-1.f, 10.f, -1.f), Vec3f(1.f, 10.f, -1.f), Vec3f(1.f, 10.f, 1.f),
-						lamp);
-	builder.addTriangle(Vec3f(20.f, 10.f, -1.f), Vec3f(22.f, 10.f, -1.f), Vec3f(22.f, 10.f, 1.f),
-						kWhite);
-	scene.addObject(builder.build());
+	std::vector<Triangle> builder;
+	builder.emplace_back(Vec3f(-1.f, 10.f, -1.f), Vec3f(1.f, 10.f, -1.f), Vec3f(1.f, 10.f, 1.f),
+						 lamp);
+	builder.emplace_back(Vec3f(20.f, 10.f, -1.f), Vec3f(22.f, 10.f, -1.f), Vec3f(22.f, 10.f, 1.f),
+						 kWhite);
+	scene.addMesh(builder);
 	REQUIRE(scene.numberOfLights() == 1);
 	rng::seed(4);
 	for (int i = 0; i < 200; ++i)
@@ -492,10 +483,10 @@ TEST_CASE("a light does not shadow itself in a scene with large coordinates")
 		const auto corner = [&](float x, float z) {
 			return centre + Vec3f(x, 0.13f * x + 0.07f * z, z) * scale;
 		}; // tilted
-		TriangleMesh::Builder builder;
-		builder.addTriangle(corner(-1.f, -1.f), corner(1.f, -1.f), corner(1.f, 1.f), lamp);
-		builder.addTriangle(corner(-1.f, -1.f), corner(1.f, 1.f), corner(-1.f, 1.f), lamp);
-		scene.addObject(builder.build());
+		std::vector<Triangle> builder;
+		builder.emplace_back(corner(-1.f, -1.f), corner(1.f, -1.f), corner(1.f, 1.f), lamp);
+		builder.emplace_back(corner(-1.f, -1.f), corner(1.f, 1.f), corner(-1.f, 1.f), lamp);
+		scene.addMesh(builder);
 
 		rng::seed(17);
 		int blocked = 0;

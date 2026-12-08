@@ -47,7 +47,7 @@ public:
 	 * not been added yet, so queries can index the table without checking. */
 
 	/* Triangles whose material emits are lights as well as surfaces. */
-	void addObject(std::unique_ptr<TriangleMesh> objectPtr);
+	void addMesh(const std::vector<Triangle> &mesh);
 
 	/* Also throws for an emitting material: spheres cannot be sampled as lights yet. */
 	void addSphere(const Sphere &sphere);

@@ -92,10 +92,8 @@ TEST_CASE("the scene returns the nearest of a sphere and a triangle")
 	auto scene = std::make_unique<Scene>();
 	scene->addMaterial(mirror()); // kMirror
 	const MaterialId white = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
-	scene->addObject(TriangleMesh::Builder()
-						 .addTriangle(Vec3f(-50.f, -50.f, 8.f), Vec3f(50.f, -50.f, 8.f),
-									  Vec3f(0.f, 50.f, 8.f), white)
-						 .build());
+	scene->addMesh(
+		{{Vec3f(-50.f, -50.f, 8.f), Vec3f(50.f, -50.f, 8.f), Vec3f(0.f, 50.f, 8.f), white}});
 	scene->addSphere(unitSphere());
 
 	auto hit = scene->intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));

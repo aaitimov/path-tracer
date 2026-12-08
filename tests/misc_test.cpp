@@ -124,10 +124,7 @@ TEST_CASE("scene visibility: an occluder between two points blocks them")
 {
 	auto scene = std::make_unique<Scene>();
 	const MaterialId m = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
-	scene->addObject(
-		TriangleMesh::Builder()
-			.addTriangle(Vec3f(-5.f, -5.f, 0.f), Vec3f(5.f, -5.f, 0.f), Vec3f(0.f, 5.f, 0.f), m)
-			.build());
+	scene->addMesh({{Vec3f(-5.f, -5.f, 0.f), Vec3f(5.f, -5.f, 0.f), Vec3f(0.f, 5.f, 0.f), m}});
 
 	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(1.f, 0.2f, 1.f)));
 	// Target in front of the occluder is visible.
@@ -138,14 +135,8 @@ TEST_CASE("scene intersection returns the nearest object")
 {
 	auto scene = std::make_unique<Scene>();
 	const MaterialId m = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
-	scene->addObject(
-		TriangleMesh::Builder()
-			.addTriangle(Vec3f(-5.f, -5.f, 2.f), Vec3f(5.f, -5.f, 2.f), Vec3f(0.f, 5.f, 2.f), m)
-			.build());
-	scene->addObject(
-		TriangleMesh::Builder()
-			.addTriangle(Vec3f(-5.f, -5.f, 1.f), Vec3f(5.f, -5.f, 1.f), Vec3f(0.f, 5.f, 1.f), m)
-			.build());
+	scene->addMesh({{Vec3f(-5.f, -5.f, 2.f), Vec3f(5.f, -5.f, 2.f), Vec3f(0.f, 5.f, 2.f), m}});
+	scene->addMesh({{Vec3f(-5.f, -5.f, 1.f), Vec3f(5.f, -5.f, 1.f), Vec3f(0.f, 5.f, 1.f), m}});
 
 	auto hit = scene->intersect(Ray(Vec3f(0.f, 0.f, -1.f), Vec3f(0.f, 0.f, 1.f)));
 	REQUIRE(hit.has_value());
@@ -160,10 +151,7 @@ std::unique_ptr<Scene> sceneWithWallAtZeroPlane()
 {
 	auto scene = std::make_unique<Scene>();
 	const MaterialId m = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
-	scene->addObject(TriangleMesh::Builder()
-						 .addTriangle(Vec3f(-50.f, -50.f, 0.f), Vec3f(50.f, -50.f, 0.f),
-									  Vec3f(0.f, 50.f, 0.f), m)
-						 .build());
+	scene->addMesh({{Vec3f(-50.f, -50.f, 0.f), Vec3f(50.f, -50.f, 0.f), Vec3f(0.f, 50.f, 0.f), m}});
 	return scene;
 }
 } // namespace
@@ -212,10 +200,7 @@ TEST_CASE("an occluder behind the surface-start point is found, not hidden by th
 	auto scene = sceneWithWallAtZeroPlane();
 	// A second, higher wall at z = 2. The ray starts on the z = 0 wall, so the nearest hit may be
 	// that wall itself; the occluder at z = 2 must still block.
-	scene->addObject(TriangleMesh::Builder()
-						 .addTriangle(Vec3f(-50.f, -50.f, 2.f), Vec3f(50.f, -50.f, 2.f),
-									  Vec3f(0.f, 50.f, 2.f), m)
-						 .build());
+	scene->addMesh({{Vec3f(-50.f, -50.f, 2.f), Vec3f(50.f, -50.f, 2.f), Vec3f(0.f, 50.f, 2.f), m}});
 	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, 0.f), Vec3f(0.2f, 0.2f, 5.f)));
 }
 
@@ -223,10 +208,8 @@ TEST_CASE("a thin occluder just short of the target still blocks")
 {
 	const MaterialId m = 0; // the white material of sceneWithWallAtZeroPlane
 	auto scene = sceneWithWallAtZeroPlane();
-	scene->addObject(TriangleMesh::Builder()
-						 .addTriangle(Vec3f(-50.f, -50.f, -0.01f), Vec3f(50.f, -50.f, -0.01f),
-									  Vec3f(0.f, 50.f, -0.01f), m)
-						 .build());
+	scene->addMesh(
+		{{Vec3f(-50.f, -50.f, -0.01f), Vec3f(50.f, -50.f, -0.01f), Vec3f(0.f, 50.f, -0.01f), m}});
 	// Target on the z = 0 wall; the slab at z = -0.01 is 1% of the way short of it and must block.
 	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(0.2f, 0.2f, 0.f)));
 }
