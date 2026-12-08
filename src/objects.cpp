@@ -2,7 +2,6 @@
 #include <cmath>
 #include <stdexcept>
 #include "objects.h"
-#include "random.h"
 
 namespace
 {
@@ -120,11 +119,11 @@ Aabb Triangle::bounds() const
 	return box;
 }
 
-Point3f Triangle::samplePoint(Normal3f &normal) const
+Point3f Triangle::samplePoint(float u1, float u2, Normal3f &normal) const
 {
 	normal = m_normal;
 
-	float r1 = rng::nextFloat(), r2 = rng::nextFloat();
+	float r1 = u1, r2 = u2;
 	if (r1 + r2 >= 1)
 	{
 		r1 = 1 - r1;

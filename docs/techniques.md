@@ -133,10 +133,13 @@ below, with code. "PBRT" in the lists means this book.
 
 ## Other
 
-- **Deterministic per-pixel random numbers.** Each pixel reseeds a small SplitMix64 generator
-  from the global seed and its coordinates, so an image does not depend on thread scheduling.
-  `src/random.cpp`. Read: Steele, Lea, Flood, "Fast Splittable Pseudorandom Number Generators"
-  (OOPSLA 2014).
+- **Counter-based random numbers.** A random number is a hash of the pixel, the pass over the
+  image, the seed and how many numbers the pixel has drawn so far. There is no generator state to
+  keep per thread, so an image does not depend on thread scheduling, every pixel has a stream of
+  its own, and a GPU can draw the same numbers as the CPU. The hash is pcg4d.
+  `shaders/random.slang`. Read: Jarzynski and Olano, "Hash Functions for GPU Rendering" (JCGT
+  2020); Salmon et al., "Parallel Random Numbers: As Easy as 1, 2, 3" (SC 2011) for the
+  counter-based idea.
 - **Gamma.** Pixel values are linear light; the BMP stores them with gamma 2.2 (an approximation
   of the sRGB curve). `src/image.cpp`.
 - **Metropolis light transport (MLT).** The project started as an MLT demo; it is not in the code

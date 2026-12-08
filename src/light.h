@@ -3,6 +3,7 @@
 #include "color.h"
 #include "geometry.h"
 #include "objects.h"
+#include "random.h"
 
 /* A light without a surface: it shines equally in all directions from one point, so only light
  * sampling can find it. */
@@ -39,9 +40,9 @@ public:
 
 	bool empty() const;
 
-	/* A point of the emitting surface (uses random numbers), with the surface normal and emission
-	 * there. Not to be called when empty(). */
-	Point3f samplePoint(Normal3f &normal, Color &emission) const;
+	/* A point of the emitting surface, with the surface normal and emission there. Draws three
+	 * numbers from `rng`. Not to be called when empty(). */
+	Point3f samplePoint(Rng &rng, Normal3f &normal, Color &emission) const;
 
 	/* The density, per unit solid angle seen from `from`, with which samplePoint picks the
 	 * direction towards `point` on the emitting surface. `normal` is the surface normal there, on

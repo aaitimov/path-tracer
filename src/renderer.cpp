@@ -2,7 +2,7 @@
 #include "renderer.h"
 #include "brdf.h"
 #include "mis.h"
-#include "random.h"
+#include <random>
 
 namespace
 {
@@ -23,6 +23,19 @@ Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
 	: m_image(std::make_unique<Image>(camera.width(), camera.height())), m_camera(camera),
 	  m_scene(std::move(scene))
 {
+	std::random_device device;
+	m_seed = (static_cast<std::uint64_t>(device()) << 32) | device();
+}
+
+void Renderer::setSeed(std::uint64_t seed)
+{
+	m_seed = seed;
+	reset();
+}
+
+Rng Renderer::pixelRng(unsigned x, unsigned y, unsigned pass) const
+{
+	return Rng(m_seed, x, y, pass);
 }
 
 void Renderer::render(unsigned nSamples)
@@ -34,20 +47,20 @@ void Renderer::render(unsigned nSamples)
 	const unsigned before = m_samples;
 	const unsigned pass = m_passes;
 	m_image->forEach([&](unsigned x, unsigned y) {
-		// Seed per pixel and pass so the result does not depend on which thread renders it, or
+		// A stream per pixel and pass, so the result does not depend on which thread renders it, or
 		// when, and so a later pass draws new numbers instead of repeating the first one's.
-		rng::seedForPixel(x, y, pass);
+		Rng rng = pixelRng(x, y, pass);
 		for (unsigned i = 1; i <= nSamples; i++)
 		{
 			// Sequenced explicitly: the evaluation order of function arguments is unspecified,
 			// which would make images differ between compilers.
-			float jitterX = rng::nextFloat();
-			float jitterY = rng::nextFloat();
+			float jitterX = rng.nextFloat();
+			float jitterY = rng.nextFloat();
 			// generateRay takes coordinates in which whole numbers are pixel centres, so the jitter
 			// spans -0.5 to 0.5 around the centre of pixel (x, y).
 			Ray ray = m_camera.generateRay(x + jitterX - 0.5f, y + jitterY - 0.5f);
 
-			Color c = tracePath(ray);
+			Color c = tracePath(ray, rng);
 			// The running mean: this is sample number `before + i` of the pixel.
 			const unsigned n = before + i;
 			m_image->set(x, y, (m_image->at(x, y) * (n - 1) + c) / n);
@@ -81,7 +94,7 @@ unsigned Renderer::samples() const
 
 // The techniques used here (path tracing, next-event estimation, Russian roulette) and what to read
 // about them are listed in docs/techniques.md.
-Color Renderer::tracePath(const Ray &cameraRay) const
+Color Renderer::tracePath(const Ray &cameraRay, Rng &rng) const
 {
 	unsigned depth = 0;
 
@@ -138,7 +151,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		// Light sampling
 		if (!specularReflection && m_scene->numberOfLights() > 0)
 		{
-			const LightSample light = m_scene->sampleLight(intersectionPoint);
+			const LightSample light = m_scene->sampleLight(intersectionPoint, rng);
 			const Vec3f &wi = light.ray.direction;
 
 			// One-sided: a light behind the surface (cos <= 0) must not light it. This used |cos|.
@@ -164,8 +177,8 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 			// Drawn in separate statements: as two function arguments their order would be
 			// unspecified (clang evaluates left to right, gcc often right to left), so the same
 			// seed would give a different image per compiler.
-			const float u1 = rng::nextFloat();
-			const float u2 = rng::nextFloat();
+			const float u1 = rng.nextFloat();
+			const float u2 = rng.nextFloat();
 			return sampleBrdf(material, wo, normal, u1, u2);
 		}();
 		ray = Ray::withUnitDirection(intersectionPoint, sample.direction);
@@ -182,7 +195,7 @@ Color Renderer::tracePath(const Ray &cameraRay) const
 		}
 		if (depth > 3)
 		{
-			if (rng::nextFloat() > p)
+			if (rng.nextFloat() > p)
 			{
 				return color;
 			}

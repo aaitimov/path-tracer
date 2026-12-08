@@ -1,7 +1,6 @@
 #include "light.h"
 #include <algorithm>
 #include <cmath>
-#include "random.h"
 
 void AreaLights::add(const Triangle &triangle, const Color &emission)
 {
@@ -21,16 +20,19 @@ bool AreaLights::empty() const
 	return m_triangles.empty();
 }
 
-Point3f AreaLights::samplePoint(Normal3f &normal, Color &emission) const
+Point3f AreaLights::samplePoint(Rng &rng, Normal3f &normal, Color &emission) const
 {
 	// Pick a point of [0, total area) and find the triangle whose slice of the running total
 	// contains it.
-	const float target = rng::nextFloat() * m_area;
+	const float target = rng.nextFloat() * m_area;
 	const auto slice = std::upper_bound(m_cumulativeArea.begin(), m_cumulativeArea.end(), target);
 	const std::size_t index = std::min(static_cast<std::size_t>(slice - m_cumulativeArea.begin()),
 									   m_triangles.size() - 1);
 	emission = m_emission[index];
-	return m_triangles[index].samplePoint(normal);
+	// Drawn in separate statements: the evaluation order of function arguments is unspecified.
+	const float u1 = rng.nextFloat();
+	const float u2 = rng.nextFloat();
+	return m_triangles[index].samplePoint(u1, u2, normal);
 }
 
 float AreaLights::pdfSolidAngle(const Point3f &from, const Point3f &point,

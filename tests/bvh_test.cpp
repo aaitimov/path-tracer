@@ -5,7 +5,7 @@
 #include <vector>
 #include "bvh.h"
 #include "objects.h"
-#include "random.h"
+#include "test_random.h"
 #include "scene.h"
 #include <thread>
 

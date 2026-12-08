@@ -14,4 +14,4 @@ Vec3f uniformHemisphereSample(float u1, float u2)
 }
 
 // cosineWeightedHemisphereSample and sampleToWorldCoordinates are in shaders/brdf.slang (their C++
-// wrappers in brdf.cpp), so that the CPU and GPU share them.
+// wrappers in shaders.cpp), so that the CPU and GPU share them.

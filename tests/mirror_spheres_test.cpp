@@ -4,7 +4,6 @@
 #include <memory>
 
 #include "test_scenes.h"
-#include "random.h"
 #include "renderer.h"
 
 namespace
@@ -55,7 +54,7 @@ TEST_CASE("the mirror spheres scene renders to finite colours that reflect light
 {
 	static const Image *image = [] {
 		static Renderer renderer(cornellBoxCamera(48, 48), mirrorSpheresScene());
-		rng::seed(7);
+		renderer.setSeed(7);
 		renderer.render(32);
 		return &renderer.image();
 	}();

@@ -7,7 +7,7 @@
 #include <vector>
 #include "bvh.h"
 #include "geometry.h"
-#include "random.h"
+#include "random.h" // Rng
 #include "objects.h"
 #include "light.h"
 
@@ -60,9 +60,9 @@ public:
 	 * emitting triangles together. */
 	unsigned numberOfLights() const;
 
-	/* Picks a light at random and a direction towards it from `from`, and checks that nothing is in
-	 * the way. Throws std::logic_error if the scene has no light. */
-	LightSample sampleLight(const Point3f &from) const;
+	/* Picks a light at random (with numbers from `rng`) and a direction towards it from `from`, and
+	 * checks that nothing is in the way. Throws std::logic_error if the scene has no light. */
+	LightSample sampleLight(const Point3f &from, Rng &rng) const;
 
 	/* The pdf sampleLight would give the direction from `from` to the point `point` of an emitting
 	 * surface; `normal` is the surface normal there, on the side facing `from`. */

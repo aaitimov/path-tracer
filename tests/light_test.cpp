@@ -11,6 +11,7 @@
 #include "mis.h"
 #include "objects.h"
 #include "random.h"
+#include "test_random.h"
 #include "renderer.h"
 #include "scene.h"
 
@@ -62,9 +63,10 @@ PointLight pointLight(const Point3f &position, float intensity)
 
 TEST_CASE("an area light emits towards the side its normal faces, with a finite pdf")
 {
+	Rng stream(1, 0, 0, 0);
 	Scene scene;
 	addQuadLight(scene, true, 5.f);
-	const LightSample light = scene.sampleLight(Vec3f(0.f, 0.f, 0.f));
+	const LightSample light = scene.sampleLight(Vec3f(0.f, 0.f, 0.f), stream);
 	CHECK(light.emission.r == doctest::Approx(5.f));
 	CHECK(std::isfinite(light.pdf));
 	CHECK(light.pdf > 0.f);
@@ -75,19 +77,21 @@ TEST_CASE("an area light emits towards the side its normal faces, with a finite 
 
 TEST_CASE("an area light does not emit from its back side, and reports pdf 0")
 {
+	Rng stream(1, 0, 0, 0);
 	Scene scene;
 	addQuadLight(scene, false, 5.f);
-	const LightSample light = scene.sampleLight(Vec3f(0.f, 0.f, 0.f));
+	const LightSample light = scene.sampleLight(Vec3f(0.f, 0.f, 0.f), stream);
 	CHECK(light.emission.isBlack());
 	CHECK(light.pdf == 0.f);
 }
 
 TEST_CASE("an area light sampled edge-on (cos = 0) gives pdf 0, never inf or NaN")
 {
+	Rng stream(1, 0, 0, 0);
 	Scene scene;
 	addQuadLight(scene, true, 5.f);
 	// The shaded point is in the plane of the light, so every sample direction is edge-on.
-	const LightSample light = scene.sampleLight(Vec3f(5.f, 10.f, 0.f));
+	const LightSample light = scene.sampleLight(Vec3f(5.f, 10.f, 0.f), stream);
 	CHECK(light.emission.isBlack());
 	CHECK(std::isfinite(light.pdf));
 	CHECK(light.pdf == 0.f);
@@ -95,10 +99,11 @@ TEST_CASE("an area light sampled edge-on (cos = 0) gives pdf 0, never inf or NaN
 
 TEST_CASE("a point light's ray starts at the shaded point and points at the light")
 {
+	Rng stream(1, 0, 0, 0);
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
 	scene.addPointLight(pointLight(Vec3f(0.f, 4.f, 0.f), 2.f));
-	const LightSample light = scene.sampleLight(Vec3f(3.f, 0.f, 0.f));
+	const LightSample light = scene.sampleLight(Vec3f(3.f, 0.f, 0.f), stream);
 	const Ray &lightRay = light.ray;
 	const Color &emission = light.emission;
 	CHECK(light.isDelta);
@@ -113,21 +118,23 @@ TEST_CASE("a point light's ray starts at the shaded point and points at the ligh
 
 TEST_CASE("a point light is blocked by an occluder")
 {
+	Rng stream(1, 0, 0, 0);
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
 	scene.addMesh(
 		{{Vec3f(-50.f, 2.f, -50.f), Vec3f(50.f, 2.f, -50.f), Vec3f(0.f, 2.f, 50.f), kWhite}});
 	scene.addPointLight(pointLight(Vec3f(0.f, 4.f, 0.f), 2.f));
-	CHECK(scene.sampleLight(Vec3f(1.f, 0.f, 0.f)).emission.isBlack());
+	CHECK(scene.sampleLight(Vec3f(1.f, 0.f, 0.f), stream).emission.isBlack());
 	// A point above the occluder sees the light.
-	CHECK_FALSE(scene.sampleLight(Vec3f(1.f, 3.f, 0.f)).emission.isBlack());
+	CHECK_FALSE(scene.sampleLight(Vec3f(1.f, 3.f, 0.f), stream).emission.isBlack());
 }
 
 TEST_CASE("choosing a light with none in the scene throws instead of reading out of bounds")
 {
+	Rng stream(1, 0, 0, 0);
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
-	CHECK_THROWS_AS(scene.sampleLight(Point3f(0.f)), std::logic_error);
+	CHECK_THROWS_AS(scene.sampleLight(Point3f(0.f), stream), std::logic_error);
 }
 
 TEST_CASE("rendering a scene without lights does not crash and stays finite")
@@ -188,10 +195,11 @@ TEST_CASE("a point light in front of a surface does light it")
 
 TEST_CASE("a point light coinciding with the shaded point gives no emission instead of inf")
 {
+	Rng stream(1, 0, 0, 0);
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
 	scene.addPointLight(pointLight(Vec3f(1.f, 2.f, 3.f), 2.f));
-	const Color emission = scene.sampleLight(Vec3f(1.f, 2.f, 3.f)).emission;
+	const Color emission = scene.sampleLight(Vec3f(1.f, 2.f, 3.f), stream).emission;
 	CHECK(std::isfinite(emission.r));
 	CHECK(emission.isBlack());
 }
@@ -226,12 +234,12 @@ float estimatedIrradiance(bool uneven)
 	// from far away it is nearly constant and even a wrong weighting would average out.
 	const Point3f point(0.3f, 9.f, -0.2f);
 	const Normal3f normal(0.f, 1.f, 0.f);
-	rng::seed(99);
+	Rng stream(99, 0, 0, 0);
 	const int samples = 60000;
 	double sum = 0.0;
 	for (int i = 0; i < samples; ++i)
 	{
-		const LightSample light = scene.sampleLight(point);
+		const LightSample light = scene.sampleLight(point, stream);
 		if (light.pdf > 0.f && !light.emission.isBlack())
 		{
 			sum += light.emission.r * dot(light.ray.direction, normal) / light.pdf;
@@ -306,12 +314,13 @@ void checkStrategiesAgree(const Material &material, const Vec3f &wo, double tole
 	const Normal3f normal(0.f, 1.f, 0.f);
 
 	rng::seed(2024);
+	Rng stream(2024, 0, 0, 0);
 	const int samples = 150000;
 	double viaLight = 0.0, viaBrdf = 0.0, viaMis = 0.0;
 	for (int i = 0; i < samples; ++i)
 	{
 		// Strategy 1: sample the light.
-		const LightSample light = scene.sampleLight(point);
+		const LightSample light = scene.sampleLight(point, stream);
 		const Ray &lightRay = light.ray;
 		const float lightPdf = light.pdf;
 		const Color &emission = light.emission;
@@ -364,22 +373,23 @@ TEST_CASE("mis: light sampling, BRDF sampling and their weighted sum agree, for 
 
 TEST_CASE("an emitting surface blocks light from other lights")
 {
+	Rng stream(3, 0, 0, 0);
 	// A lamp between the shaded point and a point light: the point light must not shine through.
 	Scene scene;
 	addQuadLight(scene, false, 1.f); // at y = 10, emitting upwards, away from the point below
 	scene.addPointLight(pointLight(Point3f(0.f, 20.f, 0.f), 100.f));
 	REQUIRE(scene.numberOfLights() == 2);
 	CHECK_FALSE(scene.isPointVisible(Point3f(0.f, 0.f, 0.f), Point3f(0.f, 20.f, 0.f)));
-	rng::seed(3);
 	for (int i = 0; i < 50; ++i)
 	{
 		// Neither the lamp (seen from behind) nor the point light behind it lights this point.
-		CHECK(scene.sampleLight(Point3f(0.f, 0.f, 0.f)).emission.isBlack());
+		CHECK(scene.sampleLight(Point3f(0.f, 0.f, 0.f), stream).emission.isBlack());
 	}
 }
 
 TEST_CASE("the light pdf includes the choice between lights")
 {
+	Rng stream(8, 0, 0, 0);
 	Scene one;
 	addQuadLight(one, true, 1.f);
 	Scene two;
@@ -390,11 +400,10 @@ TEST_CASE("the light pdf includes the choice between lights")
 	const Normal3f normal(0.f, -1.f, 0.f);
 	CHECK(two.lightPdfSolidAngle(from, onLight, normal) ==
 		  doctest::Approx(one.lightPdfSolidAngle(from, onLight, normal) / 2.f));
-	rng::seed(8);
 	int points = 0;
 	for (int i = 0; i < 4000; ++i)
 	{
-		const LightSample light = two.sampleLight(from);
+		const LightSample light = two.sampleLight(from, stream);
 		points += light.isDelta;
 		if (light.isDelta)
 		{
@@ -442,6 +451,7 @@ TEST_CASE("a light lying in a surface shows, whatever order they were added in")
 
 TEST_CASE("only the emitting triangles of a mesh are lights")
 {
+	Rng stream(4, 0, 0, 0);
 	Scene scene;
 	scene.addMaterial(kWhiteMaterial);
 	const MaterialId lamp = addLamp(scene, 2.f);
@@ -452,10 +462,9 @@ TEST_CASE("only the emitting triangles of a mesh are lights")
 						 kWhite);
 	scene.addMesh(builder);
 	REQUIRE(scene.numberOfLights() == 1);
-	rng::seed(4);
 	for (int i = 0; i < 200; ++i)
 	{
-		const LightSample light = scene.sampleLight(Point3f(0.f, 0.f, 0.f));
+		const LightSample light = scene.sampleLight(Point3f(0.f, 0.f, 0.f), stream);
 		// Towards the lamp triangle (x in [-1, 1] at height 10), never the other one.
 		CHECK(std::abs(light.ray.direction.x / light.ray.direction.y) < 0.11f);
 		CHECK(light.emission.r == doctest::Approx(2.f));
@@ -471,6 +480,7 @@ TEST_CASE("an emitting sphere is rejected, as it could not be sampled")
 
 TEST_CASE("a light does not shadow itself in a scene with large coordinates")
 {
+	Rng stream(17, 0, 0, 0);
 	// Emitting triangles block shadow rays, including the one being sampled: the ray must stop
 	// short of it by more than the rounding error of the hit distance, which grows with the size of
 	// the coordinates. Nothing else is in the scene, so no sample may be blocked.
@@ -496,7 +506,7 @@ TEST_CASE("a light does not shadow itself in a scene with large coordinates")
 			const Point3f from =
 				centre +
 				Vec3f(rng::nextFloat() * 4.f - 2.f, -3.f, rng::nextFloat() * 4.f - 2.f) * scale;
-			const LightSample light = scene.sampleLight(from);
+			const LightSample light = scene.sampleLight(from, stream);
 			REQUIRE(light.pdf > 0.f);
 			blocked += light.emission.isBlack();
 		}

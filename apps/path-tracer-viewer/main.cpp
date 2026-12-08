@@ -19,7 +19,6 @@
 #include <vector>
 
 #include "image.h"
-#include "random.h"
 #include "renderer.h"
 #include "scene_file.h"
 #include "view_controller.h"
@@ -113,12 +112,12 @@ public:
 int run(const Options &options)
 {
 	LoadedScene loaded = loadSceneFile(options.scene);
-	if (options.seed.has_value())
-	{
-		rng::seed(*options.seed);
-	}
 	ViewController view(loaded.camera, options.width, options.height);
 	Renderer renderer(view.frame(0).camera, std::move(loaded.scene));
+	if (options.seed.has_value())
+	{
+		renderer.setSeed(*options.seed);
+	}
 
 	if (!SDL_Init(SDL_INIT_VIDEO))
 	{

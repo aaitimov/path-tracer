@@ -56,9 +56,9 @@ const unsigned samples = 64;
 const Image &smallCornellBoxRender()
 {
 	static std::unique_ptr<Renderer> renderer = [] {
-		rng::seed(1234);
 		auto scene = cornellBoxScene();
 		auto r = std::make_unique<Renderer>(cornellBoxCamera(size, size), std::move(scene));
+		r->setSeed(1234);
 		r->render(samples);
 		return r;
 	}();
@@ -139,9 +139,9 @@ namespace
 {
 std::unique_ptr<Renderer> renderCornellBox(unsigned seed, unsigned size, unsigned spp)
 {
-	rng::seed(seed);
 	auto scene = cornellBoxScene();
 	auto renderer = std::make_unique<Renderer>(cornellBoxCamera(size, size), std::move(scene));
+	renderer->setSeed(seed);
 	renderer->render(spp);
 	return renderer;
 }
@@ -184,22 +184,22 @@ TEST_CASE("a pixel of a threaded render equals the same pixel computed alone on 
 	const unsigned size = 40, spp = 8;
 	auto rendered = renderCornellBox(7, size, spp);
 
-	rng::seed(7);
 	auto scene = cornellBoxScene();
 	Renderer reference(cornellBoxCamera(size, size), std::move(scene));
+	reference.setSeed(7);
 	Camera camera = cornellBoxCamera(size, size);
 
 	const unsigned pixels[][2] = {{0, 0}, {3, 5}, {20, 11}, {39, 39}, {17, 30}};
 	for (const auto &p : pixels)
 	{
-		rng::seedForPixel(p[0], p[1]);
+		Rng rng = reference.pixelRng(p[0], p[1], 0);
 		Color average;
 		for (unsigned i = 1; i <= spp; i++)
 		{
-			float jitterX = rng::nextFloat();
-			float jitterY = rng::nextFloat();
+			float jitterX = rng.nextFloat();
+			float jitterY = rng.nextFloat();
 			Color c = reference.tracePath(
-				camera.generateRay(p[0] + jitterX - 0.5f, p[1] + jitterY - 0.5f));
+				camera.generateRay(p[0] + jitterX - 0.5f, p[1] + jitterY - 0.5f), rng);
 			average = (average * static_cast<float>(i - 1) + c) / static_cast<float>(i);
 		}
 		const Color &expected = rendered->image().at(p[0], p[1]);
@@ -235,8 +235,8 @@ TEST_CASE("a path trapped in a closed white box still terminates")
 		Camera(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 1.f, 0.f), 60.0, 8, 8),
 		std::move(scene));
 
-	rng::seed(3);
-	Color c = renderer.tracePath(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.3f, 0.2f, 1.f)));
+	Rng rng(3, 0, 0, 0);
+	Color c = renderer.tracePath(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.3f, 0.2f, 1.f)), rng);
 	CHECK(std::isfinite(c.r + c.g + c.b));
 }
 
@@ -259,7 +259,7 @@ TEST_CASE("a pixel is lit exactly when the pixel is covered, not shifted by half
 	Renderer renderer(
 		Camera(Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 90.f, 8, 8),
 		std::move(scene));
-	rng::seed(5);
+	renderer.setSeed(5);
 	renderer.render(64);
 
 	for (unsigned y = 0; y < 8; ++y)
@@ -315,7 +315,7 @@ TEST_CASE("progressive: render adds samples, and samples() counts them per pixel
 {
 	Renderer renderer = cornellRenderer(12);
 	CHECK(renderer.samples() == 0);
-	rng::seed(21);
+	renderer.setSeed(21);
 	renderer.render(3);
 	CHECK(renderer.samples() == 3);
 	renderer.render(5);
@@ -327,7 +327,7 @@ TEST_CASE("progressive: render adds samples, and samples() counts them per pixel
 TEST_CASE("progressive: a second pass uses new random numbers, not a replay of the first")
 {
 	Renderer renderer = cornellRenderer(12);
-	rng::seed(21);
+	renderer.setSeed(21);
 	renderer.render(4);
 	const Image afterFirst = copyOf(renderer.image());
 	renderer.render(4);
@@ -350,10 +350,10 @@ TEST_CASE("progressive: the same seed and passes give a bit-identical image")
 {
 	Renderer a = cornellRenderer(12);
 	Renderer b = cornellRenderer(12);
-	rng::seed(33);
+	a.setSeed(33);
 	a.render(3);
 	a.render(2);
-	rng::seed(33);
+	b.setSeed(33);
 	b.render(3);
 	b.render(2);
 	CHECK(sameImage(a.image(), b.image()));
@@ -362,7 +362,7 @@ TEST_CASE("progressive: the same seed and passes give a bit-identical image")
 TEST_CASE("progressive: reset starts over, and the first pass after it is the same as a fresh one")
 {
 	Renderer used = cornellRenderer(12);
-	rng::seed(8);
+	used.setSeed(8);
 	used.render(4);
 	used.render(4);
 	used.reset();
@@ -374,19 +374,31 @@ TEST_CASE("progressive: reset starts over, and the first pass after it is the sa
 			CHECK(used.image().at(x, y).isBlack());
 		}
 	}
-	rng::seed(8);
 	used.render(4);
 
 	Renderer fresh = cornellRenderer(12);
-	rng::seed(8);
+	fresh.setSeed(8);
 	fresh.render(4);
 	CHECK(sameImage(used.image(), fresh.image()));
+}
+
+TEST_CASE("progressive: setSeed starts again, and the same seed gives the same image")
+{
+	Renderer renderer = cornellRenderer(12);
+	renderer.setSeed(4);
+	renderer.render(3);
+	const Image first = copyOf(renderer.image());
+	renderer.render(3);
+	renderer.setSeed(4);
+	CHECK(renderer.samples() == 0);
+	renderer.render(3);
+	CHECK(sameImage(renderer.image(), first));
 }
 
 TEST_CASE("progressive: setCamera restarts and resizes the image")
 {
 	Renderer renderer = cornellRenderer(12);
-	rng::seed(2);
+	renderer.setSeed(2);
 	renderer.render(2);
 	renderer.setCamera(cornellBoxCamera(6, 4));
 	CHECK(renderer.samples() == 0);
@@ -397,21 +409,50 @@ TEST_CASE("progressive: setCamera restarts and resizes the image")
 	CHECK_FALSE(renderer.image().at(3, 2).isBlack());
 }
 
-TEST_CASE("progressive: the first pass is seeded as a whole render always was")
+TEST_CASE("random: a stream depends on the seed, the pixel and the pass, and on nothing else")
 {
-	// seedForPixel(x, y) is seedForPixel(x, y, 0); later passes get their own streams.
-	rng::seed(5);
-	rng::seedForPixel(3, 4);
-	const float a = rng::nextFloat();
-	rng::seedForPixel(3, 4, 0);
-	const float b = rng::nextFloat();
-	rng::seedForPixel(3, 4, 1);
-	const float c = rng::nextFloat();
-	rng::seedForPixel(3, 4, 2);
-	const float d = rng::nextFloat();
-	CHECK(a == b);
-	CHECK(c != a);
-	CHECK(d != c);
+	const auto first = [](std::uint64_t seed, unsigned x, unsigned y, unsigned pass) {
+		return Rng(seed, x, y, pass).nextFloat();
+	};
+	CHECK(first(5, 3, 4, 0) == first(5, 3, 4, 0));
+	CHECK(first(5, 3, 4, 0) != first(5, 3, 4, 1));
+	CHECK(first(5, 3, 4, 0) != first(5, 4, 3, 0));
+	CHECK(first(5, 3, 4, 0) != first(6, 3, 4, 0));
+	CHECK(first(5, 3, 4, 0) != first(5 + (1ull << 32), 3, 4, 0)); // the high half counts too
+	Rng rng(5, 3, 4, 0);
+	const float a = rng.nextFloat();
+	CHECK(rng.nextFloat() != a); // and each draw is new
+}
+
+TEST_CASE("random: draws are uniform, and neighbouring pixels and passes are uncorrelated")
+{
+	// Mean 1/2 and variance 1/12 for uniform [0, 1); for independent streams the correlation of
+	// pixel (x, y) with (x + 1, y), and of pass 0 with pass 1, is about 0 (its standard error at
+	// n = 65536 is 0.004).
+	const unsigned side = 256;
+	double sum = 0.0, sumSquares = 0.0, sumNextPixel = 0.0, sumNextPass = 0.0;
+	unsigned below = 0;
+	for (unsigned y = 0; y < side; ++y)
+	{
+		for (unsigned x = 0; x < side; ++x)
+		{
+			Rng rng(9, x, y, 0);
+			const double u = rng.nextFloat() - 0.5;
+			const double next = Rng(9, x + 1, y, 0).nextFloat() - 0.5;
+			const double nextPass = Rng(9, x, y, 1).nextFloat() - 0.5;
+			sum += u;
+			sumSquares += u * u;
+			sumNextPixel += u * next;
+			sumNextPass += u * nextPass;
+			below += rng.nextIndex(4) == 0; // later draws of a stream too
+		}
+	}
+	const double n = static_cast<double>(side) * side;
+	CHECK(std::abs(sum / n) < 0.005);
+	CHECK(sumSquares / n == doctest::Approx(1.0 / 12.0).epsilon(0.02));
+	CHECK(std::abs(sumNextPixel / n * 12.0) < 0.02);
+	CHECK(std::abs(sumNextPass / n * 12.0) < 0.02);
+	CHECK(below / n == doctest::Approx(0.25).epsilon(0.03));
 }
 
 TEST_CASE("progressive: passes add up to the same mean as the lit quad shows in one go")
@@ -430,7 +471,7 @@ TEST_CASE("progressive: passes add up to the same mean as the lit quad shows in 
 	Renderer renderer(
 		Camera(Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 90.f, 8, 8),
 		std::move(scene));
-	rng::seed(5);
+	renderer.setSeed(5);
 	renderer.render(7);
 	renderer.render(1);
 	renderer.render(20);

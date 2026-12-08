@@ -11,7 +11,7 @@
 #include "image.h"
 #include "material.h"
 #include "objects.h"
-#include "random.h"
+#include "test_random.h"
 #include "scene.h"
 
 TEST_CASE("color arithmetic")

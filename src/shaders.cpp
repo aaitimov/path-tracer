@@ -1,9 +1,11 @@
-// The C++ side of shaders/brdf.slang: converts between the renderer's types and the C++ that the
-// Slang compiler generates from that file. The BRDFs themselves are in the shader.
+// The C++ side of the shaders: converts between the renderer's types and the C++ that the Slang
+// compiler generates from shaders/cpu.slang. The code itself is in the shaders. The generated code
+// can be included in one file only, so every wrapper is here.
 #include "brdf.h"
+#include "random.h"
 #include "sample.h"
 
-#include "brdf_slang.inc" // generated from shaders/brdf.slang
+#include "shaders_cpu.inc" // generated from shaders/cpu.slang
 
 namespace
 {
@@ -34,6 +36,8 @@ Color toColor(const Float3 &v)
 {
 	return Color(v.x, v.y, v.z);
 }
+
+using UInt4 = Vector<std::uint32_t, 4>;
 
 std::uint32_t typeOf(const Material &material)
 {
@@ -79,4 +83,30 @@ Vec3f cosineWeightedHemisphereSample(float u1, float u2)
 Vec3f sampleToWorldCoordinates(const Vec3f &sample, const Normal3f &normal)
 {
 	return toVector(slangToWorld(toSlang(sample), toSlang(normal)));
+}
+
+Rng::Rng(std::uint64_t seed, unsigned x, unsigned y, unsigned pass)
+{
+	const UInt4 key = slangMakeRng(static_cast<std::uint32_t>(seed),
+								   static_cast<std::uint32_t>(seed >> 32), x, y, pass);
+	m_key[0] = key.x;
+	m_key[1] = key.y;
+	m_key[2] = key.z;
+	m_key[3] = key.w;
+}
+
+float Rng::nextFloat()
+{
+	UInt4 key{m_key[0], m_key[1], m_key[2], m_key[3]};
+	const float value = slangNextFloat(&key);
+	m_key[3] = key.w; // only the draw counter changes
+	return value;
+}
+
+unsigned Rng::nextIndex(unsigned count)
+{
+	UInt4 key{m_key[0], m_key[1], m_key[2], m_key[3]};
+	const unsigned value = slangNextIndex(&key, count);
+	m_key[3] = key.w;
+	return value;
 }
