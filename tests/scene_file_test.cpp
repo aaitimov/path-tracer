@@ -414,6 +414,32 @@ TEST_CASE("scene file: the shipped scenes load")
 	}
 }
 
+TEST_CASE("scene file: in the shipped scenes the camera sees the whole light panel")
+{
+	// The light panel spans x 213..343, z 227..332 just below the ceiling (y 548.8). If it lies in
+	// the ceiling plane, rounding decides which of the two a ray hits, and parts of the light show
+	// as ceiling. Aim from the camera at a grid of points on the panel, a little inside its edges.
+	for (const char *name : {"cornell", "cornell-mirror-spheres", "cornell-teapot",
+							 "cornell-glossy", "cornell-plastic"})
+	{
+		CAPTURE(name);
+		LoadedScene loaded = loadSceneFile(std::string(PT_SCENES_DIR) + "/" + name + ".json");
+		int missed = 0;
+		for (int i = 0; i < 40; ++i)
+		{
+			for (int j = 0; j < 40; ++j)
+			{
+				const Point3f onPanel(214.f + 128.f * static_cast<float>(i) / 39.f, 548.75f,
+									  228.f + 103.f * static_cast<float>(j) / 39.f);
+				const Point3f &eye = loaded.camera.position;
+				const auto hit = loaded.scene->intersect(Ray(eye, onPanel - eye));
+				missed += !hit.has_value() || hit->emission.isBlack();
+			}
+		}
+		CHECK(missed == 0);
+	}
+}
+
 TEST_CASE(
 	"scene file: the teapot scene loads its OBJ and a ray hits the teapot before the back wall")
 {
