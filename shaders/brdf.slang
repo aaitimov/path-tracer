@@ -1,21 +1,22 @@
-// How surfaces reflect light, per material type, written once in Slang. The build generates C++
-// from this file for the CPU renderer (src/shaders.cpp wraps it); the same source is meant to run
-// on a GPU. The interface and its conventions are documented in src/brdf.h: wo and wi are unit
-// vectors away from the surface, and `normal` is the unit normal on the side the ray arrived from.
+// How surfaces reflect light, per material type, written once in Slang for CPU and GPU. The
+// C++ entry points are in shaders/cpu.slang (src/shaders.cpp wraps them). The interface and its
+// conventions are documented in src/brdf.h: wo and wi are unit vectors away from the surface, and
+// `normal` is the unit normal on the side the ray arrived from.
+module brdf;
 
 // Must match Material::Type in src/material.h (checked in src/shaders.cpp).
-static const uint kDiffuse = 0u;
-static const uint kMirror = 1u;
-static const uint kGlossy = 2u;
-static const uint kPlastic = 3u;
+public static const uint kDiffuse = 0u;
+public static const uint kMirror = 1u;
+public static const uint kGlossy = 2u;
+public static const uint kPlastic = 3u;
 
-static const float kPi = 3.14159265358979323846f;
+public static const float kPi = 3.14159265358979323846f;
 static const float kBelowOne = 0.99999994f; // the largest float below 1
 
 // ---- Sampling directions
 
 // A direction around +y with density cos / pi (Pharr and Humphreys, "Physically Based Rendering").
-export __extern_cpp float3 slangCosineWeightedHemisphere(float u1, float u2)
+public float3 cosineWeightedHemisphere(float u1, float u2)
 {
     // u1 is kept just below 1: at 1 the sample would lie exactly in the tangent plane (cos = 0),
     // where the pdf is 0 and the path tracer divides by it. The height is sqrt(1 - u1) directly;
@@ -27,7 +28,7 @@ export __extern_cpp float3 slangCosineWeightedHemisphere(float u1, float u2)
 }
 
 // Rotates a direction given around +y into the frame around `normal`.
-export __extern_cpp float3 slangToWorld(float3 s, float3 normal)
+public float3 toWorld(float3 s, float3 normal)
 {
     float3 zAxis;
     if (abs(normal.x) > abs(normal.y))
@@ -52,7 +53,7 @@ float pdfDiffuse(float3 wi, float3 normal)
 
 float3 sampleDiffuseDirection(float3 normal, float u1, float u2)
 {
-    return normalize(slangToWorld(slangCosineWeightedHemisphere(u1, u2), normal));
+    return normalize(toWorld(cosineWeightedHemisphere(u1, u2), normal));
 }
 
 // ---- Glossy: a microfacet BRDF with the GGX distribution (Walter et al. 2007), a metal whose
@@ -208,8 +209,8 @@ float3 samplePlasticDirection(float roughness, float3 wo, float3 normal, float u
 
 // ---- The interface, by material type
 
-export __extern_cpp float3 slangEvalBrdf(uint type, float3 color, float roughness, float3 wi,
-                                         float3 wo, float3 normal)
+public float3 evalBrdf(uint type, float3 color, float roughness, float3 wi, float3 wo,
+                       float3 normal)
 {
     if (type == kDiffuse)
         return evalDiffuse(color, wi, normal);
@@ -220,8 +221,7 @@ export __extern_cpp float3 slangEvalBrdf(uint type, float3 color, float roughnes
     return float3(0.0f); // a mirror: a delta lobe
 }
 
-export __extern_cpp float slangPdfBrdf(uint type, float roughness, float3 wi, float3 wo,
-                                       float3 normal)
+public float pdfBrdf(uint type, float roughness, float3 wi, float3 wo, float3 normal)
 {
     if (type == kDiffuse)
         return pdfDiffuse(wi, normal);
@@ -232,9 +232,9 @@ export __extern_cpp float slangPdfBrdf(uint type, float roughness, float3 wi, fl
     return 0.0f;
 }
 
-export __extern_cpp void slangSampleBrdf(uint type, float3 color, float roughness, float3 wo,
-                                         float3 normal, float u1, float u2, out float3 direction,
-                                         out float3 f, out float pdf, out bool isDelta)
+public void sampleBrdf(uint type, float3 color, float roughness, float3 wo, float3 normal,
+                       float u1, float u2, out float3 direction, out float3 f, out float pdf,
+                       out bool isDelta)
 {
     isDelta = false;
     if (type == kMirror)
@@ -257,7 +257,7 @@ export __extern_cpp void slangSampleBrdf(uint type, float3 color, float roughnes
     }
     direction = type == kGlossy ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal, u1, u2)
                                 : samplePlasticDirection(roughness, wo, normal, u1, u2);
-    pdf = slangPdfBrdf(type, roughness, direction, wo, normal);
+    pdf = pdfBrdf(type, roughness, direction, wo, normal);
     if (!(pdf > 0.0f))
     {
         // A reflection that ends up below the surface carries no light: weight 0 (and a pdf of 1
@@ -266,5 +266,5 @@ export __extern_cpp void slangSampleBrdf(uint type, float3 color, float roughnes
         pdf = 1.0f;
         return;
     }
-    f = slangEvalBrdf(type, color, roughness, direction, wo, normal);
+    f = evalBrdf(type, color, roughness, direction, wo, normal);
 }

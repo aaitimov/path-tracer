@@ -13,5 +13,6 @@ Vec3f uniformHemisphereSample(float u1, float u2)
 	return Vec3f(sinTheta * std::cos(phi), cosTheta, sinTheta * std::sin(phi));
 }
 
-// cosineWeightedHemisphereSample and sampleToWorldCoordinates are in shaders/brdf.slang (their C++
-// wrappers in shaders.cpp), so that the CPU and GPU share them.
+// cosineWeightedHemisphereSample and sampleToWorldCoordinates wrap cosineWeightedHemisphere and
+// toWorld in shaders/brdf.slang (the wrappers are in shaders.cpp), so that the CPU and GPU share
+// them.

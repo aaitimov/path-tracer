@@ -16,7 +16,7 @@ below, with code. "PBRT" in the lists means this book.
   equation and path tracing; Veach's PhD thesis (1997), chapters 1 to 3 for the Monte Carlo basics.
 - **Next-event estimation (NEE), also "direct light sampling".** At every bounce a point on a light
   is picked and a shadow ray checks that it is visible, instead of hoping a random bounce hits the
-  light. `tracePath` ("Light sampling"), `Scene::sampleLight` and `AreaLights` (`src/light.h`).
+  light. `tracePath` ("Light sampling"), and `sampleLight` in `shaders/lights.slang`.
   Read: PBRT, the chapter on direct lighting (light sampling); Veach's thesis, chapter 9.
 - **Russian roulette.** Long paths are ended at random, and the survivors are scaled up to
   compensate, so the result stays unbiased without tracing endless paths. `tracePath`
@@ -38,11 +38,11 @@ below, with code. "PBRT" in the lists means this book.
 
 - **Lambertian diffuse.** Light scatters equally in all directions; BRDF = colour / pi. Sampled
   with a cosine-weighted hemisphere distribution, which matches the cosine in the rendering
-  equation so those two cancel. `slangCosineWeightedHemisphere` in `shaders/brdf.slang`.
+  equation so those two cancel. `cosineWeightedHemisphere` in `shaders/brdf.slang`.
   Read: PBRT, the chapters on reflection models and on sampling (Malley's method for cosine
   sampling).
 - **Perfect mirror.** A *delta* BRDF: only the mirror direction carries light, so it cannot be
-  sampled from a light and has no pdf in the usual sense. `slangSampleBrdf` in
+  sampled from a light and has no pdf in the usual sense. `sampleBrdf` in
   `shaders/brdf.slang`. Read: PBRT, the section on specular reflection.
 - **Microfacet BRDF with GGX.** A rough surface is modelled as many tiny mirror facets. Three
   pieces: the facet normal distribution **D** (GGX, also called Trowbridge-Reitz), the shadowing

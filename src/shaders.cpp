@@ -138,9 +138,27 @@ struct ShaderLayout
 	static_assert(offsetof(Material, m_color) == 0 && offsetof(Material, m_type) == 12);
 	static_assert(offsetof(Material, m_emission) == 16 && offsetof(Material, m_roughness) == 28);
 
+	static_assert(sizeof(PointLight) == sizeof(PointLightData) && sizeof(PointLight) == 32);
+	static_assert(offsetof(PointLight, position) == 0 && offsetof(PointLight, intensity) == 12);
+	static_assert(offsetof(PointLight, color) == 16);
+
 	static_assert(sizeof(Bvh::Node) == sizeof(BvhNode) && sizeof(Bvh::Node) == 32);
 	static_assert(offsetof(Bvh::Node, boxMin) == 0 && offsetof(Bvh::Node, offset) == 12);
 	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, countAndAxis) == 28);
+
+	// The random number stream's key, as the shaders take it.
+	static UInt4 keyOf(const Rng &rng)
+	{
+		return {rng.m_key[0], rng.m_key[1], rng.m_key[2], rng.m_key[3]};
+	}
+
+	static void setKey(Rng &rng, const UInt4 &key)
+	{
+		rng.m_key[0] = key.x;
+		rng.m_key[1] = key.y;
+		rng.m_key[2] = key.z;
+		rng.m_key[3] = key.w;
+	}
 };
 
 namespace
@@ -170,6 +188,18 @@ SceneView viewOf(const SceneArrays &scene)
 	view.order_0 = bufferOf<std::uint32_t>(scene.bvh.order());
 	view.triangleCount_0 = static_cast<std::uint32_t>(scene.triangles.size());
 	view.nodeCount_0 = static_cast<std::uint32_t>(scene.bvh.nodes().size());
+	return view;
+}
+
+LightsView lightsOf(const SceneArrays &scene)
+{
+	LightsView view;
+	view.areaTriangles_0 = bufferOf<std::uint32_t>(scene.areaLights.triangles());
+	view.cumulativeArea_0 = bufferOf<float>(scene.areaLights.cumulativeArea());
+	view.pointLights_0 = bufferOf<PointLightData>(scene.pointLights);
+	view.areaTriangleCount_0 = static_cast<std::uint32_t>(scene.areaLights.triangles().size());
+	view.pointLightCount_0 = static_cast<std::uint32_t>(scene.pointLights.size());
+	view.area_0 = scene.areaLights.area();
 	return view;
 }
 
@@ -220,4 +250,39 @@ bool rayEntersBox(const Aabb &box, const Ray &ray, float tMax)
 {
 	return slangRayEntersBox(toSlang(box.min), toSlang(box.max), toSlang(ray.origin),
 							 toSlang(ray.direction), tMax);
+}
+
+Point3f Triangle::samplePoint(float u1, float u2, Normal3f &normal) const
+{
+	normal = m_normal;
+	return toVector(slangSampleTrianglePoint(asShader<TriangleData>(*this), u1, u2));
+}
+
+LightSample sampleLightInScene(const SceneArrays &scene, const Point3f &from, Rng &rng)
+{
+	SceneView view = viewOf(scene);
+	LightsView lights = lightsOf(scene);
+	UInt4 key = ShaderLayout::keyOf(rng);
+	Float3 direction;
+	Float3 emission;
+	LightSample result;
+	slangSampleLight(&view, &lights, toSlang(from), &key, &direction, &emission, &result.pdf,
+					 &result.isDelta);
+	ShaderLayout::setKey(rng, key);
+	result.ray = Ray::withUnitDirection(from, toVector(direction));
+	result.emission = toColor(emission);
+	return result;
+}
+
+float lightPdfInScene(const SceneArrays &scene, const Point3f &from, const Point3f &point,
+					  const Normal3f &normal)
+{
+	LightsView lights = lightsOf(scene);
+	return slangLightPdf(&lights, toSlang(from), toSlang(point), toSlang(normal));
+}
+
+bool pointVisibleInScene(const SceneArrays &scene, const Point3f &from, const Point3f &point)
+{
+	SceneView view = viewOf(scene);
+	return slangPointVisible(&view, toSlang(from), toSlang(point));
 }
