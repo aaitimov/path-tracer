@@ -16,7 +16,7 @@ Vectors and colours are arrays of 3 numbers. Colour components must not be negat
   },
   "spheres": [{"center": [135, 55, 115], "radius": 55, "material": "mirror"}],
   "meshes": [
-    {"triangles": [[[343, 548.8, 332], [213, 548.8, 332], [213, 548.8, 227]]], "material": "lamp"},
+    {"triangles": [[[343, 548.7, 332], [213, 548.7, 332], [213, 548.7, 227]]], "material": "lamp"},
     {"obj": "box.obj", "material": "white", "scale": 100, "translate": [0, 0, 200]},
     {"triangles": [[[0, 0, 0], [556, 0, 0], [556, 0, 559]]], "material": "white"}
   ],
@@ -54,5 +54,8 @@ An **area light** is a mesh whose material has an `emission`, a colour with its 
 otherwise an ordinary surface: it reflects according to `type` and `color`, and it blocks light from other sources. It emits
 only on the side from which its vertices appear counter-clockwise, so wind a ceiling light to face down; a light wound the
 wrong way leaves the scene dark. With `obj` meshes, any material mapped through `materials` may emit. Spheres cannot emit yet.
+
+Keep a light a little away from other surfaces, not in their plane: a panel lying exactly in the ceiling fights with it, and
+rounding decides which of the two a ray hits. The Cornell scenes put the panel 0.1 below the ceiling.
 
 OBJ files: `v` and `f` statements only (see `src/obj.h`); polygons are fan-triangulated.
