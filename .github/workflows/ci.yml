@@ -93,3 +93,17 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y clang-tidy-18
       - run: cmake -B build -DPT_CLANG_TIDY=ON -DCLANG_TIDY_EXE=clang-tidy-18 -DPT_BUILD_TESTS=OFF -DPT_BUILD_VIEWER=OFF
       - run: cmake --build build --parallel
+
+  # TRIAL, not a required check: the BRDFs generated from shaders/brdf.slang, built and tested with
+  # the unit tests on all three platforms.
+  trial-slang:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -DPT_SLANG_BRDF=ON -DPT_BUILD_VIEWER=OFF
+      - run: cmake --build build --config Release --parallel
+      - run: ctest --test-dir build -C Release --output-on-failure

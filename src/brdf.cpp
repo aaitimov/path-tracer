@@ -2,13 +2,38 @@
 #include <algorithm>
 #include <cmath>
 #include "sample.h"
+#ifdef PT_SLANG_BRDF
+#include "brdf_slang.inc" // generated from shaders/brdf.slang
+#endif
 
 namespace
 {
+#ifdef PT_SLANG_BRDF
+Vector<float, 3> toSlang(const Vec3f &v)
+{
+	return {v.x, v.y, v.z};
+}
+
+Vector<float, 3> toSlang(const Color &c)
+{
+	return {c.r, c.g, c.b};
+}
+
+Color toColor(const Vector<float, 3> &v)
+{
+	return Color(v.x, v.y, v.z);
+}
+#endif
+
 BrdfSample sampleDiffuse(const Material &material, const Normal3f &normal, float u1, float u2)
 {
+#ifdef PT_SLANG_BRDF
+	const auto d = slangSampleDiffuse(toSlang(normal), u1, u2);
+	const Vec3f direction(d.x, d.y, d.z);
+#else
 	const Vec3f local = cosineWeightedHemisphereSample(u1, u2);
 	const Vec3f direction = glm::normalize(sampleToWorldCoordinates(local, normal));
+#endif
 	const float pdf = absDot(direction, normal) / kPi;
 	return {direction, material.color() / kPi, pdf, false};
 }
@@ -66,6 +91,9 @@ Color schlickFresnel(const Color &f0, float cosTheta)
 Color evalGlossy(const Color &f0, float alpha, const Vec3f &wi, const Vec3f &wo,
 				 const Normal3f &normal)
 {
+#ifdef PT_SLANG_BRDF
+	return toColor(slangEvalGlossy(toSlang(f0), alpha, toSlang(wi), toSlang(wo), toSlang(normal)));
+#endif
 	const float cosI = glm::dot(wi, normal);
 	const float cosO = glm::dot(wo, normal);
 	if (!(cosI > 0.f && cosO > 0.f))
@@ -85,6 +113,9 @@ Color evalGlossy(const Color &f0, float alpha, const Vec3f &wi, const Vec3f &wo,
 // leaves G1(wo) * D(h) / (4 * cos(wo)).
 float pdfGlossy(float alpha, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal)
 {
+#ifdef PT_SLANG_BRDF
+	return slangPdfGlossy(alpha, toSlang(wi), toSlang(wo), toSlang(normal));
+#endif
 	const float cosO = glm::dot(wo, normal);
 	if (!(glm::dot(wi, normal) > 0.f && cosO > 0.f))
 	{
@@ -101,6 +132,10 @@ float pdfGlossy(float alpha, const Vec3f &wi, const Vec3f &wo, const Normal3f &n
 BrdfSample sampleGlossy(const Color &f0, float alpha, const Vec3f &wo, const Normal3f &normal,
 						float u1, float u2)
 {
+#ifdef PT_SLANG_BRDF
+	const auto d = slangSampleGlossy(alpha, toSlang(wo), toSlang(normal), u1, u2);
+	const Vec3f direction(d.x, d.y, d.z);
+#else
 	// A frame (t, b, normal) around the normal (Duff et al. 2017).
 	const float sign = std::copysign(1.f, normal.z);
 	const float a = -1.f / (sign + normal.z);
@@ -129,6 +164,7 @@ BrdfSample sampleGlossy(const Color &f0, float alpha, const Vec3f &wo, const Nor
 		glm::normalize(Vec3f(alpha * stretched.x, alpha * stretched.y, std::max(0.f, stretched.z)));
 	const Vec3f h = glm::normalize(local.x * t + local.y * b + local.z * normal);
 	const Vec3f direction = glm::normalize(2.f * glm::dot(wo, h) * h - wo);
+#endif
 
 	// A reflection that ends up below the surface carries no light: weight 0 (and a pdf of 1 so the
 	// path tracer does not divide by 0).
@@ -249,7 +285,11 @@ Color evalBrdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const
 	switch (material.type())
 	{
 	case Material::Type::Diffuse:
+#ifdef PT_SLANG_BRDF
+		return toColor(slangEvalDiffuse(toSlang(material.color()), toSlang(wi), toSlang(normal)));
+#else
 		return glm::dot(wi, normal) > 0.f ? material.color() / kPi : Color(0.f, 0.f, 0.f);
+#endif
 	case Material::Type::Mirror:
 		return Color(0.f, 0.f, 0.f);
 	case Material::Type::Glossy:
@@ -265,7 +305,11 @@ float pdfBrdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const 
 	switch (material.type())
 	{
 	case Material::Type::Diffuse:
+#ifdef PT_SLANG_BRDF
+		return slangPdfDiffuse(toSlang(wi), toSlang(normal));
+#else
 		return std::max(glm::dot(wi, normal), 0.f) / kPi;
+#endif
 	case Material::Type::Mirror:
 		return 0.f;
 	case Material::Type::Glossy:

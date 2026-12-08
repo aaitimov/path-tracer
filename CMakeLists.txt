@@ -88,6 +88,45 @@ add_library(pathtracer_core STATIC
 target_include_directories(pathtracer_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm CLI11::CLI11 nlohmann_json::nlohmann_json)
 
+# TRIAL: build the diffuse and glossy BRDFs from shaders/brdf.slang instead of the C++ in
+# src/brdf.cpp. The Slang compiler is taken from SLANG_DIR, or downloaded (pinned release).
+option(PT_SLANG_BRDF "Trial: BRDFs generated from Slang" OFF)
+if(PT_SLANG_BRDF)
+  if(NOT SLANG_DIR)
+    set(PT_SLANG_VERSION 2026.23.1)
+    if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin" AND CMAKE_HOST_SYSTEM_PROCESSOR STREQUAL "arm64")
+      set(PT_SLANG_PLATFORM macos-aarch64)
+    elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_HOST_SYSTEM_PROCESSOR STREQUAL "x86_64")
+      set(PT_SLANG_PLATFORM linux-x86_64)
+    elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows")
+      set(PT_SLANG_PLATFORM windows-x86_64)
+    else()
+      message(FATAL_ERROR "No pinned Slang release for this platform; set SLANG_DIR")
+    endif()
+    FetchContent_Declare(slang
+      URL https://github.com/shader-slang/slang/releases/download/v${PT_SLANG_VERSION}/slang-${PT_SLANG_VERSION}-${PT_SLANG_PLATFORM}.tar.gz
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+    FetchContent_MakeAvailable(slang)
+    set(SLANG_DIR ${slang_SOURCE_DIR})
+  endif()
+  find_program(SLANGC_EXE slangc PATHS ${SLANG_DIR}/bin NO_DEFAULT_PATH REQUIRED)
+
+  set(PT_SLANG_GENERATED ${CMAKE_CURRENT_BINARY_DIR}/generated/brdf_slang.inc)
+  add_custom_command(
+    OUTPUT ${PT_SLANG_GENERATED}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/generated
+    COMMAND ${SLANGC_EXE} ${CMAKE_CURRENT_SOURCE_DIR}/shaders/brdf.slang -target cpp -o ${PT_SLANG_GENERATED}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/shaders/brdf.slang
+    VERBATIM
+  )
+  add_custom_target(pt_slang DEPENDS ${PT_SLANG_GENERATED})
+  add_dependencies(pathtracer_core pt_slang)
+  target_include_directories(pathtracer_core PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated ${SLANG_DIR}/include)
+  target_compile_definitions(pathtracer_core PRIVATE PT_SLANG_BRDF)
+  set_source_files_properties(src/brdf.cpp PROPERTIES OBJECT_DEPENDS ${PT_SLANG_GENERATED})
+endif()
+
 # The renderer executable. Programs live in apps/, one folder each; the library is in src/.
 add_executable(path-tracer apps/path-tracer/main.cpp)
 target_link_libraries(path-tracer PRIVATE pathtracer_core)
