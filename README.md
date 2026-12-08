@@ -24,7 +24,9 @@ cmake -B build -DPT_BUILD_VIEWER=OFF
 cmake --build build
 ```
 
-Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/CLIUtils/CLI11), [nlohmann/json](https://github.com/nlohmann/json), [doctest](https://github.com/doctest/doctest)) are fetched automatically with CMake's FetchContent (glm, CLI11 and nlohmann/json are taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
+Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/CLIUtils/CLI11), [nlohmann/json](https://github.com/nlohmann/json), [doctest](https://github.com/doctest/doctest)) and the [Slang](https://shader-slang.org) compiler are fetched automatically with CMake's FetchContent (glm, CLI11 and nlohmann/json are taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
+
+The BRDFs are written in the Slang shading language (`shaders/`), so that the CPU and GPU can share them; the build turns them into C++. The compiler is a pinned release download (about 60 MB on an Apple Silicon Mac). To use one you already have, pass `-DSLANG_DIR=/path/to/slang`.
 
 ## Test
 
@@ -124,7 +126,7 @@ BSD 2-Clause, see [LICENSE](LICENSE). In short: you may use, modify and redistri
 
 ## Third-party notices
 
-The libraries are downloaded by CMake when you build; none of their code is stored in this repository. Their licences: [glm](https://github.com/g-truc/glm) (The Happy Bunny License or MIT), [CLI11](https://github.com/CLIUtils/CLI11) (BSD 3-Clause), [nlohmann/json](https://github.com/nlohmann/json) (MIT) and, for the tests only, [doctest](https://github.com/doctest/doctest) (MIT). If you distribute a binary built from this code, include their notices.
+The libraries are downloaded by CMake when you build; none of their code is stored in this repository. Their licences: [glm](https://github.com/g-truc/glm) (The Happy Bunny License or MIT), [CLI11](https://github.com/CLIUtils/CLI11) (BSD 3-Clause), [nlohmann/json](https://github.com/nlohmann/json) (MIT), [Slang](https://github.com/shader-slang/slang) (Apache 2.0 with the LLVM exception; its compiler runs at build time and headers of its C++ runtime are compiled into the program) and, for the tests only, [doctest](https://github.com/doctest/doctest) (MIT). If you distribute a binary built from this code, include their notices.
 
 - **Utah teapot.** The patch data is Martin Newell's (1975). The numbers in `scripts/make_teapot.py` were taken from three.js's `TeapotGeometry.js` (MIT, Copyright 2010-2026 three.js authors); the tessellation code is this project's own.
 - **Cornell box.** The scenes are hand-made reconstructions of the box introduced by Goral, Torrance, Greenberg and Battaile in "Modeling the Interaction of Light Between Diffuse Surfaces" (SIGGRAPH 1984), not the exact original data.

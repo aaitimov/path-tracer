@@ -38,19 +38,19 @@ below, with code. "PBRT" in the lists means this book.
 
 - **Lambertian diffuse.** Light scatters equally in all directions; BRDF = colour / pi. Sampled
   with a cosine-weighted hemisphere distribution, which matches the cosine in the rendering
-  equation so those two cancel. `cosineWeightedHemisphereSample` in `src/sample.cpp`.
+  equation so those two cancel. `slangCosineWeightedHemisphere` in `shaders/brdf.slang`.
   Read: PBRT, the chapters on reflection models and on sampling (Malley's method for cosine
   sampling).
 - **Perfect mirror.** A *delta* BRDF: only the mirror direction carries light, so it cannot be
-  sampled from a light and has no pdf in the usual sense. `sampleSpecularBrdf` in
-  `src/renderer.cpp`. Read: PBRT, the section on specular reflection.
+  sampled from a light and has no pdf in the usual sense. `slangSampleBrdf` in
+  `shaders/brdf.slang`. Read: PBRT, the section on specular reflection.
 - **Microfacet BRDF with GGX.** A rough surface is modelled as many tiny mirror facets. Three
   pieces: the facet normal distribution **D** (GGX, also called Trowbridge-Reitz), the shadowing
   and masking term **G** (Smith), and the **Fresnel** term **F** (Schlick's approximation) for how
   reflectance changes with angle. Roughness controls the blur (the width alpha of D is roughness
   squared). The `glossy` material is a metal: `color` is F at normal incidence. Directions are
   sampled from the distribution of *visible* normals, so the weight of a sample is F * G1(wi),
-  never above 1 (no fireflies at grazing angles). `src/brdf.cpp`. One known limit: this models
+  never above 1 (no fireflies at grazing angles). `shaders/brdf.slang`. One known limit: this models
   light bouncing once on a facet, so a very rough surface loses some energy (31% at the roughest
   setting; the exact value 1 - ln 2 is checked in a test), where a real one would scatter it
   between facets. Read: Walter, Marschner, Li, Torrance, "Microfacet Models for Refraction through
@@ -68,7 +68,7 @@ below, with code. "PBRT" in the lists means this book.
   and the BRDF is symmetric. The sampler picks one lobe at random (the glossy one with the
   Fresnel share, kept between 25% and 75%) and the pdf is the mix of both. The approximation
   ignores light that bounces between the coat and the base more than once and the colour
-  change from the coat's refraction. `src/brdf.cpp`. Read: Burley, "Physically Based Shading at
+  change from the coat's refraction. `shaders/brdf.slang`. Read: Burley, "Physically Based Shading at
   Disney" (SIGGRAPH course 2012); PBRT, the Fresnel section and the layered BSDF section;
   Weidlich and Wilkie, "Arbitrarily Layered Micro-Facet Surfaces" (GRAPHITE 2007) for the
   physically based version.
