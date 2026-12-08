@@ -5,6 +5,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Always write compile_commands.json to the build directory: editors (VS Code, clangd) need it to
+# find the headers of the fetched dependencies. Ignored by the Visual Studio and Xcode generators.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 # Default to an optimised build when a type is not supplied (e.g. plain `cmake -B build`).
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
