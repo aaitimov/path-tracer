@@ -100,7 +100,7 @@ The teapot scene (`scenes/cornell-teapot.json`, 6320 triangles from `scenes/teap
 
 ## Current state
 
-- Triangle meshes (each with a bounding volume hierarchy, built with the surface area heuristic) and analytic spheres
+- Triangle meshes and analytic spheres, in one bounding volume hierarchy over the whole scene (built with the surface area heuristic)
 - Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness) and plastic (diffuse base under a glossy coat) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
 - Next-event estimation combined with BRDF sampling by multiple importance sampling (power heuristic)
 - Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; the Cornell box scenes and the teapot are files in `scenes/` (image size is a command-line option)
