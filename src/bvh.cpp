@@ -5,8 +5,10 @@ namespace
 {
 constexpr std::size_t kMaxLeafSize = 4;
 constexpr int kBinCount = 16;
-// What a ray-box test costs relative to a ray-primitive test, for the SAH. Only the ratio matters.
-constexpr float kTraversalCost = 0.5f;
+// What visiting an inner node costs relative to a ray-primitive test, for the SAH. Only the ratio
+// matters. Measured with one tree over the whole scene: at 0.5 the tree split too eagerly and some
+// scenes rendered 7 to 12% slower than at 1.
+constexpr float kTraversalCost = 1.f;
 } // namespace
 
 struct Bvh::BuildItem
