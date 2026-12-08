@@ -290,23 +290,41 @@ TEST_CASE("scene file: a mapping for a usemtl that no face uses is rejected")
 	std::filesystem::remove_all(dir);
 }
 
-TEST_CASE("scene file: an area light has no material names to map")
+TEST_CASE("scene file: an area light of the old form says what to write instead")
 {
 	CHECK(mentions(errorOf(R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0]},
-		"lights": [{"type": "area", "emission": [1, 1, 1], "obj": "two.obj", "materials": {"a": "b"}}]})"),
-				   "unknown key \"materials\""));
+		"lights": [{"type": "area", "emission": [1, 1, 1], "triangles": []}]})"),
+				   "a mesh whose material has an \"emission\""));
 }
 
-TEST_CASE("scene file: an area light is an emitter that rays can hit")
+TEST_CASE("scene file: a mesh with an emitting material is a light that rays can hit")
 {
 	LoadedScene loaded = parse(R"({
 		"camera": {"position": [0, 0, -5], "target": [0, 0, 0]},
-		"lights": [{"type": "area", "emission": [3, 3, 3], "triangles": [[[-1, 4, -1], [1, 4, -1], [0, 4, 1]]]}]})");
+		"materials": {"lamp": {"type": "diffuse", "color": [1, 1, 1], "emission": [3, 3, 3]}},
+		"meshes": [{"material": "lamp", "triangles": [[[-1, 4, -1], [1, 4, -1], [0, 4, 1]]]}]})");
 	REQUIRE(loaded.scene->numberOfLights() == 1);
 	auto hit = loaded.scene->intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(4.f));
 	CHECK(hit->emission.r == doctest::Approx(3.f));
+}
+
+TEST_CASE("scene file: bad or unsupported emission is reported")
+{
+	const std::string camera = R"("camera": {"position": [0, 0, -5], "target": [0, 0, 0]})";
+	CHECK(mentions(errorOf("{" + camera + R"(,
+		"materials": {"lamp": {"type": "diffuse", "color": [1, 1, 1], "emission": [-1, 0, 0]}}})"),
+				   "materials.lamp.emission"));
+	CHECK(mentions(errorOf("{" + camera + R"(,
+		"materials": {"lamp": {"type": "diffuse", "color": [1, 1, 1], "emission": [1, 1, 1]}},
+		"spheres": [{"center": [0, 0, 0], "radius": 1, "material": "lamp"}]})"),
+				   "emitting sphere is not supported"));
+	// A material that emits nothing does not make a light.
+	CHECK(mentions(errorOf("{" + camera + R"(,
+		"materials": {"off": {"type": "diffuse", "color": [1, 1, 1], "emission": [0, 0, 0]}},
+		"meshes": [{"material": "off", "triangles": [[[-1, 4, -1], [1, 4, -1], [0, 4, 1]]]}]})"),
+				   "at least one light"));
 }
 
 TEST_CASE("scene file: problems are reported with the place in the file")

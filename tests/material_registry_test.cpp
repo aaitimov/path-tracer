@@ -51,7 +51,7 @@ TEST_CASE("material registry: triangles may share one material")
 	CHECK_FALSE(mesh->allMaterialIdsValid(0));
 }
 
-TEST_CASE("material registry: a mesh, sphere or light that uses a missing material is rejected")
+TEST_CASE("material registry: a mesh or sphere that uses a missing material is rejected")
 {
 	Scene scene;
 	scene.addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f))); // only id 0 exists
@@ -59,13 +59,6 @@ TEST_CASE("material registry: a mesh, sphere or light that uses a missing materi
 	CHECK_THROWS_AS(scene.addObject(triangleWithMaterial(1)), std::invalid_argument);
 	CHECK_NOTHROW(scene.addSphere(Sphere(Vec3f(0.f, 0.f, 5.f), 1.f, 0)));
 	CHECK_THROWS_AS(scene.addSphere(Sphere(Vec3f(0.f, 0.f, 5.f), 1.f, 1)), std::invalid_argument);
-	CHECK_NOTHROW(scene.addLightSource(
-		std::make_unique<AreaLight>(triangleWithMaterial(0), Color(1.f, 1.f, 1.f))));
-	CHECK_THROWS_AS(scene.addLightSource(
-						std::make_unique<AreaLight>(triangleWithMaterial(7), Color(1.f, 1.f, 1.f))),
-					std::invalid_argument);
-	CHECK_NOTHROW(scene.addLightSource(
-		std::make_unique<PointLight>(Vec3f(0.f, 4.f, 0.f), Color(1.f, 1.f, 1.f), 1.f)));
 }
 
 TEST_CASE("material registry: a rejected object is not added")

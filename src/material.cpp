@@ -35,6 +35,18 @@ Material Material::plastic(const Color &albedo, float roughness)
 	return Material(Type::Plastic, albedo, roughness);
 }
 
+Material Material::emitting(const Color &emission) const
+{
+	Material material = *this;
+	material.m_emission = emission;
+	return material;
+}
+
+const Color &Material::emission() const
+{
+	return m_emission;
+}
+
 Material::Type Material::type() const
 {
 	return m_type;

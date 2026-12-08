@@ -8,7 +8,6 @@
 #include "geometry.h"
 
 struct Intersection;
-class Light;
 
 /* Aligned to 16 bytes (80 bytes in all). Without it a triangle is 76 bytes, so consecutive
  * triangles straddle cache lines unevenly and the render was about 10% slower (scripts/bench.sh,
@@ -49,12 +48,9 @@ struct Intersection
 	 * queried (Scene::material). */
 	MaterialId material;
 	Normal3f normal;
+	// Black unless the surface hit emits towards the ray (set by Scene::intersect).
 	Color emission;
-	/* True if the ray hit the side of the surface that its winding normal faces. `normal` above
-	 * always faces the ray, whichever side that is. */
 	bool frontFace = true;
-	/* The light that was hit, if it emits towards the ray (set by Light::intersect). */
-	const Light *light = nullptr;
 
 	Intersection(float t, MaterialId material, const Normal3f &normal)
 		: t(t), material(material), normal(normal)
@@ -88,9 +84,7 @@ class TriangleMesh
 {
 private:
 	std::vector<Triangle> m_triangles;
-	Bvh m_bvh;			// over m_triangles, built once by the builder
-	float m_area = 0.f; // sum of the triangle areas, kept up to date by the builder
-	std::vector<float> m_cumulativeArea; // m_cumulativeArea[i]: areas of triangles 0..i added up
+	Bvh m_bvh; // over m_triangles, built once by the builder
 	TriangleMesh() {}
 
 public:
@@ -103,9 +97,7 @@ public:
 	 * hit. */
 	bool occluded(const Ray &r, float tMin, float tMax) const;
 
-	Point3f samplePoint(Normal3f &normal) const;
-
-	float area() const;
+	const std::vector<Triangle> &triangles() const;
 
 	/* True if every triangle's material id is valid for a material table with `materialCount`
 	 * entries, i.e. smaller than `materialCount`. */

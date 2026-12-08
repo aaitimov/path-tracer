@@ -95,10 +95,8 @@ Color readColor(const json &value, const std::string &where)
 /* Material names in the file, mapped to ids in the scene's material table. */
 using MaterialTable = std::map<std::string, MaterialId>;
 
-Material readMaterial(const json &value, const std::string &where)
+Material readSurface(const json &value, const std::string &where)
 {
-	requireObject(value, where);
-	checkKeys(value, {"type", "color", "roughness"}, where);
 	const json &typeValue = member(value, "type", where);
 	if (!typeValue.is_string())
 	{
@@ -130,6 +128,19 @@ Material readMaterial(const json &value, const std::string &where)
 	}
 	fail(where + ".type", "unknown material type \"" + type +
 							  "\" (use \"diffuse\", \"mirror\", \"glossy\" or \"plastic\")");
+}
+
+/* A surface, and the light it gives off if any. */
+Material readMaterial(const json &value, const std::string &where)
+{
+	requireObject(value, where);
+	checkKeys(value, {"type", "color", "roughness", "emission"}, where);
+	const Material surface = readSurface(value, where);
+	if (!value.contains("emission"))
+	{
+		return surface;
+	}
+	return surface.emitting(readColor(value["emission"], where + ".emission"));
 }
 
 MaterialId lookUpMaterial(const json &name, const MaterialTable &materials,
@@ -165,22 +176,13 @@ Vec3f readScale(const json &value, const std::string &where)
  * mapped, use `material` if there is one, and are an error if not.
  */
 std::unique_ptr<TriangleMesh> readMesh(const json &value, const MaterialTable &materials,
-									   std::optional<MaterialId> forcedMaterial,
 									   const std::string &baseDir, const std::string &where)
 {
 	requireObject(value, where);
-	if (forcedMaterial.has_value())
-	{
-		checkKeys(value, {"type", "emission", "obj", "triangles", "scale", "translate"}, where);
-	}
-	else
-	{
-		checkKeys(value, {"obj", "triangles", "material", "materials", "scale", "translate"},
-				  where);
-	}
+	checkKeys(value, {"obj", "triangles", "material", "materials", "scale", "translate"}, where);
 
-	std::optional<MaterialId> defaultMaterial = forcedMaterial;
-	if (!forcedMaterial.has_value() && value.contains("material"))
+	std::optional<MaterialId> defaultMaterial;
+	if (value.contains("material"))
 	{
 		defaultMaterial = lookUpMaterial(value["material"], materials, where + ".material");
 	}
@@ -323,43 +325,34 @@ void readCamera(const json &value, CameraSettings &camera, const std::string &wh
 	camera.makeCamera(1, 1);
 }
 
-void readLight(const json &value, Scene &scene, const MaterialTable &materials,
-			   const std::string &baseDir, const std::string &where)
+/* Lights without a surface. An area light is a mesh whose material has an "emission". */
+void readLight(const json &value, Scene &scene, const std::string &where)
 {
 	requireObject(value, where);
 	const json &typeValue = member(value, "type", where);
 	if (!typeValue.is_string())
 	{
-		fail(where + ".type", "expected \"area\" or \"point\"");
+		fail(where + ".type", "expected \"point\"");
 	}
 	const std::string type = typeValue.get<std::string>();
 	if (type == "area")
 	{
-		// The emitting shape is a mesh; its surface is a plain white diffuse (what a ray that hits
-		// the light sees).
-		const MaterialId shapeMaterial = scene.addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
-		const Color emission = readColor(member(value, "emission", where), where + ".emission");
-		scene.addLightSource(std::make_unique<AreaLight>(
-			readMesh(value, materials, shapeMaterial, baseDir, where), emission));
+		fail(where + ".type", "an area light is now a mesh whose material has an \"emission\"");
 	}
-	else if (type == "point")
+	if (type != "point")
 	{
-		checkKeys(value, {"type", "position", "color", "intensity"}, where);
-		const Point3f position = readVec3(member(value, "position", where), where + ".position");
-		const Color color = value.contains("color") ? readColor(value["color"], where + ".color")
-													: Color(1.f, 1.f, 1.f);
-		const float intensity = readNumber(member(value, "intensity", where), where + ".intensity");
-		if (!(intensity > 0.f))
-		{
-			fail(where + ".intensity", "must be positive");
-		}
-		scene.addLightSource(std::make_unique<PointLight>(position, color, intensity));
+		fail(where + ".type", "unknown light type \"" + type + "\" (expected \"point\")");
 	}
-	else
+	checkKeys(value, {"type", "position", "color", "intensity"}, where);
+	const Point3f position = readVec3(member(value, "position", where), where + ".position");
+	const Color color = value.contains("color") ? readColor(value["color"], where + ".color")
+												: Color(1.f, 1.f, 1.f);
+	const float intensity = readNumber(member(value, "intensity", where), where + ".intensity");
+	if (!(intensity > 0.f))
 	{
-		fail(where + ".type",
-			 "unknown light type \"" + type + "\" (expected \"area\" or \"point\")");
+		fail(where + ".intensity", "must be positive");
 	}
+	scene.addPointLight({position, color, intensity});
 }
 
 LoadedScene build(const json &root, const std::string &source, const std::string &baseDir)
@@ -420,18 +413,19 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 	for (std::size_t i = 0; i < meshes.size(); ++i)
 	{
 		const std::string where = source + ": meshes[" + std::to_string(i) + "]";
-		loaded.scene->addObject(readMesh(meshes[i], materials, std::nullopt, baseDir, where));
+		loaded.scene->addObject(readMesh(meshes[i], materials, baseDir, where));
 	}
 
 	const json &lights = arrayOf("lights");
 	for (std::size_t i = 0; i < lights.size(); ++i)
 	{
-		readLight(lights[i], *loaded.scene, materials, baseDir,
-				  source + ": lights[" + std::to_string(i) + "]");
+		readLight(lights[i], *loaded.scene, source + ": lights[" + std::to_string(i) + "]");
 	}
 	if (loaded.scene->numberOfLights() == 0)
 	{
-		fail(source, "the scene needs at least one light");
+		fail(
+			source,
+			"the scene needs at least one light: a mesh with an emitting material, or a point light");
 	}
 	return loaded;
 }

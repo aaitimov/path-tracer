@@ -4,6 +4,7 @@
 
 #include "geometry.h"
 #include "material.h"
+#include "light.h"
 #include "objects.h"
 #include "random.h"
 
@@ -91,7 +92,6 @@ TEST_CASE("mesh intersection returns the nearest triangle")
 	auto hit = mesh->intersect(Ray(Vec3f(0.5f, 0.5f, 5.f), Vec3f(0.f, 0.f, -1.f)));
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(4.f));
-	CHECK(mesh->area() == doctest::Approx(4.f));
 }
 
 TEST_CASE("near-parallel rays (determinant below epsilon) are treated as misses")
@@ -234,15 +234,14 @@ TEST_CASE("rays aimed at a vertex shared by triangles hit at least one of them")
 	CHECK(misses == 0);
 }
 
-TEST_CASE("sampling a mesh picks triangles in proportion to their area")
+TEST_CASE("sampling the lights picks triangles in proportion to their area")
 {
 	// Areas 0.5 and 3: the large triangle should receive 3 / 3.5 = 86% of the points. The light
 	// sampling pdf (1 / total area) is only correct if this holds.
-	TriangleMesh::Builder builder;
-	builder.addTriangle(Point3f(0, 0, 0), Point3f(1, 0, 0), Point3f(0, 0, 1), 0);
-	builder.addTriangle(Point3f(10, 0, 0), Point3f(13, 0, 0), Point3f(10, 0, 2), 0);
-	const auto mesh = builder.build();
-	REQUIRE(mesh->area() == doctest::Approx(3.5f));
+	AreaLights lights;
+	lights.add(Triangle(Point3f(0, 0, 0), Point3f(1, 0, 0), Point3f(0, 0, 1), 0), Color(1, 1, 1));
+	lights.add(Triangle(Point3f(10, 0, 0), Point3f(13, 0, 0), Point3f(10, 0, 2), 0),
+			   Color(2, 2, 2));
 
 	rng::seed(123);
 	const int samples = 40000;
@@ -250,8 +249,11 @@ TEST_CASE("sampling a mesh picks triangles in proportion to their area")
 	for (int i = 0; i < samples; ++i)
 	{
 		Normal3f normal;
-		const Point3f p = mesh->samplePoint(normal);
-		inLarge += p.x >= 10.f;
+		Color emission;
+		const Point3f p = lights.samplePoint(normal, emission);
+		const bool large = p.x >= 10.f;
+		inLarge += large;
+		CHECK(emission.r == (large ? 2.f : 1.f)); // each point comes with its triangle's emission
 	}
 	CHECK(static_cast<double>(inLarge) / samples == doctest::Approx(3.0 / 3.5).epsilon(0.01));
 }

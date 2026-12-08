@@ -247,13 +247,14 @@ TEST_CASE("a pixel is lit exactly when the pixel is covered, not shifted by half
 	// sample inside a pixel hits the light or none does, so those pixels are fully lit and the
 	// others black. A half-pixel shift of the samples lights columns 1 and 5 by half.
 	auto scene = std::make_unique<Scene>();
-	const MaterialId white = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
+	const MaterialId lamp =
+		scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)).emitting(Color(1.f, 1.f, 1.f)));
 	TriangleMesh::Builder quad;
 	quad.addTriangle(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f),
-					 white);
+					 lamp);
 	quad.addTriangle(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f), Vec3f(-0.5f, 0.5f, 0.f),
-					 white);
-	scene->addLightSource(std::make_unique<AreaLight>(quad.build(), Color(1.f, 1.f, 1.f)));
+					 lamp);
+	scene->addObject(quad.build());
 	Renderer renderer(
 		Camera(Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 90.f, 8, 8),
 		std::move(scene));
@@ -417,13 +418,14 @@ TEST_CASE("progressive: passes add up to the same mean as the lit quad shows in 
 	// A scene where every sample of a pixel has the same value (the coverage scene), so any split
 	// into passes must give that value, whatever the weights of the running mean.
 	auto scene = std::make_unique<Scene>();
-	const MaterialId white = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
+	const MaterialId lamp =
+		scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)).emitting(Color(1.f, 1.f, 1.f)));
 	TriangleMesh::Builder quad;
 	quad.addTriangle(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f),
-					 white);
+					 lamp);
 	quad.addTriangle(Vec3f(-0.5f, -0.5f, 0.f), Vec3f(0.5f, 0.5f, 0.f), Vec3f(-0.5f, 0.5f, 0.f),
-					 white);
-	scene->addLightSource(std::make_unique<AreaLight>(quad.build(), Color(1.f, 1.f, 1.f)));
+					 lamp);
+	scene->addObject(quad.build());
 	Renderer renderer(
 		Camera(Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f), 90.f, 8, 8),
 		std::move(scene));

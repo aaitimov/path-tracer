@@ -1,82 +1,50 @@
 #pragma once
-#include <cstddef>
-#include <memory>
+#include <vector>
+#include "color.h"
 #include "geometry.h"
 #include "objects.h"
-#include "scene.h"
 
-class Scene;
-
-class Light
+/* A light without a surface: it shines equally in all directions from one point, so only light
+ * sampling can find it. */
+struct PointLight
 {
-public:
-	virtual ~Light() = default;
-
-	virtual Color sampleEmission(const Scene &scene, const Point3f &surfacePoint,
-								 const Normal3f &normal, float &pdf, Ray &lightRay) const = 0;
-
-	virtual std::optional<Intersection> intersect(const Ray &ray) const = 0;
-
-	/* True for a light that is a single point: no ray can hit it, so it can only be reached by
-	 * sampling it. */
-	virtual bool isDelta() const = 0;
-
-	/* The probability density, per unit solid angle at `from`, with which sampleEmission picks the
-	 * point `point` on this light. `normal` is the light's unit surface normal at `point` on the
-	 * side that faces `from` (for an emitting side that is the winding normal, which is also what
-	 * Intersection::normal is for a front-face hit). Same pdf as sampleEmission reports for it;
-	 * 0 for a light that cannot be hit, and for a point whose normal faces away from `from`. */
-	virtual float pdfSolidAngle(const Point3f &from, const Point3f &point,
-								const Normal3f &normal) const = 0;
-
-	/* True if every material id the light refers to is valid for a material table with
-	 * `materialCount` entries, i.e. smaller than `materialCount`. */
-	virtual bool allMaterialIdsValid(std::size_t materialCount) const = 0;
+	Point3f position;
+	Color color;
+	float intensity;
 };
 
-class AreaLight : public Light
+/* A direction towards a light, picked from a point (Scene::sampleLight). */
+struct LightSample
 {
-private:
-	std::unique_ptr<TriangleMesh> m_shape;
-	Color m_emissiveColor;
-
-public:
-	AreaLight(std::unique_ptr<TriangleMesh> shape, const Color &emissiveColor);
-
-	Color sampleEmission(const Scene &scene, const Point3f &surfacePoint,
-						 const Normal3f &surfaceNormal, float &pdf, Ray &lightRay) const override;
-
-	/* Emits towards the side its triangles' winding normals face, like sampleEmission: a ray that
-	 * hits the other side gets the surface but no emission. */
-	std::optional<Intersection> intersect(const Ray &ray) const override;
-
-	bool isDelta() const override;
-
-	float pdfSolidAngle(const Point3f &from, const Point3f &point,
-						const Normal3f &normal) const override;
-
-	bool allMaterialIdsValid(std::size_t materialCount) const override;
+	Ray ray;			  // from the point towards the light
+	Color emission;		  // the light arriving along it; black if blocked or from the back
+	float pdf = 0.f;	  // per unit solid angle (1 for a point light); includes choosing the light
+	bool isDelta = false; // a point light: a bounce can never hit it
 };
 
-class PointLight : public Light
+/* All the emitting triangles of a scene, sampled as one light: a triangle is picked with a
+ * probability proportional to its area and then a point on it, so every point of the emitting
+ * surface is equally likely. A triangle emits only on the side its normal faces. */
+class AreaLights
 {
 private:
-	Point3f m_point;
-	Color m_emissiveColor;
-	float m_intensity;
+	std::vector<Triangle> m_triangles;
+	std::vector<Color> m_emission;		 // per triangle
+	std::vector<float> m_cumulativeArea; // m_cumulativeArea[i]: areas of triangles 0..i added up
+	float m_area = 0.f;
 
 public:
-	PointLight(const Point3f &point, const Color &emissiveColor, float intensity);
+	/* A triangle without area is ignored: it has no points to sample. */
+	void add(const Triangle &triangle, const Color &emission);
 
-	Color sampleEmission(const Scene &scene, const Point3f &surfacePoint,
-						 const Normal3f &surfaceNormal, float &pdf, Ray &lightRay) const override;
+	bool empty() const;
 
-	std::optional<Intersection> intersect(const Ray &ray) const override;
+	/* A point of the emitting surface (uses random numbers), with the surface normal and emission
+	 * there. Not to be called when empty(). */
+	Point3f samplePoint(Normal3f &normal, Color &emission) const;
 
-	bool isDelta() const override;
-
-	float pdfSolidAngle(const Point3f &from, const Point3f &point,
-						const Normal3f &normal) const override;
-
-	bool allMaterialIdsValid(std::size_t materialCount) const override;
+	/* The density, per unit solid angle seen from `from`, with which samplePoint picks the
+	 * direction towards `point` on the emitting surface. `normal` is the surface normal there, on
+	 * the side facing `from`. 0 when seen edge-on. */
+	float pdfSolidAngle(const Point3f &from, const Point3f &point, const Normal3f &normal) const;
 };
