@@ -70,6 +70,29 @@ TEST_CASE("scene file: a glossy material with a roughness")
 	CHECK(material.color().g == doctest::Approx(0.7f));
 }
 
+TEST_CASE("scene file: a plastic material with a roughness")
+{
+	LoadedScene loaded = parse(scene(R"(
+		"materials": {"toy": {"type": "plastic", "color": [0.8, 0.1, 0.1], "roughness": 0.15}},
+		"spheres": [{"center": [0, 0, 3], "radius": 1, "material": "toy"}])"));
+	const auto hit = loaded.scene->intersect(Ray(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)));
+	REQUIRE(hit.has_value());
+	const Material &material = loaded.scene->material(hit->material);
+	CHECK(material.type() == Material::Type::Plastic);
+	CHECK(material.roughness() == doctest::Approx(0.15f));
+	CHECK(material.color().r == doctest::Approx(0.8f));
+}
+
+TEST_CASE("scene file: a plastic material needs a roughness above 0 and at most 1")
+{
+	CHECK_THROWS_AS(parse(scene(R"(
+		"materials": {"toy": {"type": "plastic", "color": [0.8, 0.1, 0.1]}})")),
+					std::runtime_error);
+	CHECK_THROWS_AS(parse(scene(R"(
+		"materials": {"toy": {"type": "plastic", "color": [0.8, 0.1, 0.1], "roughness": 0}})")),
+					std::runtime_error);
+}
+
 TEST_CASE("scene file: a sphere and a triangle mesh, with materials by name")
 {
 	LoadedScene loaded = parse(scene(R"(
@@ -397,6 +420,32 @@ TEST_CASE("scene file: the glossy Cornell scene has glossy objects and renders f
 		const auto hit = loaded.scene->intersect(Ray(eye, target - eye));
 		REQUIRE(hit.has_value());
 		CHECK(loaded.scene->material(hit->material).type() == Material::Type::Glossy);
+	}
+
+	Renderer renderer(loaded.camera.makeCamera(24, 24), std::move(loaded.scene));
+	renderer.render(4);
+	for (unsigned y = 0; y < 24; ++y)
+	{
+		for (unsigned x = 0; x < 24; ++x)
+		{
+			const Color &c = renderer.image().at(x, y);
+			CHECK(std::isfinite(c.r + c.g + c.b));
+			CHECK(c.r >= 0.f);
+		}
+	}
+}
+
+TEST_CASE("scene file: the plastic Cornell scene has plastic objects and renders finite values")
+{
+	LoadedScene loaded = loadSceneFile(std::string(PT_SCENES_DIR) + "/cornell-plastic.json");
+	const Point3f eye(278.f, 273.f, -800.f);
+	// Aimed at the teapot body and at the centres of the two spheres.
+	for (const Point3f &target :
+		 {Point3f(278.f, 60.f, 330.f), Point3f(100.f, 55.f, 140.f), Point3f(450.f, 55.f, 140.f)})
+	{
+		const auto hit = loaded.scene->intersect(Ray(eye, target - eye));
+		REQUIRE(hit.has_value());
+		CHECK(loaded.scene->material(hit->material).type() == Material::Type::Plastic);
 	}
 
 	Renderer renderer(loaded.camera.makeCamera(24, 24), std::move(loaded.scene));

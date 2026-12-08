@@ -9,7 +9,8 @@ using MaterialId = std::uint32_t;
  *
  * A surface is of one type. Diffuse scatters light equally in all directions (matt paint, chalk).
  * Mirror reflects it in the one mirror direction. Glossy is a rough metal: a blurred reflection
- * (brushed metal, a polished but not perfect surface). */
+ * (brushed metal, a polished but not perfect surface). Plastic is a diffuse base under a glossy
+ * coat (a billiard ball, a toy). */
 class Material
 {
 public:
@@ -17,7 +18,8 @@ public:
 	{
 		Diffuse,
 		Mirror,
-		Glossy
+		Glossy,
+		Plastic
 	};
 
 private:
@@ -42,6 +44,12 @@ public:
 	 * small is a sharp reflection, 1 is very blurred. Throws std::invalid_argument otherwise;
 	 * use mirror() for a perfect mirror. */
 	static Material glossy(const Color &reflectance, float roughness);
+
+	/* A coated diffuse surface: a diffuse base of colour `albedo` under a clear glossy coat that
+	 * reflects 4% of the light when looking straight at it and more at grazing angles (an index of
+	 * refraction of 1.5). The coat's highlight is white, not tinted by `albedo`. `roughness` is of
+	 * the coat, in (0, 1], as for glossy(). Throws std::invalid_argument otherwise. */
+	static Material plastic(const Color &albedo, float roughness);
 
 	Type type() const;
 

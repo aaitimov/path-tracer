@@ -327,3 +327,212 @@ TEST_CASE("glossy: sampling never gives NaN or an unbounded weight, even at extr
 		}
 	}
 }
+
+// ---- Plastic: a coloured diffuse base under a white glossy coat.
+
+namespace
+{
+// The albedo (share of the light reflected) of a material for light leaving along `wo`, by
+// integrating f * cos over uniformly random directions of the upper hemisphere. It does not use
+// the sampler, so it can be compared with the sampler's own estimate.
+double albedoByIntegration(const Material &material, const Vec3f &wo, const Vec3f &normal, int n)
+{
+	std::mt19937 gen(21);
+	std::uniform_real_distribution<float> unit(0.f, 1.f);
+	double sum = 0.0;
+	for (int i = 0; i < n; ++i)
+	{
+		const float cosT = unit(gen);
+		const float sinT = std::sqrt(1.f - cosT * cosT);
+		const float phi = unit(gen) * 6.2831853f;
+		const Vec3f wi(sinT * std::cos(phi), cosT, sinT * std::sin(phi));
+		sum += evalBrdf(material, wi, wo, normal).g * cosT;
+	}
+	return sum * 6.2831853 / n;
+}
+} // namespace
+
+TEST_CASE("plastic: the roughness must be above 0 and at most 1")
+{
+	CHECK_NOTHROW(Material::plastic(Color(1.f, 0.f, 0.f), 0.2f));
+	CHECK_NOTHROW(Material::plastic(Color(1.f, 0.f, 0.f), 1.f));
+	CHECK_THROWS_AS(Material::plastic(Color(1.f, 0.f, 0.f), 0.f), std::invalid_argument);
+	CHECK_THROWS_AS(Material::plastic(Color(1.f, 0.f, 0.f), 1.5f), std::invalid_argument);
+	CHECK_THROWS_AS(Material::plastic(Color(1.f, 0.f, 0.f), std::nanf("")), std::invalid_argument);
+	CHECK(Material::plastic(Color(1.f, 0.f, 0.f), 0.3f).type() == Material::Type::Plastic);
+	CHECK(Material::plastic(Color(1.f, 0.f, 0.f), 0.3f).roughness() == doctest::Approx(0.3f));
+	CHECK_FALSE(isDelta(Material::plastic(Color(1.f, 0.f, 0.f), 0.3f)));
+}
+
+TEST_CASE("plastic: the pdf is a density that matches the sampler")
+{
+	// Same check as for glossy: the share of samples above the surface equals the integral of the
+	// pdf. For plastic the diffuse half always lands above the surface, so the integral is close
+	// to 1 but not above it.
+	const Vec3f normal(0.f, 1.f, 0.f);
+	for (float theta : {0.1f, 0.7f, 1.3f})
+	{
+		const Vec3f wo = normalize(Vec3f(std::sin(theta), std::cos(theta), 0.f));
+		for (float roughness : {0.3f, 1.f})
+		{
+			const Material material = Material::plastic(Color(0.8f, 0.2f, 0.2f), roughness);
+			std::mt19937 gen(11);
+			std::uniform_real_distribution<float> unit(0.f, 1.f);
+			const int n = 300000;
+			int valid = 0;
+			double integral = 0.0;
+			for (int i = 0; i < n; ++i)
+			{
+				const BrdfSample s = sampleBrdf(material, wo, normal, unit(gen), unit(gen));
+				valid += !s.f.isBlack();
+				const float cosT = unit(gen);
+				const float sinT = std::sqrt(1.f - cosT * cosT);
+				const float phi = unit(gen) * 6.2831853f;
+				const Vec3f wi(sinT * std::cos(phi), cosT, sinT * std::sin(phi));
+				integral += pdfBrdf(material, wi, wo, normal);
+			}
+			integral *= 6.2831853 / n;
+			CAPTURE(theta);
+			CAPTURE(roughness);
+			CHECK(static_cast<double>(valid) / n == doctest::Approx(integral).epsilon(0.02));
+			CHECK(integral <= 1.01);
+			CHECK(integral > 0.7);
+		}
+	}
+}
+
+TEST_CASE("plastic: the BRDF is reciprocal, and zero below the surface")
+{
+	const Vec3f normal = normalize(Vec3f(0.1f, 1.f, -0.2f));
+	std::mt19937 gen(3);
+	std::uniform_real_distribution<float> signedUnit(-1.f, 1.f);
+	const Material material = Material::plastic(Color(0.9f, 0.6f, 0.3f), 0.4f);
+	int checked = 0;
+	for (int i = 0; i < 2000; ++i)
+	{
+		const Vec3f a = normalize(Vec3f(signedUnit(gen), signedUnit(gen), signedUnit(gen)));
+		const Vec3f b = normalize(Vec3f(signedUnit(gen), signedUnit(gen), signedUnit(gen)));
+		const Color ab = evalBrdf(material, a, b, normal);
+		const Color ba = evalBrdf(material, b, a, normal);
+		CHECK(ab.r == doctest::Approx(ba.r).epsilon(1e-3));
+		CHECK(ab.g == doctest::Approx(ba.g).epsilon(1e-3));
+		checked += !ab.isBlack();
+		if (dot(a, normal) <= 0.f || dot(b, normal) <= 0.f)
+		{
+			CHECK(ab.isBlack());
+			CHECK(pdfBrdf(material, a, b, normal) == 0.f);
+		}
+	}
+	CHECK(checked > 100);
+}
+
+TEST_CASE("plastic: a surface never reflects more light than arrives")
+{
+	// A white plastic is the worst case: the albedo, from the sampler's weights and from direct
+	// integration of the BRDF (which must agree), stays at or below 1 for every angle and
+	// roughness.
+	const Vec3f normal(0.f, 1.f, 0.f);
+	for (float theta : {0.f, 0.8f, 1.4f})
+	{
+		const Vec3f wo = normalize(Vec3f(std::sin(theta), std::cos(theta), 0.f));
+		for (float roughness : {0.1f, 0.4f, 1.f})
+		{
+			const Material material = Material::plastic(Color(1.f, 1.f, 1.f), roughness);
+			std::mt19937 gen(5);
+			std::uniform_real_distribution<float> unit(0.f, 1.f);
+			double sum = 0.0;
+			const int n = 200000;
+			for (int i = 0; i < n; ++i)
+			{
+				const BrdfSample s = sampleBrdf(material, wo, normal, unit(gen), unit(gen));
+				sum += s.f.g * absDot(normal, s.direction) / s.pdf;
+			}
+			const double albedo = sum / n;
+			CAPTURE(theta);
+			CAPTURE(roughness);
+			CHECK(albedo <= 1.001);
+			// Not much energy is lost: the worst case (rough coat, grazing light) keeps about 0.56,
+			// where the simple split gives the diffuse lobe less than it could and a rough coat
+			// loses energy to single scattering.
+			CHECK(albedo > 0.5);
+			if (roughness >= 0.4f)
+			{
+				// A broad lobe is easy to integrate by uniform sampling.
+				CHECK(albedo == doctest::Approx(albedoByIntegration(material, wo, normal, 400000))
+									.epsilon(0.03));
+			}
+		}
+	}
+}
+
+TEST_CASE("plastic: the highlight is white and the base carries the colour")
+{
+	const Vec3f normal(0.f, 1.f, 0.f);
+	const Material red = Material::plastic(Color(0.8f, 0.1f, 0.1f), 0.2f);
+	const Material black = Material::plastic(Color(0.f, 0.f, 0.f), 0.2f);
+	// Mirror configuration: the coat's highlight is at its peak.
+	const Vec3f wo = normalize(Vec3f(0.5f, 1.f, 0.f));
+	const Vec3f mirrorIn = normalize(Vec3f(-0.5f, 1.f, 0.f));
+	const Color coat = evalBrdf(black, mirrorIn, wo, normal);
+	CHECK(coat.r > 1.f); // a sharp, bright peak
+	CHECK(coat.r == doctest::Approx(coat.g).epsilon(1e-4));
+	CHECK(coat.r == doctest::Approx(coat.b).epsilon(1e-4));
+	// Away from the highlight the base shows: red, with the coat adding nothing noticeable.
+	const Vec3f away = normalize(Vec3f(0.6f, 1.f, 0.7f));
+	const Color base = evalBrdf(red, away, wo, normal);
+	CHECK(base.r > 5.f * base.g);
+	CHECK(base.g == doctest::Approx(base.b).epsilon(1e-3));
+	// The highlight of the red plastic is the coat plus the dim red base: still nearly grey, not
+	// red.
+	const Color peak = evalBrdf(red, mirrorIn, wo, normal);
+	CHECK(peak.g > 0.9f * coat.g);
+	CHECK(peak.r < 1.1f * peak.g);
+}
+
+TEST_CASE("plastic: the coat takes more of the light at grazing angles")
+{
+	const Vec3f normal(0.f, 1.f, 0.f);
+	const Material white = Material::plastic(Color(1.f, 1.f, 1.f), 0.3f);
+	const Material black = Material::plastic(Color(0.f, 0.f, 0.f), 0.3f);
+	const auto diffusePart = [&](const Vec3f &wi, const Vec3f &wo) {
+		return evalBrdf(white, wi, wo, normal).g - evalBrdf(black, wi, wo, normal).g;
+	};
+	const float full = 1.f / 3.14159265f;
+	// Straight on, the coat reflects 4% going in and going out: the base keeps about 92%.
+	const Vec3f up(0.f, 1.f, 0.f);
+	CHECK(diffusePart(up, up) == doctest::Approx(full * 0.96f * 0.96f).epsilon(0.01));
+	// At a grazing angle the coat reflects most of the light and the base gets little.
+	const Vec3f grazing = normalize(Vec3f(30.f, 1.f, 0.f));
+	CHECK(diffusePart(up, grazing) < 0.5f * diffusePart(up, up));
+}
+
+TEST_CASE("plastic: sampling never gives NaN or an unbounded weight, even at extremes")
+{
+	const Vec3f normal(0.f, 1.f, 0.f);
+	const float belowOne = std::nextafter(1.f, 0.f);
+	for (float roughness : {0.02f, 0.5f, 1.f})
+	{
+		const Material material = Material::plastic(Color(1.f, 0.8f, 0.6f), roughness);
+		for (const Vec3f &wo :
+			 {normal, normalize(Vec3f(1.f, 0.01f, 0.f)), normalize(Vec3f(1.f, 1.f, 1.f))})
+		{
+			for (float u1 : {0.f, 0.2f, 0.25f, 0.5f, 0.75f, belowOne, 1.f})
+			{
+				for (float u2 : {0.f, 0.3f, 0.99f})
+				{
+					const BrdfSample s = sampleBrdf(material, wo, normal, u1, u2);
+					CAPTURE(roughness);
+					CAPTURE(u1);
+					CAPTURE(u2);
+					CHECK(std::isfinite(s.pdf));
+					CHECK(s.pdf > 0.f);
+					const float weight = s.f.r * absDot(normal, s.direction) / s.pdf;
+					CHECK(std::isfinite(weight));
+					// Each lobe is picked at least a quarter of the time, so a weight is at most
+					// four times the largest weight of a single lobe.
+					CHECK(weight <= 4.f);
+				}
+			}
+		}
+	}
+}

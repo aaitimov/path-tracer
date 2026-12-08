@@ -106,18 +106,19 @@ Material readMaterial(const json &value, const std::string &where)
 	}
 	const Color color = readColor(member(value, "color", where), where + ".color");
 	const std::string type = typeValue.get<std::string>();
-	if (type == "glossy")
+	if (type == "glossy" || type == "plastic")
 	{
 		const float roughness = readNumber(member(value, "roughness", where), where + ".roughness");
 		if (!(roughness > 0.f && roughness <= 1.f))
 		{
 			fail(where + ".roughness", "must be in (0, 1]; use a mirror for none");
 		}
-		return Material::glossy(color, roughness);
+		return type == "glossy" ? Material::glossy(color, roughness)
+								: Material::plastic(color, roughness);
 	}
 	if (value.contains("roughness"))
 	{
-		fail(where + ".roughness", "only a glossy material has a roughness");
+		fail(where + ".roughness", "only a glossy or plastic material has a roughness");
 	}
 	if (type == "diffuse")
 	{
@@ -127,8 +128,8 @@ Material readMaterial(const json &value, const std::string &where)
 	{
 		return Material::mirror(color);
 	}
-	fail(where + ".type",
-		 "unknown material type \"" + type + "\" (use \"diffuse\", \"mirror\" or \"glossy\")");
+	fail(where + ".type", "unknown material type \"" + type +
+							  "\" (use \"diffuse\", \"mirror\", \"glossy\" or \"plastic\")");
 }
 
 MaterialId lookUpMaterial(const json &name, const MaterialTable &materials,
