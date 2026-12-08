@@ -109,7 +109,7 @@ if(PT_BUILD_VIEWER)
   set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
   FetchContent_MakeAvailable(SDL3)
 
-  add_executable(path-tracer-viewer apps/viewer/main.cpp)
+  add_executable(path-tracer-viewer apps/path-tracer-viewer/main.cpp)
   target_link_libraries(path-tracer-viewer PRIVATE pathtracer_core SDL3::SDL3)
 endif()
 
