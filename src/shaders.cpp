@@ -263,13 +263,14 @@ LightSample sampleLightInScene(const SceneArrays &scene, const Point3f &from, Rn
 	SceneView view = viewOf(scene);
 	LightsView lights = lightsOf(scene);
 	UInt4 key = ShaderLayout::keyOf(rng);
-	const LightSampleData sample = slangSampleLight(&view, &lights, toSlang(from), &key);
-	ShaderLayout::setKey(rng, key);
+	Float3 direction;
+	Float3 emission;
 	LightSample result;
-	result.ray = Ray::withUnitDirection(from, toVector(sample.direction_0));
-	result.emission = toColor(sample.emission_2);
-	result.pdf = sample.pdf_0;
-	result.isDelta = sample.isDelta_0;
+	slangSampleLight(&view, &lights, toSlang(from), &key, &direction, &emission, &result.pdf,
+					 &result.isDelta);
+	ShaderLayout::setKey(rng, key);
+	result.ray = Ray::withUnitDirection(from, toVector(direction));
+	result.emission = toColor(emission);
 	return result;
 }
 

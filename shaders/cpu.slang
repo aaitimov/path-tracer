@@ -3,6 +3,7 @@
 // in the modules: a Metal kernel that imports a module with such exports crashes the Slang compiler
 // (2026.23.1, "Unknown addressspace").
 import brdf;
+import lights;
 import random;
 
 // BRDFs (shaders/brdf.slang).
@@ -118,21 +119,26 @@ export __extern_cpp bool slangRayEntersBox(float3 boxMin, float3 boxMax, float3 
 }
 
 // Lights (shaders/lights.slang).
-import lights;
 
 export __extern_cpp float3 slangSampleTrianglePoint(TriangleData triangle, float u1, float u2)
 {
 	return sampleTrianglePoint(triangle, u1, u2);
 }
 
-export __extern_cpp LightSampleData slangSampleLight(SceneView scene, LightsView lights,
-													 float3 from, inout uint4 key)
+// The sample's fields one by one: the generated C++ names of struct members carry numbers that
+// can change between compiler versions.
+export __extern_cpp void slangSampleLight(SceneView scene, LightsView lights, float3 from,
+										  inout uint4 key, out float3 direction,
+										  out float3 emission, out float pdf, out bool isDelta)
 {
 	Rng rng;
 	rng.key = key;
 	const LightSampleData sample = sampleLight(scene, lights, from, rng);
 	key = rng.key;
-	return sample;
+	direction = sample.direction;
+	emission = sample.emission;
+	pdf = sample.pdf;
+	isDelta = sample.isDelta;
 }
 
 export __extern_cpp float slangLightPdf(LightsView lights, float3 from, float3 point, float3 normal)
