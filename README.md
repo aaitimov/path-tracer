@@ -2,6 +2,10 @@
 
 A small C++17 Monte Carlo path tracer. It renders scenes described in JSON files (four Cornell box scenes are included) to a BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
 
+## Background
+
+This began as my final-year university project in 2016, a Metropolis Light Transport demo, and building it taught me a lot about global illumination and physically based rendering. A couple of years after graduating I picked it up again for fun and started changing the code, then put it down again because of time and the complexity of the project. AI assistance made it possible to pick it up once more: since December 2026 it has been reworked with [Claude Code](https://claude.com/claude-code) into the path tracer described above, in small pull requests that are reviewed before they are merged. The original MLT renderer was hosted on Bitbucket, which appears to have been deleted; the history in this repository starts in November 2018.
+
 ## Build
 
 Requires CMake 3.24+ and a C++17 compiler.
@@ -96,10 +100,6 @@ Planned work (an acceleration structure, more materials and light transport, a G
 ## How it works, and what to read
 
 [docs/techniques.md](docs/techniques.md) lists the techniques used (path tracing, next-event estimation, Russian roulette, BVH with the surface area heuristic, ...) and the planned ones (multiple importance sampling, GGX microfacets), with where each is in the code and the papers and book chapters to read.
-
-## Background
-
-This began as my final-year university project in 2016, a Metropolis Light Transport demo, and building it taught me a lot about global illumination and physically based rendering. A couple of years after graduating I picked it up again for fun and started changing the code, then put it down again because of time and the complexity of the project. AI assistance made it possible to pick it up once more: since December 2026 it has been reworked with [Claude Code](https://claude.com/claude-code) into the path tracer described above, in small pull requests that are reviewed before they are merged. The original MLT renderer was hosted on Bitbucket, which appears to have been deleted; the history in this repository starts in November 2018.
 
 ## Contributing
 
