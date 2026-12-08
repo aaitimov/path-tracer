@@ -139,6 +139,13 @@ add_dependencies(pathtracer_core pt_slang)
 # SYSTEM: warnings from the compiler's headers and generated code are not ours to fix.
 target_include_directories(pathtracer_core SYSTEM PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated ${SLANG_DIR}/include)
 set_source_files_properties(src/shaders.cpp PROPERTIES OBJECT_DEPENDS ${PT_SLANG_GENERATED})
+# The shaders read the scene's C++ arrays in place through their own structs of the same layout.
+# That is type punning, which strict aliasing lets the optimiser assume never happens (across files
+# too, with LTO). Accesses compiled without it are assumed to alias anything, so this one file is
+# enough. MSVC does not use strict aliasing.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+  set_source_files_properties(src/shaders.cpp PROPERTIES COMPILE_OPTIONS -fno-strict-aliasing)
+endif()
 
 # The renderer executable. Programs live in apps/, one folder each; the library is in src/.
 add_executable(path-tracer apps/path-tracer/main.cpp)

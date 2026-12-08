@@ -127,37 +127,47 @@ public bool intersectTriangle(TriangleData triangle, float3 origin, float3 direc
 	return t > 0.0f;
 }
 
-/* The first crossing of the sphere's surface at a distance above tMin, or -1 if there is none. Rays
- * that start inside hit the inner surface. */
-public float intersectSphere(SphereData sphere, float3 origin, float3 direction, float tMin)
+/* The first crossing of the sphere's surface at a distance above tMin, in t. False if there is
+ * none. Rays that start inside hit the inner surface. */
+public bool intersectSphere(SphereData sphere, float3 origin, float3 direction, float tMin,
+							out float t)
 {
+	t = 0.0f;
 	const float3 oc = origin - sphere.center;
 	const float b = dot(oc, direction);
 	const float c = dot(oc, oc) - sphere.radius * sphere.radius;
 	const float discriminant = b * b - c;
 	if (!(discriminant >= 0.0f))
 	{
-		return -1.0f;
+		return false;
 	}
 	const float root = sqrt(discriminant);
-	const float t0 = -b - root;
-	if (t0 > tMin)
+	t = -b - root;
+	if (t > tMin)
 	{
-		return t0;
+		return true;
 	}
-	const float t1 = -b + root;
-	return t1 > tMin ? t1 : -1.0f;
+	t = -b + root;
+	return t > tMin;
 }
 
-/* The slab test: does the ray enter the node's box at a distance in [0, tMax]? A NaN only arises as
- * 0 * infinity, for a ray that is parallel to a slab and starts exactly on one of its faces; such
- * rays are a measure-zero case, and the boxes are padded anyway. */
-bool enters(BvhNode node, float3 origin, float3 invDirection, float tMax)
+/* The slab test: does the ray enter the node's box at a distance in [0, tMax]? `parallel` says that
+ * some component of invDirection is infinite (the ray is parallel to an axis). Then 0 * infinity =
+ * NaN arises for a ray that starts exactly on a face of that slab. Such a ray lies in the slab, so
+ * the slab must not limit it: its interval becomes everything. (min and max would not drop the NaN:
+ * they skip it and take the other bound.) Other rays skip that masking, which costs about 10%. */
+public bool enters(BvhNode node, float3 origin, float3 invDirection, float tMax, bool parallel)
 {
 	const float3 t1 = (node.boxMin - origin) * invDirection;
 	const float3 t2 = (node.boxMax - origin) * invDirection;
-	const float3 near = min(t1, t2);
-	const float3 far = max(t1, t2);
+	float3 near = min(t1, t2);
+	float3 far = max(t1, t2);
+	if (parallel)
+	{
+		const bool3 valid = and(t1 == t1, t2 == t2);
+		near = select(valid, near, float3(-1.#INF));
+		far = select(valid, far, float3(1.#INF));
+	}
 	const float tNear = max(max(0.0f, near.x), max(near.y, near.z));
 	const float tFar = min(min(tMax, far.x), min(far.y, far.z));
 	return tNear <= tFar;
@@ -182,6 +192,7 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 		return kNoPrimitive;
 	}
 	const float3 invDirection = 1.0f / direction;
+	const bool parallel = any(isinf(invDirection));
 	uint best = kNoPrimitive;
 	bool bestEmits = false;
 	uint stack[64];
@@ -190,7 +201,7 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 	while (true)
 	{
 		const BvhNode node = scene.nodes[current];
-		if (enters(node, origin, invDirection, tMax))
+		if (enters(node, origin, invDirection, tMax, parallel))
 		{
 			const uint count = node.countAndAxis & 0xffffu;
 			if (count > 0u)
@@ -198,7 +209,7 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 				for (uint i = 0u; i < count; ++i)
 				{
 					const uint index = scene.order[node.offset + i];
-					float t = -1.0f;
+					float t = 0.0f;
 					uint material = 0u;
 					if (index < scene.triangleCount)
 					{
@@ -212,7 +223,10 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 					else
 					{
 						const SphereData sphere = scene.spheres[index - scene.triangleCount];
-						t = intersectSphere(sphere, origin, direction, anyHit ? tMin : 0.0f);
+						if (!intersectSphere(sphere, origin, direction, anyHit ? tMin : 0.0f, t))
+						{
+							continue;
+						}
 						material = sphere.material;
 					}
 					if (anyHit)
@@ -312,9 +326,15 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	{
 		return noHit();
 	}
-	SurfaceHit hit = index < scene.triangleCount
-						 ? triangleHit(scene.triangles[index], direction, t)
-						 : sphereHit(scene.spheres[index - scene.triangleCount], origin, direction, t);
+	SurfaceHit hit;
+	if (index < scene.triangleCount)
+	{
+		hit = triangleHit(scene.triangles[index], direction, t);
+	}
+	else
+	{
+		hit = sphereHit(scene.spheres[index - scene.triangleCount], origin, direction, t);
+	}
 	// Only the side the winding normal faces emits.
 	if (hit.frontFace)
 	{

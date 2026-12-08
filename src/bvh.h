@@ -57,16 +57,28 @@ public:
 		Point3f boxMin;
 		std::uint32_t offset;
 		Point3f boxMax;
-		std::uint16_t count;
-		std::uint16_t axis; // the axis an inner node was split on
+		// The count in the low 16 bits, the axis an inner node was split on above them. One number,
+		// so that the shader reads it the same way whatever the byte order.
+		std::uint32_t countAndAxis;
+
+		std::uint32_t count() const
+		{
+			return countAndAxis & 0xFFFFu;
+		}
+
+		std::uint32_t axis() const
+		{
+			return countAndAxis >> 16;
+		}
 	};
 
 private:
 	std::vector<Node> m_nodes;
 	std::vector<std::uint32_t> m_order; // primitive indices, grouped by leaf
+	int m_depth = 0; // levels of nodes below the root at the deepest leaf, plus 1
 
 	struct BuildItem;
-	void build(std::vector<BuildItem> &items, std::size_t begin, std::size_t end);
+	void build(std::vector<BuildItem> &items, std::size_t begin, std::size_t end, int depth);
 
 public:
 	Bvh() = default;
@@ -84,6 +96,12 @@ public:
 	const std::vector<std::uint32_t> &order() const
 	{
 		return m_order;
+	}
+
+	/* The number of nodes on the longest path from the root to a leaf (0 for an empty tree). */
+	int depth() const
+	{
+		return m_depth;
 	}
 
 	std::size_t nodeCount() const

@@ -1,7 +1,7 @@
 // How surfaces reflect light, per material type, written once in Slang. The build generates C++
-// from this file for the CPU renderer (src/shaders.cpp wraps it); the same source is meant to run on
-// a GPU. The interface and its conventions are documented in src/brdf.h: wo and wi are unit vectors
-// away from the surface, and `normal` is the unit normal on the side the ray arrived from.
+// from this file for the CPU renderer (src/shaders.cpp wraps it); the same source is meant to run
+// on a GPU. The interface and its conventions are documented in src/brdf.h: wo and wi are unit
+// vectors away from the surface, and `normal` is the unit normal on the side the ray arrived from.
 
 // Must match Material::Type in src/material.h (checked in src/shaders.cpp).
 static const uint kDiffuse = 0u;

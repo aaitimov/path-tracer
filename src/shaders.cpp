@@ -140,8 +140,7 @@ struct ShaderLayout
 
 	static_assert(sizeof(Bvh::Node) == sizeof(BvhNode) && sizeof(Bvh::Node) == 32);
 	static_assert(offsetof(Bvh::Node, boxMin) == 0 && offsetof(Bvh::Node, offset) == 12);
-	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, count) == 28);
-	static_assert(offsetof(Bvh::Node, axis) == 30, "countAndAxis: count in the low 16 bits");
+	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, countAndAxis) == 28);
 };
 
 namespace
@@ -215,4 +214,10 @@ bool occludedInScene(const SceneArrays &scene, const Ray &ray, float tMin, float
 {
 	SceneView view = viewOf(scene);
 	return slangOccluded(&view, toSlang(ray.origin), toSlang(ray.direction), tMin, tMax);
+}
+
+bool rayEntersBox(const Aabb &box, const Ray &ray, float tMax)
+{
+	return slangRayEntersBox(toSlang(box.min), toSlang(box.max), toSlang(ray.origin),
+							 toSlang(ray.direction), tMax);
 }

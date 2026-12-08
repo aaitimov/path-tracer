@@ -18,5 +18,9 @@ struct SceneArrays
 /* The nearest hit at a distance above 0. */
 std::optional<Intersection> intersectScene(const SceneArrays &scene, const Ray &ray);
 
+/* The slab test of the BVH traversal: does the ray enter the box at a distance in [0, tMax]?
+ * (Exposed for testing.) */
+bool rayEntersBox(const Aabb &box, const Ray &ray, float tMax);
+
 /* True if some surface is crossed at a distance in (tMin, tMax). */
 bool occludedInScene(const SceneArrays &scene, const Ray &ray, float tMin, float tMax);
