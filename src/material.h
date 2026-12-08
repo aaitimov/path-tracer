@@ -14,7 +14,8 @@ using MaterialId = std::uint32_t;
 class Material
 {
 public:
-	enum class Type : std::uint8_t
+	// NOLINTNEXTLINE(performance-enum-size): the shaders read it as a 32-bit uint (MaterialData).
+	enum class Type : std::uint32_t
 	{
 		Diffuse,
 		Mirror,
@@ -23,10 +24,12 @@ public:
 	};
 
 private:
-	Type m_type;
+	// The layout is MaterialData in shaders/scene.slang (checked in src/shaders.cpp).
+	friend struct ShaderLayout;
 	Color m_color;
-	float m_roughness;
+	Type m_type;
 	Color m_emission; // black unless set with emitting()
+	float m_roughness;
 
 	Material(Type type, const Color &color, float roughness);
 

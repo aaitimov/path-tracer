@@ -44,28 +44,41 @@ struct Aabb
  * primitives are split where the expected cost of tracing a ray through the two halves is lowest.
  * A ray that misses a node's box skips everything below it.
  *
- * The tree knows nothing about what the primitives are. Traversal hands the index of each
- * candidate primitive (one whose leaf box the ray enters) to a callback, which does the real
- * intersection test. */
+ * The tree knows nothing about what the primitives are; the traversal, with the real intersection
+ * tests, is in shaders/scene.slang. */
 class Bvh
 {
-private:
-	// 32 bytes. An inner node has its left child right after it (index + 1) and `offset` is the
-	// index of the right child. A leaf has `count` > 0 primitives, starting at `offset` in
-	// m_order.
+public:
+	/* 32 bytes, the layout of BvhNode in shaders/scene.slang (checked in src/shaders.cpp). An inner
+	 * node has its left child right after it (index + 1) and `offset` is the index of the right
+	 * child. A leaf has `count` > 0 primitives, starting at `offset` in order(). */
 	struct Node
 	{
-		Aabb box;
+		Point3f boxMin;
 		std::uint32_t offset;
-		std::uint16_t count;
-		std::uint16_t axis; // the axis an inner node was split on
+		Point3f boxMax;
+		// The count in the low 16 bits, the axis an inner node was split on above them. One number,
+		// so that the shader reads it the same way whatever the byte order.
+		std::uint32_t countAndAxis;
+
+		std::uint32_t count() const
+		{
+			return countAndAxis & 0xFFFFu;
+		}
+
+		std::uint32_t axis() const
+		{
+			return countAndAxis >> 16;
+		}
 	};
 
+private:
 	std::vector<Node> m_nodes;
 	std::vector<std::uint32_t> m_order; // primitive indices, grouped by leaf
+	int m_depth = 0; // levels of nodes below the root at the deepest leaf, plus 1
 
 	struct BuildItem;
-	void build(std::vector<BuildItem> &items, std::size_t begin, std::size_t end);
+	void build(std::vector<BuildItem> &items, std::size_t begin, std::size_t end, int depth);
 
 public:
 	Bvh() = default;
@@ -74,83 +87,25 @@ public:
 	 * intersection test has. */
 	explicit Bvh(const std::vector<Aabb> &bounds);
 
+	/* The tree as flat arrays, which the ray queries in shaders/scene.slang walk. */
+	const std::vector<Node> &nodes() const
+	{
+		return m_nodes;
+	}
+
+	const std::vector<std::uint32_t> &order() const
+	{
+		return m_order;
+	}
+
+	/* The number of nodes on the longest path from the root to a leaf (0 for an empty tree). */
+	int depth() const
+	{
+		return m_depth;
+	}
+
 	std::size_t nodeCount() const
 	{
 		return m_nodes.size();
-	}
-
-	/* Visits the primitives whose leaf box the ray enters at a distance in [0, tMax], nearest
-	 * boxes first. `visit(primitive, tMax)` returns true to stop the traversal (for shadow rays)
-	 * and may lower `tMax` to the distance of the hit it found, which prunes everything farther
-	 * away. Primitives are not visited in index order; a caller that needs the lowest index among
-	 * equally distant hits has to compare indices itself. */
-	template <class Visit> void traverse(const Ray &ray, float tMax, Visit &&visit) const
-	{
-		if (m_nodes.empty())
-		{
-			return;
-		}
-		const Vec3f invDirection = 1.f / ray.direction;
-		const bool negative[3] = {invDirection.x < 0.f, invDirection.y < 0.f, invDirection.z < 0.f};
-
-		std::uint32_t stack[64];
-		int top = 0;
-		std::uint32_t current = 0;
-		while (true)
-		{
-			const Node &node = m_nodes[current];
-			if (enters(node.box, ray, invDirection, tMax))
-			{
-				if (node.count > 0)
-				{
-					for (std::uint32_t i = 0; i < node.count; ++i)
-					{
-						if (visit(m_order[node.offset + i], tMax))
-						{
-							return;
-						}
-					}
-				}
-				else
-				{
-					// Look at the child on the ray's side of the split first: a hit there lowers
-					// tMax and often lets the far child be skipped.
-					if (negative[node.axis])
-					{
-						stack[top++] = current + 1;
-						current = node.offset;
-					}
-					else
-					{
-						stack[top++] = node.offset;
-						++current;
-					}
-					continue;
-				}
-			}
-			if (top == 0)
-			{
-				return;
-			}
-			current = stack[--top];
-		}
-	}
-
-private:
-	/* The slab test. A NaN only arises as 0 * infinity, for a ray that is parallel to a slab and
-	 * starts exactly on one of its faces. std::min and std::max then drop that slab's bound.
-	 * Such rays are a measure-zero case, and the boxes are padded anyway. */
-	static bool enters(const Aabb &box, const Ray &ray, const Vec3f &invDirection, float tMax)
-	{
-		float tNear = 0.f;
-		float tFar = tMax;
-		for (int axis = 0; axis < 3; ++axis)
-		{
-			const float t1 = (box.min[axis] - ray.origin[axis]) * invDirection[axis];
-			const float t2 = (box.max[axis] - ray.origin[axis]) * invDirection[axis];
-			tNear = std::max(tNear, std::min(t1, t2));
-			tFar = std::min(tFar, std::max(t1, t2));
-		}
-		return tNear <= tFar;
 	}
 };

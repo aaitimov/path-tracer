@@ -2,7 +2,7 @@
 #include <stdexcept>
 
 Material::Material(Type type, const Color &color, float roughness)
-	: m_type(type), m_color(color), m_roughness(roughness)
+	: m_color(color), m_type(type), m_roughness(roughness)
 {
 }
 

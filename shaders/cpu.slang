@@ -33,3 +33,54 @@ export __extern_cpp uint slangNextIndex(inout uint4 key, uint count)
 	key = rng.key;
 	return value;
 }
+
+// Ray queries (shaders/scene.slang). Structs are passed to C++ as pointers.
+import scene;
+
+export __extern_cpp SurfaceHit slangHitTriangle(TriangleData triangle, float3 origin,
+												float3 direction)
+{
+	float t;
+	return intersectTriangle(triangle, origin, direction, t) ? triangleHit(triangle, direction, t)
+															 : noHit();
+}
+
+export __extern_cpp SurfaceHit slangHitSphere(SphereData sphere, float3 origin, float3 direction)
+{
+	float t;
+	if (!intersectSphere(sphere, origin, direction, 0.0f, t))
+	{
+		return noHit();
+	}
+	return sphereHit(sphere, origin, direction, t);
+}
+
+export __extern_cpp bool slangSphereOccludes(SphereData sphere, float3 origin, float3 direction,
+											  float tMin, float tMax)
+{
+	float t;
+	return intersectSphere(sphere, origin, direction, tMin, t) && t < tMax;
+}
+
+export __extern_cpp SurfaceHit slangIntersectScene(SceneView scene, float3 origin, float3 direction)
+{
+	return intersectScene(scene, origin, direction);
+}
+
+export __extern_cpp bool slangOccluded(SceneView scene, float3 origin, float3 direction, float tMin,
+									   float tMax)
+{
+	return occluded(scene, origin, direction, tMin, tMax);
+}
+
+export __extern_cpp bool slangRayEntersBox(float3 boxMin, float3 boxMax, float3 origin,
+										   float3 direction, float tMax)
+{
+	BvhNode node;
+	node.boxMin = boxMin;
+	node.boxMax = boxMax;
+	node.offset = 0u;
+	node.countAndAxis = 0u;
+	const float3 invDirection = 1.0f / direction;
+	return enters(node, origin, invDirection, tMax, any(isinf(invDirection)));
+}

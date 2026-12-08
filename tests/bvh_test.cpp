@@ -1,4 +1,6 @@
 #include <doctest/doctest.h>
+#include <algorithm>
+#include <cmath>
 #include <limits>
 #include <optional>
 #include <random>
@@ -7,6 +9,7 @@
 #include "objects.h"
 #include "test_random.h"
 #include "scene.h"
+#include "shaders.h"
 #include <thread>
 
 namespace
@@ -349,4 +352,46 @@ TEST_CASE("bvh: of equally distant hits the mesh added first wins")
 		scene.addMesh(builder);
 	}
 	CHECK(scene.intersect(Ray(Point3f(0, 5, 0), Vec3f(0, -1, 0)))->material == 0);
+}
+
+TEST_CASE("bvh: a ray along a box face, starting exactly on it, enters the box")
+{
+	// The slab of the axis the ray is parallel to gives 0 * infinity = NaN. The ray lies in the
+	// face, which is part of the box, so that slab must not reject it.
+	Aabb box;
+	box.grow(Point3f(0.f, 0.f, 0.f));
+	box.grow(Point3f(1.f, 1.f, 1.f));
+	CHECK(rayEntersBox(box, Ray(Point3f(0.f, 2.f, 0.5f), Vec3f(0.f, -1.f, 0.f)), 10.f));
+	CHECK(rayEntersBox(box, Ray(Point3f(1.f, 2.f, 0.5f), Vec3f(0.f, -1.f, 0.f)), 10.f));
+	CHECK(rayEntersBox(box, Ray(Point3f(0.f, 2.f, 1.f), Vec3f(0.f, -1.f, 0.f)), 10.f));
+	// Beside the box it still misses, and in front of it within tMax only.
+	CHECK_FALSE(rayEntersBox(box, Ray(Point3f(-0.1f, 2.f, 0.5f), Vec3f(0.f, -1.f, 0.f)), 10.f));
+	CHECK_FALSE(rayEntersBox(box, Ray(Point3f(0.5f, 2.f, 0.5f), Vec3f(0.f, -1.f, 0.f)), 0.5f));
+}
+
+TEST_CASE("bvh: the tree is never deeper than the traversal's stack")
+{
+	// Boxes spaced exponentially along one axis: the SAH splits off one at a time, so without a
+	// limit the tree is as deep as there are boxes. The traversal keeps at most 64 nodes to visit.
+	std::vector<Aabb> boxes;
+	for (int i = 0; i < 300; ++i)
+	{
+		Aabb box;
+		const float x = std::pow(1.2f, static_cast<float>(i));
+		box.grow(Point3f(x, 0.f, 0.f));
+		box.grow(Point3f(x * 1.01f, 1.f, 1.f));
+		boxes.push_back(box);
+	}
+	const Bvh bvh(boxes);
+	CHECK(bvh.depth() <= 64);
+	// Every box is still in some leaf.
+	std::vector<int> seen(boxes.size(), 0);
+	for (const Bvh::Node &node : bvh.nodes())
+	{
+		for (std::uint32_t i = 0; i < node.count(); ++i)
+		{
+			++seen[bvh.order()[node.offset + i]];
+		}
+	}
+	CHECK(std::count(seen.begin(), seen.end(), 1) == static_cast<long>(boxes.size()));
 }

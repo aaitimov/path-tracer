@@ -4,6 +4,11 @@
 namespace
 {
 constexpr std::size_t kMaxLeafSize = 4;
+// Below this depth the tree is not split by cost any more: a node becomes a leaf, or, if it holds
+// more primitives than a leaf can (65535), is halved, which takes at most 16 more levels for any
+// 32-bit count. The traversal in shaders/scene.slang keeps at most 64 nodes to visit, one per
+// level. No real scene comes close (the most skewed one tried was 37 deep).
+constexpr int kMaxSplitDepth = 48;
 constexpr int kBinCount = 16;
 // What visiting an inner node costs relative to a ray-primitive test, for the SAH. Only the ratio
 // matters. Measured with one tree over the whole scene: at 0.5 the tree split too eagerly and some
@@ -31,7 +36,7 @@ Bvh::Bvh(const std::vector<Aabb> &bounds)
 		items.push_back({bounds[i], bounds[i].centroid(), static_cast<std::uint32_t>(i)});
 	}
 	m_nodes.reserve(2 * bounds.size());
-	build(items, 0, items.size());
+	build(items, 0, items.size(), 1);
 	m_order.reserve(items.size());
 	for (const BuildItem &item : items)
 	{
@@ -42,8 +47,9 @@ Bvh::Bvh(const std::vector<Aabb> &bounds)
 // Builds the subtree for items[begin, end) and appends its nodes to m_nodes (the node for this
 // range first, then its left subtree, then its right subtree). Reorders the range so that each leaf
 // covers a contiguous run of it.
-void Bvh::build(std::vector<BuildItem> &items, std::size_t begin, std::size_t end)
+void Bvh::build(std::vector<BuildItem> &items, std::size_t begin, std::size_t end, int depth)
 {
+	m_depth = std::max(m_depth, depth);
 	const std::size_t nodeIndex = m_nodes.size();
 	m_nodes.emplace_back();
 
@@ -60,10 +66,10 @@ void Bvh::build(std::vector<BuildItem> &items, std::size_t begin, std::size_t en
 	// groups are split first.
 	auto makeLeaf = [&]() {
 		Node &node = m_nodes[nodeIndex];
-		node.box = box;
+		node.boxMin = box.min;
+		node.boxMax = box.max;
 		node.offset = static_cast<std::uint32_t>(begin);
-		node.count = static_cast<std::uint16_t>(count);
-		node.axis = 0;
+		node.countAndAxis = static_cast<std::uint32_t>(count);
 	};
 
 	// The split axis is the one the centroids spread over most.
@@ -78,20 +84,20 @@ void Bvh::build(std::vector<BuildItem> &items, std::size_t begin, std::size_t en
 		axis = 2;
 	}
 
-	// All centroids in one place: no split can separate them.
-	if (count == 1 || !(extent[axis] > 0.f))
+	// All centroids in one place: no split can separate them. Or the tree is deep enough.
+	if (count == 1 || !(extent[axis] > 0.f) || depth >= kMaxSplitDepth)
 	{
 		// A leaf holds at most 65535 primitives; identical-centroid piles are split in halves.
 		if (count > 0xFFFF)
 		{
 			const std::size_t middle = begin + count / 2;
 			Node &node = m_nodes[nodeIndex];
-			node.box = box;
-			node.count = 0;
-			node.axis = 0;
-			build(items, begin, middle);
+			node.boxMin = box.min;
+			node.boxMax = box.max;
+			node.countAndAxis = 0;
+			build(items, begin, middle, depth + 1);
 			m_nodes[nodeIndex].offset = static_cast<std::uint32_t>(m_nodes.size());
-			build(items, middle, end);
+			build(items, middle, end, depth + 1);
 			return;
 		}
 		makeLeaf();
@@ -185,10 +191,10 @@ void Bvh::build(std::vector<BuildItem> &items, std::size_t begin, std::size_t en
 	}
 
 	Node &node = m_nodes[nodeIndex];
-	node.box = box;
-	node.count = 0;
-	node.axis = static_cast<std::uint16_t>(axis);
-	build(items, begin, middle);
+	node.boxMin = box.min;
+	node.boxMax = box.max;
+	node.countAndAxis = static_cast<std::uint32_t>(axis) << 16;
+	build(items, begin, middle, depth + 1);
 	m_nodes[nodeIndex].offset = static_cast<std::uint32_t>(m_nodes.size());
-	build(items, middle, end);
+	build(items, middle, end, depth + 1);
 }

@@ -153,3 +153,12 @@ TEST_CASE("rays leaving a sphere surface never hit the sphere again")
 	}
 	CHECK(tested > 19000);
 }
+
+TEST_CASE("a ray that misses a sphere is not blocked by it, whatever the range")
+{
+	const Sphere s(Vec3f(0.f, 0.f, 5.f), 1.f, 0);
+	const Ray miss(Vec3f(0.f, 0.f, 0.f), Vec3f(1.f, 0.f, 0.f));
+	CHECK_FALSE(s.occluded(miss, -5.f, 10.f));
+	CHECK_FALSE(s.occluded(miss, 1e-3f, 10.f));
+	CHECK_FALSE(s.intersect(miss).has_value());
+}
