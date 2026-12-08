@@ -65,6 +65,48 @@ below, with code. "PBRT" in the lists means this book.
   physical reasoning and avoid these problems. BSDF (BRDF plus transmission, for glass) is a later
   topic. Read: PBRT, the chapter on reflection models.
 
+## Planned: more materials (issue #6)
+
+- **Plastic (a coated diffuse).** A coloured diffuse base under a clear glossy coat. Light that
+  enters the coat bends (refracts), scatters off the base and leaves again. The usual real-time and
+  offline shortcut does not simulate that: it adds a diffuse lobe and a glossy lobe and uses the
+  Fresnel term to share the energy between them (the diffuse part is scaled down by what the
+  coat reflects). Read: Burley, "Physically Based Shading at Disney" (SIGGRAPH course 2012); PBRT,
+  the Fresnel section and the layered BSDF section; Weidlich and Wilkie, "Arbitrarily Layered
+  Micro-Facet Surfaces" (GRAPHITE 2007) for the physically based version.
+- **Glass and other dielectrics.** A *transmissive* material: light bends at the surface (Snell's
+  law), and the Fresnel equations decide how much reflects and how much passes through. Needs a
+  BSDF with a transmission lobe, a way to know when a ray is inside the object, and care with the
+  shading normal. Rough glass uses the microfacet model with refraction. Read: PBRT, the sections
+  on specular reflection and transmission, and on the Fresnel equations; Walter et al. 2007 (the
+  GGX paper listed above covers rough refraction).
+- **Multiple scattering for rough metals.** Gets back the 31% of energy the single-scattering
+  GGX loses. Read: Heitz, Hanika, d'Eon, Dachsbacher, "Multiple-Scattering Microfacet BSDFs with
+  the Smith Model" (SIGGRAPH 2016); Kulla and Conty (above) for a cheaper approximation.
+- **Subsurface scattering (skin, snow, wax, marble).** Light enters the material, scatters inside
+  and leaves somewhere else. Two routes: a BSSRDF that approximates it (Jensen et al., "A
+  Practical Model for Subsurface Light Transport", SIGGRAPH 2001; Christensen and Burley,
+  "Approximate Reflectance Profiles for Efficient Subsurface Scattering", Pixar 2015), or
+  simulating the random walk inside the volume, which is exact but needs volume rendering. Read:
+  PBRT, the chapters on volume scattering and on the BSSRDF; Novak, Georgiev, Hanika, Jarosz,
+  "Monte Carlo Methods for Volumetric Light Transport Simulation" (Eurographics STAR 2018).
+- **A full artist-friendly model.** Burley's "principled" BSDF bundles diffuse, metal, coat,
+  sheen and transmission behind a few sliders. A useful picture of where all of the above ends up.
+
+## Planned: noise and speed (issues #7 and #8)
+
+- **Denoising.** Cleans up a noisy image from few samples per pixel, so the viewer looks usable
+  long before it has converged. Read: Dammertz et al., "Edge-Avoiding A-Trous Wavelet Transform
+  for Fast Global Illumination Filtering" (HPG 2010), simple and classic; Intel Open Image Denoise
+  for a neural one that runs on the CPU.
+- **GPU path tracing.** Read: Aila and Laine, "Understanding the Efficiency of Ray Traversal on
+  GPUs" (HPG 2009); Laine, Karras, Aila, "Megakernels Considered Harmful: Wavefront Path Tracing
+  on GPUs" (HPG 2013).
+- **Other light transport algorithms.** Bidirectional path tracing (Lafortune and Willems, 1993;
+  Veach's thesis, chapter 10) and photon mapping (Jensen, "Realistic Image Synthesis Using Photon
+  Mapping", 2001) handle paths that plain path tracing finds only by luck, such as light focused
+  through glass. They sit alongside MLT below.
+
 ## Geometry and speed
 
 - **Moller-Trumbore ray/triangle intersection.** `Triangle::intersect` in `src/objects.cpp`.
