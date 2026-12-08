@@ -45,7 +45,7 @@ here) comes out mirrored unless one axis is negated.
 
 ## Directions in the BRDF code
 
-(`src/brdf.h`) All directions are unit vectors **pointing away from the surface**:
+(`src/brdf.h`, implemented in `shaders/brdf.slang`) All directions are unit vectors **pointing away from the surface**:
 
 - `wo` is the direction towards where the ray came from (minus the ray direction), `wi` the
   direction towards where the light comes from.

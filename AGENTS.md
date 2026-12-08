@@ -9,7 +9,7 @@ A small C++17 Monte Carlo path tracer. It renders JSON scene files (see `scenes/
 ## Commands
 
 ```sh
-cmake -B build                          # configure (fetches glm, CLI11, nlohmann/json, doctest and SDL3; -DPT_BUILD_VIEWER=OFF skips SDL3)
+cmake -B build                          # configure (fetches glm, CLI11, nlohmann/json, doctest, SDL3 and the Slang compiler; -DPT_BUILD_VIEWER=OFF skips SDL3)
 cmake --build build                     # build
 ctest --test-dir build --output-on-failure   # run tests
 ./build/path-tracer --scene scenes/cornell.json -s 16 -o /tmp/out.bmp   # render; see --help for all options (--seed gives reproducible output)
@@ -24,6 +24,7 @@ Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.
 
 - `src/`: the library. `pathtracer_core` is a static library with all the logic; `cli.cpp` parses options (CLI11); `scene_file.cpp` loads JSON scenes (nlohmann/json, format in `docs/scene-format.md`) and `obj.cpp` parses OBJ meshes. Everything with logic in it (`OrbitCamera`, `ViewController`, `Renderer`) is tested without a window. `--scene PATH` loads a JSON scene (default `scenes/cornell.json`, relative to the working directory; `tests/test_scenes.h` loads the Cornell scenes for the tests).
 - `apps/`: one folder per program, each with a `main.cpp` that holds only the program flow: `apps/path-tracer/` (the command-line renderer) and `apps/path-tracer-viewer/` (the SDL3 window; built by default, `-DPT_BUILD_VIEWER=OFF` leaves it out, docs in `docs/viewer.md`).
+- `shaders/`: code shared by CPU and GPU, in Slang (the BRDFs). The build generates C++ from it into `<build>/generated/`; `src/brdf.cpp` only wraps it. Change BRDFs here, never in the generated file.
 - `tests/`: doctest unit tests, linked against `pathtracer_core`.
 - `.github/workflows/ci.yml`: lint, build + test (Ubuntu, macOS), clang-tidy, and an informational Windows build + test (not required). CI minutes cost money on a private repo and macOS is about 10 times the price of Linux, so push once per change where you can, after running the tests, clang-tidy and pre-commit locally.
 
