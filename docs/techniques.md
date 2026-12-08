@@ -80,9 +80,10 @@ below, with code. "PBRT" in the lists means this book.
   shading normal. Rough glass uses the microfacet model with refraction. Read: PBRT, the sections
   on specular reflection and transmission, and on the Fresnel equations; Walter et al. 2007 (the
   GGX paper listed above covers rough refraction).
-- **Multiple scattering for rough metals.** Gets back the 31% of energy the single-scattering
-  GGX loses. Read: Heitz, Hanika, d'Eon, Dachsbacher, "Multiple-Scattering Microfacet BSDFs with
-  the Smith Model" (SIGGRAPH 2016); Kulla and Conty (above) for a cheaper approximation.
+- **Multiple scattering for rough metals.** Gets back the energy that single-scattering GGX loses
+  (up to 31% at the roughest setting). Read: Heitz, Hanika, d'Eon, Dachsbacher, "Multiple-Scattering
+  Microfacet BSDFs with the Smith Model" (SIGGRAPH 2016); Kulla and Conty (above) for a cheaper
+  approximation.
 - **Subsurface scattering (skin, snow, wax, marble).** Light enters the material, scatters inside
   and leaves somewhere else. Two routes: a BSSRDF that approximates it (Jensen et al., "A
   Practical Model for Subsurface Light Transport", SIGGRAPH 2001; Christensen and Burley,
