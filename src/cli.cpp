@@ -35,7 +35,11 @@ std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOpt
 		"Remove the noise with Intel Open Image Denoise before saving (an error, before rendering, "
 		"if the build has no denoiser)");
 	app.add_option("--seed", options.seed,
-				   "Random seed; the same seed gives a bit-identical image (default: random)");
+				   "Random seed; the same seed gives a bit-identical image on the same device "
+				   "(default: random)");
+	app.add_flag("--cpu", options.cpu,
+				 "Render on the CPU even if there is a GPU (by default the GPU renders where the "
+				 "build has one: Metal on macOS)");
 
 	try
 	{

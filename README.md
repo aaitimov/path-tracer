@@ -26,7 +26,7 @@ cmake --build build
 
 Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/CLIUtils/CLI11), [nlohmann/json](https://github.com/nlohmann/json), [doctest](https://github.com/doctest/doctest)) and the [Slang](https://shader-slang.org) compiler are fetched automatically with CMake's FetchContent (glm, CLI11 and nlohmann/json are taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
 
-The renderer is written in the Slang shading language (`shaders/`), so that the CPU and GPU share it; the build turns it into C++ for the CPU and, on macOS, into Metal source for the GPU, which the program compiles when it starts (the viewer renders on the GPU where it can; no Metal compiler is needed to build). The compiler is a pinned release download (about 60 MB on an Apple Silicon Mac). To use one you already have, pass `-DSLANG_DIR=/path/to/slang`.
+The renderer is written in the Slang shading language (`shaders/`), so that the CPU and GPU share it; the build turns it into C++ for the CPU and, on macOS, into Metal source for the GPU, which the program compiles when it starts (both programs render on the GPU where they can; no Metal compiler is needed to build). The compiler is a pinned release download (about 60 MB on an Apple Silicon Mac). To use one you already have, pass `-DSLANG_DIR=/path/to/slang`.
 
 Denoising (`--denoise`) uses [Intel Open Image Denoise](https://www.openimagedenoise.org), also a pinned release download (about 50 MB; it runs on the GPU through Metal on Apple Silicon, and on the CPU elsewhere). To use one you already have, pass `-DOIDN_DIR=/path/to/oidn`; `-DPT_DENOISE=OFF` leaves denoising out.
 
@@ -68,7 +68,8 @@ There is also an optional realtime viewer, `path-tracer-viewer`, that opens a wi
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
 | `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with the Utah teapot, a glossy one, and a plastic one |
-| `--seed N` | random | Same seed and options give a bit-identical image |
+| `--seed N` | random | Same seed and options give a bit-identical image on the same device (the GPU's agrees with the CPU's up to float rounding) |
+| `--cpu` | off | Render on the CPU even if there is a GPU. Without it the GPU renders where the build has one (Metal on macOS; about 2.3 times faster than all cores of an M1), falling back to the CPU, saying why, if it cannot |
 | `--denoise` | off | Remove the remaining noise before saving, with Intel Open Image Denoise (a neural network); a few samples per pixel then give a clean image |
 
 ## Example renders

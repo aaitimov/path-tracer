@@ -10,6 +10,7 @@
 #include <string>
 #include "cli.h"
 #include "denoiser.h"
+#include "gpu.h"
 #include "scene_file.h"
 
 int main(int argc, char *argv[])
@@ -30,6 +31,21 @@ int main(int argc, char *argv[])
 		{
 			renderer.setSeed(*options.seed);
 		}
+		std::string device = "the CPU";
+		if (!options.cpu)
+		{
+			std::string reason;
+			if (renderer.useGpu(reason))
+			{
+				device = renderer.gpuName();
+			}
+			else if (hasGpuDevice())
+			{
+				// There is a GPU but it cannot be used: worth saying. Builds without a GPU backend
+				// (Linux, Windows) render on the CPU without comment.
+				std::cerr << "Rendering on the CPU: " << reason << '\n';
+			}
+		}
 
 		// Before rendering, so that a build without a denoiser says so at once.
 		std::unique_ptr<Denoiser> denoiser;
@@ -41,10 +57,16 @@ int main(int argc, char *argv[])
 		auto begin = std::chrono::steady_clock::now();
 
 		renderer.render(options.samples);
+		if (!renderer.gpuFailure().empty())
+		{
+			std::cerr << "The GPU failed, so the CPU rendered instead: " << renderer.gpuFailure()
+					  << '\n';
+			device = "the CPU";
+		}
 
 		auto end = std::chrono::steady_clock::now();
 		double seconds = std::chrono::duration<double>(end - begin).count();
-		std::cout << "Rendering took ";
+		std::cout << "Rendering on " << device << " took ";
 		if (seconds >= 60.0)
 		{
 			const double minutes = std::floor(seconds / 60.0);

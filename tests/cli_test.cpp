@@ -51,12 +51,14 @@ TEST_CASE("only the scene given: the other options have defaults and nothing is 
 	CHECK(r.options.output.empty());
 	CHECK(r.options.scene == "any.json");
 	CHECK_FALSE(r.options.seed.has_value());
+	CHECK_FALSE(r.options.denoise);
+	CHECK_FALSE(r.options.cpu);
 }
 
 TEST_CASE("all options are parsed")
 {
 	ParseOutcome r = parse({"--samples", "10", "--width", "320", "--height", "200", "--output",
-							"a.bmp", "--seed", "42"});
+							"a.bmp", "--seed", "42", "--denoise", "--cpu"});
 	REQUIRE_FALSE(r.exitCode.has_value());
 	CHECK(r.options.samples == 10);
 	CHECK(r.options.width == 320);
@@ -64,6 +66,8 @@ TEST_CASE("all options are parsed")
 	CHECK(r.options.output == "a.bmp");
 	REQUIRE(r.options.seed.has_value());
 	CHECK(*r.options.seed == 42);
+	CHECK(r.options.denoise);
+	CHECK(r.options.cpu);
 }
 
 TEST_CASE("short options work")
