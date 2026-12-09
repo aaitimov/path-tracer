@@ -26,7 +26,7 @@ cmake --build build
 
 Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/CLIUtils/CLI11), [nlohmann/json](https://github.com/nlohmann/json), [doctest](https://github.com/doctest/doctest)) and the [Slang](https://shader-slang.org) compiler are fetched automatically with CMake's FetchContent (glm, CLI11 and nlohmann/json are taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
 
-The renderer is written in the Slang shading language (`shaders/`), so that the CPU and GPU share it; the build turns it into C++ for the CPU and, on macOS, into Metal source for the GPU, which the program compiles when it starts (`path-tracer-viewer --gpu`; no Metal compiler is needed to build). The compiler is a pinned release download (about 60 MB on an Apple Silicon Mac). To use one you already have, pass `-DSLANG_DIR=/path/to/slang`.
+The renderer is written in the Slang shading language (`shaders/`), so that the CPU and GPU share it; the build turns it into C++ for the CPU and, on macOS, into Metal source for the GPU, which the program compiles when it starts (the viewer renders on the GPU where it can; no Metal compiler is needed to build). The compiler is a pinned release download (about 60 MB on an Apple Silicon Mac). To use one you already have, pass `-DSLANG_DIR=/path/to/slang`.
 
 ## Test
 

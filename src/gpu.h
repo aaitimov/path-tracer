@@ -6,8 +6,9 @@
 #include "image.h"
 #include "shaders.h"
 
-/* Renders on a GPU, with the kernel in shaders/gpu.slang: every pixel runs the same renderPixel as
- * on the CPU (Renderer::render), with the same random numbers. Metal on macOS; other systems have
+/* Renders on a GPU, with the kernel in shaders/gpu.slang: every pixel gets the same path steps
+ * (stepPath in shaders/path.slang) as with renderPixel on the CPU (Renderer::render), with the same
+ * random numbers. Metal on macOS; other systems have
  * no GPU backend yet (makeGpu says so). */
 class Gpu
 {

@@ -49,27 +49,17 @@ struct Aabb
 class Bvh
 {
 public:
-	/* 32 bytes, the layout of BvhNode in shaders/scene.slang (checked in src/shaders.cpp). An inner
-	 * node has its left child right after it (index + 1) and `offset` is the index of the right
-	 * child. A leaf has `count` > 0 primitives, starting at `offset` in order(). */
+	/* 32 bytes, the layout of BvhNode in shaders/scene.slang (checked in src/shaders.cpp). The
+	 * nodes are in depth-first order: an inner node is followed by its left child's subtree, then
+	 * its right child's, and its `offset` is the index just past its whole subtree (the traversal
+	 * needs no stack; see shaders/scene.slang). A leaf has `count` > 0 primitives, starting at
+	 * `offset` in order(). */
 	struct Node
 	{
 		Point3f boxMin;
 		std::uint32_t offset;
 		Point3f boxMax;
-		// The count in the low 16 bits, the axis an inner node was split on above them. One number,
-		// so that the shader reads it the same way whatever the byte order.
-		std::uint32_t countAndAxis;
-
-		std::uint32_t count() const
-		{
-			return countAndAxis & 0xFFFFu;
-		}
-
-		std::uint32_t axis() const
-		{
-			return countAndAxis >> 16;
-		}
+		std::uint32_t count; // primitives in a leaf; 0 for an inner node
 	};
 
 private:

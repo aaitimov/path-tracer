@@ -191,7 +191,7 @@ TEST_CASE("bvh: an empty scene and a triangle behind the ray have no hits")
 TEST_CASE("bvh: thousands of triangles at one point build and are traversed correctly")
 {
 	// Identical centroids cannot be separated by any split; the build must still end and keep
-	// every triangle reachable (a leaf holds at most 65535).
+	// every triangle reachable.
 	std::vector<Triangle> builder;
 	for (int i = 0; i < 70000; ++i)
 	{
@@ -369,10 +369,10 @@ TEST_CASE("bvh: a ray along a box face, starting exactly on it, enters the box")
 	CHECK_FALSE(rayEntersBox(box, Ray(Point3f(0.5f, 2.f, 0.5f), Vec3f(0.f, -1.f, 0.f)), 0.5f));
 }
 
-TEST_CASE("bvh: the tree is never deeper than the traversal's stack")
+TEST_CASE("bvh: a skewed scene stops splitting at a bounded depth, and keeps every box")
 {
 	// Boxes spaced exponentially along one axis: the SAH splits off one at a time, so without a
-	// limit the tree is as deep as there are boxes. The traversal keeps at most 64 nodes to visit.
+	// limit the tree would be as deep as there are boxes, and so would the recursion of the build.
 	std::vector<Aabb> boxes;
 	for (int i = 0; i < 300; ++i)
 	{
@@ -388,7 +388,7 @@ TEST_CASE("bvh: the tree is never deeper than the traversal's stack")
 	std::vector<int> seen(boxes.size(), 0);
 	for (const Bvh::Node &node : bvh.nodes())
 	{
-		for (std::uint32_t i = 0; i < node.count(); ++i)
+		for (std::uint32_t i = 0; i < node.count; ++i)
 		{
 			++seen[bvh.order()[node.offset + i]];
 		}

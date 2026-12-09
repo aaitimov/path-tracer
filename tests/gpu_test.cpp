@@ -62,6 +62,16 @@ double agreeing(const Image &a, const Image &b)
 	return static_cast<double>(count) / (a.width() * a.height());
 }
 
+// Most pixels of the GPU's image agree with the CPU's to float rounding; the rest took another turn
+// somewhere and are another estimate of the same pixel. Checks first that the GPU rendered it: had
+// it failed, the renderer would have fallen back to the CPU, whose image agrees trivially.
+void checkAgreement(const Renderer &cpu, const Renderer &gpu)
+{
+	CHECK(gpu.gpuFailure().empty());
+	CHECK_FALSE(gpu.gpuName().empty());
+	CHECK(agreeing(cpu.image(), gpu.image()) > 0.85);
+}
+
 // Switches the renderer to the GPU and returns true, or returns false if this build or machine
 // has none. A GPU that is there but cannot be used fails the test.
 bool haveGpu(Renderer &r)
@@ -117,9 +127,7 @@ TEST_CASE("gpu: every scene renders as on the CPU, up to float rounding")
 			gpu.render(samples);
 		}
 		CHECK(gpu.samples() == 8);
-		// Most pixels agree to float rounding; the rest took a different turn somewhere and are
-		// another estimate of the same pixel.
-		CHECK(agreeing(cpu.image(), gpu.image()) > 0.85);
+		checkAgreement(cpu, gpu);
 		CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
 	}
 }
@@ -136,7 +144,7 @@ TEST_CASE("gpu: reset and a new camera size start again, as on the CPU")
 	gpu.reset();
 	gpu.render(1);
 	cpu.render(1);
-	CHECK(agreeing(cpu.image(), gpu.image()) > 0.85);
+	checkAgreement(cpu, gpu);
 
 	// A bigger image needs a bigger buffer on the GPU, and a non-square one tests the row length.
 	const Camera wide = loadSceneByName("cornell").camera.makeCamera(48, 20);
@@ -146,13 +154,14 @@ TEST_CASE("gpu: reset and a new camera size start again, as on the CPU")
 	gpu.render(2);
 	CHECK(gpu.image().width() == 48);
 	CHECK(gpu.image().height() == 20);
-	CHECK(agreeing(cpu.image(), gpu.image()) > 0.85);
+	checkAgreement(cpu, gpu);
 }
 
-TEST_CASE("gpu: a pass too big for one GPU job is split, and still renders as on the CPU")
+TEST_CASE("gpu: a pass with many samples is split into GPU jobs, and still renders as on the CPU")
 {
 	// 64 x 64 pixels at 100 samples each is more than one GPU job takes (src/metal_gpu.mm), so the
-	// pass runs as bands of rows.
+	// pass runs as two chunks of samples, the second going on with each pixel's random stream where
+	// the first left it.
 	Renderer cpu = renderer("cornell", 64, 5);
 	Renderer gpu = renderer("cornell", 64, 5);
 	if (!haveGpu(gpu))
@@ -161,7 +170,7 @@ TEST_CASE("gpu: a pass too big for one GPU job is split, and still renders as on
 	}
 	cpu.render(100);
 	gpu.render(100);
-	CHECK(agreeing(cpu.image(), gpu.image()) > 0.85);
+	checkAgreement(cpu, gpu);
 	CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
 }
 
@@ -191,4 +200,22 @@ TEST_CASE("gpu: if the GPU fails, the pass and later ones render on the CPU")
 			CHECK(gpu.image().at(x, y).b == cpu.image().at(x, y).b);
 		}
 	}
+}
+
+TEST_CASE("gpu: an image with more pixels than GPU threads, so each thread renders several")
+{
+	// 256 x 256 = 65536 pixels, more than the GPU threads started per job (src/metal_gpu.mm).
+	Renderer cpu = renderer("cornell-glossy", 256, 4);
+	Renderer gpu = renderer("cornell-glossy", 256, 4);
+	if (!haveGpu(gpu))
+	{
+		return;
+	}
+	for (int pass = 0; pass < 2; ++pass)
+	{
+		cpu.render(1);
+		gpu.render(1);
+	}
+	checkAgreement(cpu, gpu);
+	CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
 }
