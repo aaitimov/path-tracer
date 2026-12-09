@@ -1,8 +1,10 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
+#include <set>
 #include <vector>
 
 #include "test_scenes.h"
@@ -528,6 +530,27 @@ TEST_CASE("random: a pixel's samples are spread evenly in every dimension, and i
 			}
 		}
 	}
+}
+
+TEST_CASE("random: no two pixels draw the same numbers")
+{
+	// A pixel's numbers must not come from a hash of the pixel narrower than the pixel itself: with
+	// 32 bits, about n^2 / 2^33 pairs of a million pixels (128) would share all their numbers.
+	std::set<std::array<float, 4>> seen;
+	for (unsigned y = 0; y < 1024; ++y)
+	{
+		for (unsigned x = 0; x < 1024; ++x)
+		{
+			Rng rng(1, x, y, 0);
+			std::array<float, 4> first{};
+			for (float &value : first)
+			{
+				value = rng.nextFloat();
+			}
+			seen.insert(first);
+		}
+	}
+	CHECK(seen.size() == 1024u * 1024u);
 }
 
 TEST_CASE("random: different pairs of dimensions of a pixel's samples are independent")

@@ -44,7 +44,8 @@ float lightPdfInScene(const SceneArrays &scene, const Point3f &from, const Point
 /* True if nothing lies between the two points (apart from surfaces right at either end). */
 bool pointVisibleInScene(const SceneArrays &scene, const Point3f &from, const Point3f &point);
 
-/* The light arriving at ray.origin from ray.direction, estimated with one random path. */
+/* The light arriving at ray.origin from ray.direction, estimated with one random path. One Rng is
+ * one path (see Renderer::tracePath). */
 Color tracePathInScene(const SceneArrays &scene, const Ray &ray, Rng &rng);
 
 /* What the GPU kernel (shaders/gpu.slang) reads for one pass, with the layout of its Pass struct:

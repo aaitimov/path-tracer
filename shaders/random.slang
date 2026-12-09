@@ -27,8 +27,8 @@ uint4 pcg4d(uint4 v)
 
 public struct Rng
 {
-	// The pixel's scrambling seed (from x, y and the render's seed), the number of the sample
-	// in the pixel, the next dimension to draw, and nothing.
+	// The pixel's x, the number of the sample in the pixel, the next dimension to draw, and the
+	// pixel's y; x and y each scrambled by the seed, so that distinct pixels keep distinct keys.
 	public uint4 key;
 }
 
@@ -36,8 +36,9 @@ public struct Rng
 // (seedLow, seedHigh). It starts at dimension 0.
 public Rng makeRng(uint seedLow, uint seedHigh, uint x, uint y, uint sample)
 {
+	const uint4 scramble = pcg4d(uint4(seedLow, seedHigh, 0x9e3779b9u, 0x85ebca6bu));
 	Rng rng;
-	rng.key = uint4(pcg4d(uint4(x, y, seedLow, seedHigh)).x, sample, 0u, 0u);
+	rng.key = uint4(x ^ scramble.x, sample, 0u, y ^ scramble.y);
 	return rng;
 }
 
@@ -107,7 +108,7 @@ uint nextBits(inout Rng rng)
 // pair's seeds for scrambling its two dimensions (y and z).
 uint4 pairSeeds(Rng rng)
 {
-	uint4 seeds = pcg4d(uint4(rng.key.x, rng.key.z >> 1u, 0x9e3779b9u, 0x85ebca6bu));
+	uint4 seeds = pcg4d(uint4(rng.key.x, rng.key.w, rng.key.z >> 1u, 0x85ebca6bu));
 	seeds.x = reversebits(owenScrambleReversed(reversebits(rng.key.y), seeds.x));
 	return seeds;
 }

@@ -68,7 +68,10 @@ public:
 	/* Samples per pixel in the image. */
 	unsigned samples() const;
 
-	/* The light arriving along a camera ray, estimated with random numbers from `rng`. */
+	/* The light arriving along a camera ray, estimated with one random path whose numbers come from
+	 * `rng`. One Rng is one path: the dimensions of each bounce are fixed (shaders/path.slang), so
+	 * tracing again with the same Rng gives the same path. Use Rng(seed, x, y, n) with a new n (or
+	 * pixel) for every path. */
 	Color tracePath(const Ray &ray, Rng &rng) const;
 
 	const Image &image() const;
