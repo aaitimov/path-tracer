@@ -30,6 +30,9 @@ std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOpt
 	app.add_option(
 		"-o,--output", options.output,
 		"Output BMP path (default: 'image DD-MM-YYYY HH-MM.bmp' in the current directory)");
+	app.add_flag(
+		"--denoise", options.denoise,
+		"Remove the noise with Intel Open Image Denoise before saving (if the build has it)");
 	app.add_option("--seed", options.seed,
 				   "Random seed; the same seed gives a bit-identical image (default: random)");
 

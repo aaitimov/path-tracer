@@ -104,10 +104,6 @@ below, with code. "PBRT" in the lists means this book.
 
 ## Planned: noise and speed (issues #7 and #8)
 
-- **Denoising.** Cleans up a noisy image from few samples per pixel, so the viewer looks usable
-  long before it has converged. Read: Dammertz et al., "Edge-Avoiding A-Trous Wavelet Transform
-  for Fast Global Illumination Filtering" (HPG 2010), simple and classic; Intel Open Image Denoise
-  for a neural one that runs on the CPU.
 - **GPU path tracing.** The viewer renders on the GPU with Metal: the same Slang code as the CPU,
   one path step at a time (`stepPath` in `shaders/path.slang`; the kernel is `shaders/gpu.slang`).
   Two things made it fast. The BVH traversal needs no stack (below), because a stack of nodes
@@ -161,6 +157,20 @@ below, with code. "PBRT" in the lists means this book.
   reconstruction (stratification, Sobol, scrambling); Burley, "Practical Hash-based Owen
   Scrambling" (JCGT 2020), which this follows; Vegdahl, "Building a Better LK Hash" (2021), the
   scrambling hash; Owen, "Randomly Permuted (t,m,s)-Nets and (t,s)-Sequences" (1995).
+- **Denoising.** Removes the noise left in an image of few samples per pixel. Intel Open Image
+  Denoise (OIDN), a convolutional neural network (a U-Net) trained on pairs of noisy and converged
+  renders, with two noise-free helper images: the albedo and the normal of the surface each pixel
+  sees (`pixelFeatures` in `shaders/path.slang`; mirrors are followed to the surface they show).
+  They let it tell noise from real edges and texture. `src/denoiser.cpp`; `--denoise`, and the
+  `D` key in the viewer. At 4 samples per pixel it lowers the error by about 3 times. Read:
+  Chaitanya et al., "Interactive Reconstruction of Monte Carlo Image Sequences using a Recurrent
+  Denoising Autoencoder" (SIGGRAPH 2017), the kind of network OIDN uses; Bako et al.,
+  "Kernel-Predicting Convolutional Networks for Denoising Monte Carlo Renderings" (SIGGRAPH 2017);
+  Zwicker et al., "Recent Advances in Adaptive Sampling and Reconstruction for Monte Carlo
+  Rendering" (Eurographics STAR 2015), a survey of the methods before neural networks; Dammertz
+  et al., "Edge-Avoiding A-Trous Wavelet Transform for Fast Global Illumination Filtering" (HPG
+  2010), a simple filter of that kind, small enough to write yourself; the OIDN documentation
+  (<https://www.openimagedenoise.org>) on how to make the helper images.
 - **Counter-based random numbers.** A sample's random numbers are a function of the pixel, the
   sample's number, the seed and the dimension, with pcg4d (a hash) making the scrambling seeds.
   There is no generator state to keep per thread, so an image does not depend on thread scheduling

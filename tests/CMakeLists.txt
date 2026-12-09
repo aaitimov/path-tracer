@@ -7,6 +7,7 @@ add_executable(unit_tests
   camera_test.cpp
   image_test.cpp
   cli_test.cpp
+  denoise_test.cpp
   gpu_test.cpp
   light_test.cpp
   material_registry_test.cpp
@@ -24,6 +25,8 @@ add_executable(unit_tests
   view_controller_test.cpp
 )
 target_link_libraries(unit_tests PRIVATE pathtracer_core doctest::doctest)
+# Before doctest_discover_tests below, which runs the tests when they are built.
+pt_copy_oidn_dlls(unit_tests)
 # Where the tests find the scene files, whatever the working directory.
 target_compile_definitions(unit_tests PRIVATE PT_SCENES_DIR="${CMAKE_SOURCE_DIR}/scenes")
 

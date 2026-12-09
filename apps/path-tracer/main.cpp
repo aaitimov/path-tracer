@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 #include "cli.h"
+#include "denoiser.h"
 #include "scene_file.h"
 
 int main(int argc, char *argv[])
@@ -43,6 +44,17 @@ int main(int argc, char *argv[])
 			seconds -= minutes * 60.0;
 		}
 		std::cout << std::fixed << std::setprecision(2) << seconds << " seconds." << '\n';
+
+		Image image = renderer.image();
+		if (options.denoise)
+		{
+			begin = std::chrono::steady_clock::now();
+			Denoiser denoiser;
+			denoiser.denoise(image, renderer.albedo(), renderer.normal(), image);
+			end = std::chrono::steady_clock::now();
+			std::cout << "Denoising (" << denoiser.device() << ") took "
+					  << std::chrono::duration<double>(end - begin).count() << " seconds." << '\n';
+		}
 		std::cout << "Saving image..." << '\n';
 
 		std::string filename = options.output;
@@ -61,7 +73,7 @@ int main(int argc, char *argv[])
 			filename = buffer;
 		}
 		std::ofstream out(filename, std::ofstream::out | std::ofstream::binary);
-		encodeBmp(renderer.image(), out);
+		encodeBmp(image, out);
 		out.flush();
 		if (!out)
 		{

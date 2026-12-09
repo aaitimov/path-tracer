@@ -13,6 +13,7 @@ struct RenderOptions
 	std::string scene;				   /* path of a JSON scene file (required) */
 	std::string output;				   /* empty: a timestamped file name in the current directory */
 	std::optional<std::uint64_t> seed; /* unset: seeded from std::random_device */
+	bool denoise = false;			   /* denoise the image before saving it (src/denoiser.h) */
 };
 
 /*

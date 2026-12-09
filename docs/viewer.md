@@ -39,7 +39,8 @@ Windows need nothing extra.
 | Shift + left drag, or middle or right drag | Slide the view sideways and up or down |
 | Mouse wheel | Zoom |
 | `R` | Back to the scene's own camera |
-| `S` | Save the current image as `viewer YYYY-MM-DD HH-MM-SS.bmp` |
+| `D` | Denoising on or off (Intel Open Image Denoise, fast setting: about 20 ms per 512 x 512 image on an M1; the title says "denoised") |
+| `S` | Save the image shown (denoised if denoising is on) as `viewer YYYY-MM-DD HH-MM-SS.bmp` |
 | `Esc` | Quit |
 
 The window title shows the samples per pixel so far, the time of the last pass and the render size.
@@ -51,6 +52,7 @@ The window can be resized; the image is rendered at the window's size.
 | `--width N`, `--height N` | 512 | Starting window size, 16 to 8192 |
 | `--max-samples N` | 1024 | Stop refining at this many samples per pixel; the processor then idles |
 | `--seed N` | random | Same seed and same inputs give the same image on the same device (the GPU's agrees with the CPU's only up to float rounding; `--cpu` for the CPU's) |
+| `--denoise` | off | Start with denoising on (the `D` key toggles it) |
 | `--cpu` | off | Render on the CPU even if there is a GPU. Without it the GPU renders where this build has one (Metal, macOS only so far), and the viewer falls back to the CPU, saying why, if there is none or it fails later |
 | `--frames N`, `--screenshot PATH` | off | Run N passes, write the image to a BMP and exit (for tests; see below) |
 

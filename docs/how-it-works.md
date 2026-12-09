@@ -36,6 +36,10 @@ camera that bounces around the scene until it ends, gathering light on the way. 
      ends paths that carry little light without making the image darker on average.
 3. **The running mean** (`addSample`): the pixel's value becomes the mean of all its samples so far.
    The viewer adds one sample per pixel per pass, so the picture gets less noisy pass by pass.
+4. **Denoising**, optional (`--denoise`, the `D` key in the viewer; since #107): a neural network,
+   Intel Open Image Denoise, removes the noise that is left. Besides the image it gets the albedo
+   and normal of the surface each pixel sees (`pixelFeatures`), which tell it where the real edges
+   are. It is not part of the Slang code; `src/denoiser.cpp` calls the library.
 
 That algorithm has not changed since `v1.0.0`. The renders agree with that version's on average,
 though not pixel for pixel: the random numbers are drawn differently now (#98), and two bug fixes
