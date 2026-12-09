@@ -110,7 +110,7 @@ public:
 TEST_CASE("gpu: every scene renders as on the CPU, up to float rounding")
 {
 	for (const std::string scene : {"cornell", "cornell-mirror-spheres", "cornell-glossy",
-									"cornell-plastic", "cornell-teapot"})
+									"cornell-plastic", "cornell-teapot", "sunlit-room"})
 	{
 		CAPTURE(scene);
 		Renderer cpu = renderer(scene, 64, 7);

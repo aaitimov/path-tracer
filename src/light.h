@@ -5,14 +5,19 @@
 #include "geometry.h"
 #include "objects.h"
 
-/* A light without a surface: it shines equally in all directions from one point, so only light
- * sampling can find it. Has the layout of PointLightData in shaders/lights.slang. */
+/* A light without a surface, so only light sampling can find it. Has the layout of PointLightData
+ * in shaders/lights.slang. Either
+ *   - a point light (distant = 0): it shines equally in all directions from `position`, with
+ *     `intensity` the power it emits in all, or
+ *   - a sun (distant = 1): infinitely far away, so its light arrives from one direction everywhere,
+ *     with parallel rays and hard shadows. `position` is then the unit direction towards it, and
+ *     `intensity` its irradiance: the power per unit area on a surface facing it. */
 struct PointLight
 {
 	Point3f position;
 	float intensity;
 	Color color;
-	std::uint32_t pad = 0;
+	std::uint32_t distant = 0;
 };
 
 /* A direction towards a light, picked from a point (Scene::sampleLight). */

@@ -14,6 +14,9 @@ import scene;
 // shadowed by it; at the start it keeps the surface the ray leaves from from shadowing itself.
 static const float kShadowEpsilon = 1e-3f;
 
+// How far a shadow ray towards a sun looks: past anything in a scene.
+static const float kFarAway = 1e30f;
+
 // At the target end the margin also grows with the numbers involved, because the rounding error of
 // a hit distance does: the target may be on an emitting triangle, which must not block the ray
 // aimed at it.
@@ -26,7 +29,7 @@ __extern_cpp public struct PointLightData
 	public float3 position;
 	public float intensity;
 	public float3 color;
-	public uint pad;
+	public uint distant; // 1: a sun; position is the direction towards it (src/light.h)
 }
 
 __extern_cpp public struct LightsView
@@ -190,6 +193,16 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 	const PointLightData light = lights.pointLights[index];
 	sample.isDelta = true;
 	sample.pdf = 1.0f / float(count);
+	if (light.distant != 0u)
+	{
+		// A sun: the same direction and strength everywhere, unless something is in the way.
+		sample.direction = light.position;
+		if (!occluded(scene, from, light.position, kShadowEpsilon, kFarAway))
+		{
+			sample.emission = light.color * light.intensity;
+		}
+		return sample;
+	}
 	sample.direction = normalize(light.position - from);
 	if (!isPointVisible(scene, from, light.position))
 	{

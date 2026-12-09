@@ -693,6 +693,40 @@ TEST_CASE("path: a point light gives exactly the direct light, without a MIS wei
 	}
 }
 
+TEST_CASE("path: a sun lights a surface by its irradiance times the cosine, and casts shadows")
+{
+	// A diffuse floor (albedo 0.5) under a sun 60 degrees from straight up, irradiance 4; bounces
+	// leave the scene. The light reflected straight up is the BRDF 0.5 / pi times the irradiance
+	// on the floor, 4 cos 60 = 2: 1 / pi. A small square above one point of the floor, in the sun's
+	// direction, shades it completely, however high it is.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	scene->addMesh({floorTriangle(grey)});
+	const Vec3f towardsSun = glm::normalize(Vec3f(std::sqrt(3.f), 1.f, 0.f)); // 60 degrees from up
+	scene->addPointLight({towardsSun, 4.f, Color(1.f, 1.f, 1.f), 1});
+	// The blocker: a square 100 units from the floor point (-2, 0, 2) along the sun's direction.
+	const Point3f shaded(-2.f, 0.f, 2.f);
+	const Point3f centre = shaded + towardsSun * 100.f;
+	const Vec3f u(0.f, 0.f, 1.f);
+	const Vec3f v = glm::cross(towardsSun, u);
+	scene->addMesh({Triangle(centre - u - v, centre + u - v, centre + u + v, grey),
+					Triangle(centre - u - v, centre + u + v, centre - u + v, grey)});
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	const double expected = 1.0 / 3.14159265358979323846;
+	for (unsigned i = 0; i < 16; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		const Color lit =
+			renderer.tracePath(Ray(Point3f(-6.f, 5.f, 5.f), Vec3f(0.f, -1.f, 0.f)), rng);
+		CHECK(lit.r == doctest::Approx(expected).epsilon(1e-3));
+		Rng rng2(7, i, 1, 0);
+		const Color dark =
+			renderer.tracePath(Ray(shaded + Vec3f(0.f, 1.f, 0.f), Vec3f(0.f, -1.f, 0.f)), rng2);
+		CHECK(dark.r == 0.f);
+	}
+}
+
 TEST_CASE("path: a light behind the surface does not light it, even when nothing is in between")
 {
 	// The point light is a hair below the triangle's plane and beyond its edge, so the shadow ray
