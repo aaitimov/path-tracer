@@ -10,6 +10,7 @@
   "meshes": [
     {"obj": "sunlit-room.obj", "materials": {"walls": "walls", "floor": "floor", "ceiling": "ceiling", "desk": "desk", "legs": "legs"}}
   ],
+  "sky": {"horizon": [0.9, 0.95, 1.0], "zenith": [0.25, 0.45, 0.9]},
   "lights": [
     {"type": "sun", "direction": [-0.25, 1.2, 1.0], "irradiance": 8, "color": [1.0, 0.95, 0.85]}
   ]

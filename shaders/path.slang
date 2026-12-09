@@ -91,6 +91,9 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	const SurfaceHit hit = intersectScene(scene, path.origin, path.direction);
 	if (!hit.found)
 	{
+		// The ray leaves the scene and sees the sky. Light sampling never picks the sky, so this
+		// is its only strategy and it counts in full.
+		path.color = path.color + path.throughput * skyRadiance(lights, path.direction);
 		path.done = true;
 		return;
 	}
@@ -253,8 +256,8 @@ public struct PixelFeatures
 	public float3 normal;
 }
 
-public PixelFeatures pixelFeatures(SceneView scene, CameraData camera, uint x, uint y, uint samples,
-								   uint seedLow, uint seedHigh)
+public PixelFeatures pixelFeatures(SceneView scene, LightsView lights, CameraData camera, uint x,
+								   uint y, uint samples, uint seedLow, uint seedHigh)
 {
 	PixelFeatures features;
 	features.albedo = float3(0.0f);
@@ -271,6 +274,11 @@ public PixelFeatures pixelFeatures(SceneView scene, CameraData camera, uint x, u
 			const SurfaceHit hit = intersectScene(scene, origin, direction);
 			if (!hit.found)
 			{
+				// The sky, like any light, has albedo 1 (and no normal); no sky stays black.
+				if (!isBlack(skyRadiance(lights, direction)))
+				{
+					features.albedo += tint;
+				}
 				break;
 			}
 			const MaterialData material = scene.materials[hit.material];

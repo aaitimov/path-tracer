@@ -154,7 +154,7 @@ struct ShaderLayout
 	static_assert(offsetof(Bvh::Node, boxMin) == 0 && offsetof(Bvh::Node, offset) == 12);
 	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, count) == 28);
 
-	static_assert(sizeof(GpuPass) == 112 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
+	static_assert(sizeof(GpuPass) == 136 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
 
 	static void copyCamera(const Camera &camera, std::uint32_t (&out)[16])
 	{
@@ -216,6 +216,8 @@ LightsView lightsOf(const SceneArrays &scene)
 	view.areaTriangleCount_0 = static_cast<std::uint32_t>(scene.areaLights.triangles().size());
 	view.pointLightCount_0 = static_cast<std::uint32_t>(scene.pointLights.size());
 	view.area_0 = scene.areaLights.area();
+	view.skyHorizon_0 = toSlang(scene.sky.horizon);
+	view.skyZenith_0 = toSlang(scene.sky.zenith);
 	return view;
 }
 
@@ -339,9 +341,10 @@ void pixelFeaturesInScene(const SceneArrays &scene, const Camera &camera, unsign
 						  unsigned samples, std::uint64_t seed, Color &albedo, Color &normal)
 {
 	SceneView view = viewOf(scene);
+	LightsView lights = lightsOf(scene);
 	Float3 a{};
 	Float3 n{};
-	slangPixelFeatures(&view, asShader<CameraData>(camera), x, y, samples,
+	slangPixelFeatures(&view, &lights, asShader<CameraData>(camera), x, y, samples,
 					   static_cast<std::uint32_t>(seed), static_cast<std::uint32_t>(seed >> 32), &a,
 					   &n);
 	albedo = toColor(a);
@@ -358,6 +361,14 @@ GpuPass gpuPassOf(const SceneArrays &scene)
 	result.areaTriangleCount = lights.areaTriangleCount_0;
 	result.pointLightCount = lights.pointLightCount_0;
 	result.lightArea = lights.area_0;
+	const Color &horizon = scene.sky.horizon;
+	const Color &zenith = scene.sky.zenith;
+	result.skyHorizon[0] = horizon.r;
+	result.skyHorizon[1] = horizon.g;
+	result.skyHorizon[2] = horizon.b;
+	result.skyZenith[0] = zenith.r;
+	result.skyZenith[1] = zenith.g;
+	result.skyZenith[2] = zenith.b;
 	return result;
 }
 

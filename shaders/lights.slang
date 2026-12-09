@@ -42,6 +42,17 @@ __extern_cpp public struct LightsView
 	public uint areaTriangleCount;
 	public uint pointLightCount;
 	public float area; // of all emitting triangles together
+	// The sky: the light arriving along rays that hit nothing. Black for no sky.
+	public float3 skyHorizon; // looking level
+	public float3 skyZenith;  // looking straight up
+}
+
+// The light arriving from the sky along `direction` (unit length): the horizon's colour at and
+// below the horizon, blending linearly with the height of the direction into the zenith's colour
+// straight up. Light sampling does not aim at the sky; only rays that leave the scene find it.
+public float3 skyRadiance(LightsView lights, float3 direction)
+{
+	return lerp(lights.skyHorizon, lights.skyZenith, saturate(direction.y));
 }
 
 // A direction towards a light, picked from a point.

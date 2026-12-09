@@ -379,7 +379,7 @@ void readLight(const json &value, Scene &scene, const std::string &where)
 LoadedScene build(const json &root, const std::string &source, const std::string &baseDir)
 {
 	requireObject(root, source);
-	checkKeys(root, {"camera", "materials", "spheres", "meshes", "lights"}, source);
+	checkKeys(root, {"camera", "materials", "spheres", "meshes", "lights", "sky"}, source);
 
 	LoadedScene loaded;
 	loaded.scene = std::make_unique<Scene>();
@@ -441,6 +441,15 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 	for (std::size_t i = 0; i < lights.size(); ++i)
 	{
 		readLight(lights[i], *loaded.scene, source + ": lights[" + std::to_string(i) + "]");
+	}
+	if (root.contains("sky"))
+	{
+		const std::string where = source + ": sky";
+		const json &sky = root["sky"];
+		requireObject(sky, where);
+		checkKeys(sky, {"horizon", "zenith"}, where);
+		loaded.scene->setSky({readColor(member(sky, "horizon", where), where + ".horizon"),
+							  readColor(member(sky, "zenith", where), where + ".zenith")});
 	}
 	if (loaded.scene->numberOfLights() == 0)
 	{

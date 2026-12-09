@@ -40,6 +40,8 @@ struct Pass
 	uint firstRow; // of the band of rows this job renders (a pass may be split into several)
 	uint rows;	   // in the band
 	uint threads;  // started for the band; thread i renders pixels i, i + threads, ...
+	float skyHorizon[3];
+	float skyZenith[3];
 }
 // One element, laid out as GpuPass in src/shaders.h.
 StructuredBuffer<Pass> passes;
@@ -88,6 +90,8 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	lights.areaTriangleCount = pass.areaTriangleCount;
 	lights.pointLightCount = pass.pointLightCount;
 	lights.area = pass.lightArea;
+	lights.skyHorizon = float3(pass.skyHorizon[0], pass.skyHorizon[1], pass.skyHorizon[2]);
+	lights.skyZenith = float3(pass.skyZenith[0], pass.skyZenith[1], pass.skyZenith[2]);
 
 	uint x = pixel % width;
 	uint y = pixel / width;

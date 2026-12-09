@@ -181,11 +181,12 @@ export __extern_cpp float3 slangRenderPixel(SceneView scene, LightsView lights, 
 	return renderPixel(scene, lights, camera, x, y, before, samples, mean, seedLow, seedHigh);
 }
 
-export __extern_cpp void slangPixelFeatures(SceneView scene, CameraData camera, uint x, uint y,
-											uint samples, uint seedLow, uint seedHigh,
-											out float3 albedo, out float3 normal)
+export __extern_cpp void slangPixelFeatures(SceneView scene, LightsView lights, CameraData camera,
+											uint x, uint y, uint samples, uint seedLow,
+											uint seedHigh, out float3 albedo, out float3 normal)
 {
-	const PixelFeatures features = pixelFeatures(scene, camera, x, y, samples, seedLow, seedHigh);
+	const PixelFeatures features =
+		pixelFeatures(scene, lights, camera, x, y, samples, seedLow, seedHigh);
 	albedo = features.albedo;
 	normal = features.normal;
 }

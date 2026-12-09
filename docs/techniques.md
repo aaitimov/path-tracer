@@ -29,6 +29,12 @@ below, with code. "PBRT" in the lists means this book.
   shadow ray towards it, with no end. `sampleLight` in `shaders/lights.slang`;
   `scenes/sunlit-room.json`. The real sun is a small disc (half a degree), which softens shadows a
   little; this one is a point. Read: PBRT, the section on distant lights.
+- **Sky.** The light from every direction that hits nothing: here a gradient from a horizon colour
+  to a zenith colour (`skyRadiance` in `shaders/lights.slang`). It is not sampled as a light: only
+  bounces that leave the scene find it, so their contribution counts in full. That is fine under an
+  open sky but noisy indoors, where the sky is a small window. Sampling the sky (aiming at it,
+  through the window, and weighting with MIS) fixes that; image skies (HDRIs) need it too. Read:
+  PBRT, the section on infinite area lights.
 - **Multiple importance sampling (MIS).** A light can be found two ways: by sampling a point on it
   (next-event estimation) or by a bounce that happens to hit it. Each way is good where the other
   is bad (a small light is found reliably by sampling it, a glossy surface sends its bounces in

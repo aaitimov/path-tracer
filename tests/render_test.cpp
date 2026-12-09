@@ -728,6 +728,56 @@ TEST_CASE("path: a sun lights a surface by its irradiance times the cosine, and 
 	}
 }
 
+TEST_CASE("path: a ray that hits nothing sees the sky, blending from the horizon to the zenith")
+{
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	scene->addMesh({floorTriangle(grey)});
+	scene->addPointLight({Point3f(0.f, 4.f, 0.f), 1.f, Color(1.f, 1.f, 1.f)});
+	scene->setSky({Color(1.f, 0.8f, 0.6f), Color(0.2f, 0.4f, 0.f)});
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	const auto sky = [&](const Vec3f &direction) {
+		Rng rng(7, 0, 0, 0);
+		return renderer.tracePath(Ray(Point3f(0.f, 1.f, 50.f), direction), rng); // past the floor
+	};
+	const Color up = sky(Vec3f(0.f, 1.f, 0.f));
+	CHECK(up.r == doctest::Approx(0.2f));
+	CHECK(up.g == doctest::Approx(0.4f));
+	CHECK(up.b == doctest::Approx(0.f));
+	const Color level = sky(Vec3f(1.f, 0.f, 0.f));
+	CHECK(level.r == doctest::Approx(1.f));
+	CHECK(level.g == doctest::Approx(0.8f));
+	CHECK(level.b == doctest::Approx(0.6f));
+	const Color halfway = sky(Vec3f(std::sqrt(3.f), 1.f, 0.f)); // 30 degrees up: y = 0.5
+	CHECK(halfway.r == doctest::Approx(0.6f));
+	CHECK(halfway.g == doctest::Approx(0.6f));
+	CHECK(halfway.b == doctest::Approx(0.3f));
+	const Color down = sky(Vec3f(0.f, -1.f, 0.f)); // below the horizon: the horizon's colour
+	CHECK(down.r == doctest::Approx(1.f));
+}
+
+TEST_CASE("path: a floor under a uniform sky reflects its albedo times the sky")
+{
+	// Every bounce off the floor leaves the scene and sees the sky, and cosine-weighted sampling of
+	// a diffuse surface gives each such path exactly the albedo: 0.5 times the sky's 2. The only
+	// light is under the floor, so light sampling adds nothing.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	scene->addMesh({floorTriangle(grey)});
+	scene->addPointLight({Point3f(-2.f, -4.f, 2.f), 100.f, Color(1.f, 1.f, 1.f)});
+	scene->setSky({Color(2.f, 2.f, 2.f), Color(2.f, 2.f, 2.f)});
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	for (unsigned i = 0; i < 16; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		const Color c =
+			renderer.tracePath(Ray(Point3f(-6.f, 5.f, 5.f), Vec3f(0.f, -1.f, 0.f)), rng);
+		CHECK(c.r == doctest::Approx(1.f).epsilon(1e-4));
+	}
+}
+
 TEST_CASE("path: a light behind the surface does not light it, even when nothing is in between")
 {
 	// The point light is a hair below the triangle's plane and beyond its edge, so the shadow ray

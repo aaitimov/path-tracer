@@ -66,6 +66,22 @@ TEST_CASE("denoise: the albedo and normal images show the surfaces the pixels se
 	CHECK(renderer.normal().height() == 10);
 }
 
+TEST_CASE("denoise: a pixel that sees the sky has albedo 1 and no normal, as a light does")
+{
+	// scenes/sunlit-room.json: the middle of the window, which shows the sky. (Without a sky, a
+	// pixel that sees nothing stays black: the Cornell box corner in the test above.)
+	LoadedScene loaded = loadSceneByName("sunlit-room");
+	const unsigned size = 64;
+	Renderer renderer(loaded.camera.makeCamera(size, size), std::move(loaded.scene));
+	renderer.setSeed(1);
+	renderer.render(1);
+	const Color albedo = renderer.albedo().at(size * 29 / 64, size * 23 / 64);
+	CHECK(albedo.r == doctest::Approx(1.f));
+	CHECK(albedo.g == doctest::Approx(1.f));
+	CHECK(albedo.b == doctest::Approx(1.f));
+	CHECK(renderer.normal().at(size * 29 / 64, size * 23 / 64).isBlack());
+}
+
 TEST_CASE("denoise: the albedo seen in a mirror is that of the surface it reflects")
 {
 	// scenes/cornell-mirror-spheres.json: the two spheres are mirrors. Their pixels get the albedo

@@ -20,6 +20,15 @@ struct PointLight
 	std::uint32_t distant = 0;
 };
 
+/* The light arriving along rays that hit nothing: `horizon` looking level (and below), blending
+ * into `zenith` straight up (skyRadiance in shaders/lights.slang). Black, the default, is no sky.
+ */
+struct Sky
+{
+	Color horizon;
+	Color zenith;
+};
+
 /* A direction towards a light, picked from a point (Scene::sampleLight). */
 struct LightSample
 {
