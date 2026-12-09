@@ -341,9 +341,10 @@ void pixelFeaturesInScene(const SceneArrays &scene, const Camera &camera, unsign
 						  unsigned samples, std::uint64_t seed, Color &albedo, Color &normal)
 {
 	SceneView view = viewOf(scene);
+	LightsView lights = lightsOf(scene);
 	Float3 a{};
 	Float3 n{};
-	slangPixelFeatures(&view, asShader<CameraData>(camera), x, y, samples,
+	slangPixelFeatures(&view, &lights, asShader<CameraData>(camera), x, y, samples,
 					   static_cast<std::uint32_t>(seed), static_cast<std::uint32_t>(seed >> 32), &a,
 					   &n);
 	albedo = toColor(a);
@@ -362,8 +363,12 @@ GpuPass gpuPassOf(const SceneArrays &scene)
 	result.lightArea = lights.area_0;
 	const Color &horizon = scene.sky.horizon;
 	const Color &zenith = scene.sky.zenith;
-	std::copy_n(&horizon.r, 3, result.skyHorizon); // Color is three floats r, g, b
-	std::copy_n(&zenith.r, 3, result.skyZenith);
+	result.skyHorizon[0] = horizon.r;
+	result.skyHorizon[1] = horizon.g;
+	result.skyHorizon[2] = horizon.b;
+	result.skyZenith[0] = zenith.r;
+	result.skyZenith[1] = zenith.g;
+	result.skyZenith[2] = zenith.b;
 	return result;
 }
 
