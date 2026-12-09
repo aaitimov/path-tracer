@@ -1,7 +1,8 @@
 # Techniques and further reading
 
 What the renderer does, where in the code, and what to read about it. Items marked *planned* are
-not in the code yet; this page is updated as they land.
+not in the code yet; this page is updated as they land. For a walkthrough of one pixel and of how
+the code came to run on the GPU, see [how-it-works.md](how-it-works.md).
 
 **If you read one thing:** *Physically Based Rendering: From Theory to Implementation* (Pharr,
 Jakob, Humphreys), 4th edition, free online at <https://pbr-book.org>. It covers almost everything
