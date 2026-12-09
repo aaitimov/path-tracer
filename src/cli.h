@@ -14,6 +14,7 @@ struct RenderOptions
 	std::string output;				   /* empty: a timestamped file name in the current directory */
 	std::optional<std::uint64_t> seed; /* unset: seeded from std::random_device */
 	bool denoise = false;			   /* denoise the image before saving it (src/denoiser.h) */
+	bool cpu = false;				   /* render on the CPU even if there is a GPU */
 };
 
 /*

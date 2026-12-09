@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <iosfwd>
 #include <memory>
 #include <string>
 #include "camera.h"
@@ -93,3 +94,8 @@ public:
 	const Image &normal();
 	static constexpr unsigned kMaxFeatureSamples = 16;
 };
+
+/* Renders on the GPU from now on if this build and machine have one (Renderer::useGpu), and
+ * returns its name; otherwise returns "CPU". Says why in `warnings` if there is a GPU it cannot
+ * use; builds without a GPU backend (Linux, Windows) render on the CPU without comment. */
+std::string useGpuIfAvailable(Renderer &renderer, std::ostream &warnings);

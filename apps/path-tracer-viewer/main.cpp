@@ -19,7 +19,6 @@
 #include <string>
 #include <vector>
 
-#include "gpu.h"
 #include "image.h"
 #include "renderer.h"
 #include "scene_file.h"
@@ -128,21 +127,7 @@ int run(const Options &options)
 	{
 		renderer.setSeed(*options.seed);
 	}
-	std::string device = "CPU";
-	if (!options.cpu)
-	{
-		std::string reason;
-		if (renderer.useGpu(reason))
-		{
-			device = renderer.gpuName();
-		}
-		else if (hasGpuDevice())
-		{
-			// There is a GPU but it cannot be used: worth saying. Builds without a GPU backend
-			// (Linux, Windows) render on the CPU without comment.
-			std::cerr << "Rendering on the CPU: " << reason << "\n";
-		}
-	}
+	std::string device = options.cpu ? "CPU" : useGpuIfAvailable(renderer, std::cerr);
 
 	if (!SDL_Init(SDL_INIT_VIDEO))
 	{
