@@ -142,7 +142,18 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 {
 	const uint count = numberOfLights(lights);
 	// Index 0 is the emitting triangles, if there are any; the point lights follow.
-	uint index = nextIndex(rng, count);
+	// Dimensions: this one, the next for the triangle, and a pair for the point on it
+	// (bounceDimension in shaders/path.slang). With one light there is nothing to choose, and its
+	// dimension is skipped.
+	uint index = 0u;
+	if (count > 1u)
+	{
+		index = nextIndex(rng, count);
+	}
+	else
+	{
+		skipDimension(rng);
+	}
 	LightSampleData sample;
 	sample.direction = float3(0.0f);
 	sample.emission = float3(0.0f);
@@ -157,9 +168,8 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 			const float target = nextFloat(rng) * lights.area;
 			const TriangleData triangle =
 				scene.triangles[lights.areaTriangles[findAreaTriangle(lights, target)]];
-			const float u1 = nextFloat(rng);
-			const float u2 = nextFloat(rng);
-			const float3 point = sampleTrianglePoint(triangle, u1, u2);
+			const float2 u = nextFloat2(rng);
+			const float3 point = sampleTrianglePoint(triangle, u.x, u.y);
 			sample.direction = normalize(point - from);
 			// The light emits only on the side its normal faces; edge-on samples (cos = 0) are
 			// discarded too, since the solid angle pdf divides by cos.

@@ -1,8 +1,10 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
+#include <set>
 #include <vector>
 
 #include "test_scenes.h"
@@ -192,10 +194,10 @@ TEST_CASE("a pixel of a threaded render equals the same pixel computed alone on 
 	const unsigned pixels[][2] = {{0, 0}, {3, 5}, {20, 11}, {39, 39}, {17, 30}};
 	for (const auto &p : pixels)
 	{
-		Rng rng = reference.pixelRng(p[0], p[1], 0);
 		Color average;
 		for (unsigned i = 1; i <= spp; i++)
 		{
+			Rng rng(7, p[0], p[1], i - 1); // sample i - 1 of the pixel
 			float jitterX = rng.nextFloat();
 			float jitterY = rng.nextFloat();
 			Color c = reference.tracePath(
@@ -409,10 +411,10 @@ TEST_CASE("progressive: setCamera restarts and resizes the image")
 	CHECK_FALSE(renderer.image().at(3, 2).isBlack());
 }
 
-TEST_CASE("random: a stream depends on the seed, the pixel and the pass, and on nothing else")
+TEST_CASE("random: a stream depends on the seed, the pixel and the sample, and on nothing else")
 {
-	const auto first = [](std::uint64_t seed, unsigned x, unsigned y, unsigned pass) {
-		return Rng(seed, x, y, pass).nextFloat();
+	const auto first = [](std::uint64_t seed, unsigned x, unsigned y, unsigned sample) {
+		return Rng(seed, x, y, sample).nextFloat();
 	};
 	CHECK(first(5, 3, 4, 0) == first(5, 3, 4, 0));
 	CHECK(first(5, 3, 4, 0) != first(5, 3, 4, 1));
@@ -445,11 +447,12 @@ TEST_CASE("random: floats stay below 1, and indices below count and equally like
 	CHECK(rng.nextIndex(1) == 0u);
 }
 
-TEST_CASE("random: draws are uniform, and neighbouring pixels and passes are uncorrelated")
+TEST_CASE("random: draws are uniform, and neighbouring pixels and pairs of dimensions are "
+		  "uncorrelated")
 {
 	// Mean 1/2 and variance 1/12 for uniform [0, 1); for independent streams the correlation of
-	// pixel (x, y) with (x + 1, y), and of pass 0 with pass 1, is about 0 (its standard error at
-	// n = 65536 is 0.004).
+	// pixel (x, y) with (x + 1, y), and of a dimension with one of another pair, is about 0 (its
+	// standard error at n = 65536 is 0.004).
 	const unsigned side = 256;
 	double sum = 0.0, sumSquares = 0.0, sumNextPixel = 0.0, sumNextPass = 0.0;
 	unsigned below = 0;
@@ -460,7 +463,10 @@ TEST_CASE("random: draws are uniform, and neighbouring pixels and passes are unc
 			Rng rng(9, x, y, 0);
 			const double u = rng.nextFloat() - 0.5;
 			const double next = Rng(9, x + 1, y, 0).nextFloat() - 0.5;
-			const double nextPass = Rng(9, x, y, 1).nextFloat() - 0.5;
+			Rng otherGroup(9, x, y, 0);
+			otherGroup.nextFloat();
+			otherGroup.nextFloat();
+			const double nextPass = otherGroup.nextFloat() - 0.5; // dimension 2
 			sum += u;
 			sumSquares += u * u;
 			sumNextPixel += u * next;
@@ -474,6 +480,125 @@ TEST_CASE("random: draws are uniform, and neighbouring pixels and passes are unc
 	CHECK(std::abs(sumNextPixel / n * 12.0) < 0.02);
 	CHECK(std::abs(sumNextPass / n * 12.0) < 0.02);
 	CHECK(below / n == doctest::Approx(0.25).epsilon(0.03));
+}
+
+TEST_CASE("random: a pixel's samples are spread evenly in every dimension, and in pairs")
+{
+	// Owen-scrambled Sobol points (shaders/random.slang): the first 2^k samples of a pixel put
+	// exactly one value in each of 2^k equal intervals, in every dimension; and every pair of
+	// dimensions (2n, 2n + 1) one in each of 2^k equal boxes of the square: for 16 samples the
+	// 4 x 4 grid, for 64 the 8 x 8 one.
+	for (unsigned pixel = 0; pixel < 20; ++pixel)
+	{
+		constexpr unsigned kSamples = 64, kDimensions = 12;
+		float u[kSamples][kDimensions];
+		for (unsigned i = 0; i < kSamples; ++i)
+		{
+			Rng rng(3, pixel, 7, i);
+			for (unsigned d = 0; d < kDimensions; ++d)
+			{
+				u[i][d] = rng.nextFloat();
+			}
+		}
+		for (unsigned d = 0; d < kDimensions; ++d)
+		{
+			for (unsigned count = 2; count <= kSamples; count *= 2)
+			{
+				std::vector<int> cells(count, 0);
+				for (unsigned i = 0; i < count; ++i)
+				{
+					++cells[static_cast<unsigned>(u[i][d] * count)];
+				}
+				CAPTURE(d);
+				CAPTURE(count);
+				CHECK(std::count(cells.begin(), cells.end(), 1) == static_cast<long>(count));
+			}
+		}
+		for (unsigned first = 0; first < kDimensions; first += 2)
+		{
+			for (unsigned side : {4u, 8u})
+			{
+				std::vector<int> boxes(side * side, 0);
+				for (unsigned i = 0; i < side * side; ++i)
+				{
+					++boxes[static_cast<unsigned>(u[i][first] * side) * side +
+							static_cast<unsigned>(u[i][first + 1] * side)];
+				}
+				CAPTURE(first);
+				CAPTURE(side);
+				CHECK(std::count(boxes.begin(), boxes.end(), 1) == static_cast<long>(side * side));
+			}
+		}
+	}
+}
+
+TEST_CASE("random: no two pixels draw the same numbers")
+{
+	// A pixel's numbers must not come from a hash of the pixel narrower than the pixel itself: with
+	// 32 bits, about n^2 / 2^33 pairs of a million pixels (128) would share all their numbers.
+	std::set<std::array<float, 4>> seen;
+	for (unsigned y = 0; y < 1024; ++y)
+	{
+		for (unsigned x = 0; x < 1024; ++x)
+		{
+			Rng rng(1, x, y, 0);
+			std::array<float, 4> first{};
+			for (float &value : first)
+			{
+				value = rng.nextFloat();
+			}
+			seen.insert(first);
+		}
+	}
+	CHECK(seen.size() == 1024u * 1024u);
+}
+
+TEST_CASE("random: different pairs of dimensions of a pixel's samples are independent")
+{
+	// Each pair has its own order of the samples (shaders/random.slang). Without it, two pairs
+	// would be the same Sobol points scrambled two ways, and strongly correlated: the 8 samples in
+	// an eighth of one dimension would all be in one eighth of the other, filling 8 boxes of the 8
+	// x 8 grid. Independent points fill about 64 (1 - 1/e) = 40 of them.
+	for (unsigned pixel = 0; pixel < 20; ++pixel)
+	{
+		for (unsigned d : {0u, 1u})
+		{
+			std::vector<int> boxes(64, 0);
+			for (unsigned i = 0; i < 64; ++i)
+			{
+				Rng rng(3, pixel, 7, i);
+				float u[4];
+				for (float &value : u)
+				{
+					value = rng.nextFloat();
+				}
+				++boxes[static_cast<unsigned>(u[d] * 8) * 8 + static_cast<unsigned>(u[d + 2] * 8)];
+			}
+			CAPTURE(pixel);
+			CAPTURE(d);
+			CHECK(64 - std::count(boxes.begin(), boxes.end(), 0) > 28);
+		}
+	}
+}
+
+TEST_CASE("a render does not depend on how its samples are split into calls")
+{
+	// A sample's random numbers depend only on the pixel and the sample's number.
+	auto once = renderCornellBox(5, 16, 4);
+	auto scene = cornellBoxScene();
+	Renderer twice(cornellBoxCamera(16, 16), std::move(scene));
+	twice.setSeed(5);
+	twice.render(1);
+	twice.render(3);
+	for (unsigned y = 0; y < 16; ++y)
+	{
+		for (unsigned x = 0; x < 16; ++x)
+		{
+			CHECK(once->image().at(x, y).r == twice.image().at(x, y).r);
+			CHECK(once->image().at(x, y).g == twice.image().at(x, y).g);
+			CHECK(once->image().at(x, y).b == twice.image().at(x, y).b);
+		}
+	}
 }
 
 TEST_CASE("progressive: passes add up to the same mean as the lit quad shows in one go")

@@ -95,7 +95,7 @@ bool haveGpu(Renderer &r)
 class FailingGpu : public Gpu
 {
 public:
-	void render(const Camera &, std::uint64_t, unsigned, unsigned, unsigned, Image &) override
+	void render(const Camera &, std::uint64_t, unsigned, unsigned, Image &) override
 	{
 		throw std::runtime_error("the GPU failed: test");
 	}

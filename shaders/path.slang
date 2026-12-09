@@ -22,6 +22,17 @@ static const float kSurfaceOffset = 1e-3f;
 // visible bias.
 static const uint kMaxPathDepth = 1000u;
 
+// The dimensions of a sample's random numbers (shaders/random.slang) each draw uses: the same kind
+// of draw always takes the same dimension, so that a pixel's samples spread evenly in each, and the
+// two numbers of a 2D draw take a pair (2n, 2n + 1), so that they spread evenly over the square.
+// The camera jitter takes 0 and 1; bounce k takes the 8 from 2 + 8k: choosing a light and the
+// triangle on it, the point on the triangle, the BRDF direction, and Russian roulette.
+static const uint kBounceDimensions = 8u;
+uint bounceDimension(uint depth, uint offset)
+{
+	return 2u + kBounceDimensions * depth + offset;
+}
+
 // Multiple importance sampling: a direction can be found by two strategies, sampling a light and
 // sampling the surface's BRDF. Both contributions are added, each weighted so that the weights of
 // all strategies that could have produced a direction sum to 1. This is the power heuristic with
@@ -116,6 +127,7 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	// Light sampling
 	if (!path.specularReflection && numberOfLights(lights) > 0u)
 	{
+		setDimension(rng, bounceDimension(path.depth, 0u));
 		const LightSampleData light = sampleLight(scene, lights, point, rng);
 		const float3 wi = light.direction;
 		// One-sided: a light behind the surface (cos <= 0) must not light it.
@@ -141,8 +153,10 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	float u2 = 0.0f;
 	if (!path.specularReflection)
 	{
-		u1 = nextFloat(rng);
-		u2 = nextFloat(rng);
+		setDimension(rng, bounceDimension(path.depth, 4u));
+		const float2 u = nextFloat2(rng);
+		u1 = u.x;
+		u2 = u.y;
 	}
 	float3 f;
 	float pdf;
@@ -168,6 +182,7 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	}
 	if (path.depth > 3u)
 	{
+		setDimension(rng, bounceDimension(path.depth, 6u));
 		if (nextFloat(rng) > p)
 		{
 			path.done = true;
@@ -194,11 +209,11 @@ public float3 tracePath(SceneView scene, LightsView lights, float3 origin, float
 // The path of the next sample of pixel (x, y): a camera ray through a random point of the pixel.
 public PathState startCameraPath(CameraData camera, uint x, uint y, inout Rng rng)
 {
-	const float jitterX = nextFloat(rng);
-	const float jitterY = nextFloat(rng);
+	setDimension(rng, 0u);
+	const float2 jitter = nextFloat2(rng);
 	// The jitter spans -0.5 to 0.5 around the centre of the pixel.
 	const float3 direction =
-		cameraRayDirection(camera, float(x) + jitterX - 0.5f, float(y) + jitterY - 0.5f);
+		cameraRayDirection(camera, float(x) + jitter.x - 0.5f, float(y) + jitter.y - 0.5f);
 	return startPath(camera.position, direction);
 }
 
@@ -209,12 +224,13 @@ public float3 addSample(float3 mean, uint n, float3 c)
 }
 
 // Adds `samples` samples to pixel (x, y), whose mean over `before` earlier samples is `mean`, and
-// returns the new mean. The samples come from `rng`, the pixel's stream for this pass.
+// returns the new mean, in a render with the 64-bit seed (seedLow, seedHigh).
 public float3 renderPixel(SceneView scene, LightsView lights, CameraData camera, uint x, uint y,
-						  uint before, uint samples, float3 mean, inout Rng rng)
+						  uint before, uint samples, float3 mean, uint seedLow, uint seedHigh)
 {
 	for (uint i = 1u; i <= samples; ++i)
 	{
+		Rng rng = makeRng(seedLow, seedHigh, x, y, before + i - 1u);
 		const PathState start = startCameraPath(camera, x, y, rng);
 		const float3 c = tracePath(scene, lights, start.origin, start.direction, rng);
 		mean = addSample(mean, before + i, c);
