@@ -1,5 +1,6 @@
 #include "renderer.h"
 #include <algorithm>
+#include <ostream>
 #include <random>
 #include "gpu.h"
 #include "shaders.h"
@@ -151,4 +152,18 @@ void Renderer::computeFeatures()
 	m_albedo = std::move(albedo);
 	m_normal = std::move(normal);
 	m_featureSamples = samples;
+}
+
+std::string useGpuIfAvailable(Renderer &renderer, std::ostream &warnings)
+{
+	std::string reason;
+	if (renderer.useGpu(reason))
+	{
+		return renderer.gpuName();
+	}
+	if (hasGpuDevice())
+	{
+		warnings << "Rendering on the CPU: " << reason << '\n';
+	}
+	return "CPU";
 }
