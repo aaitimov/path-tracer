@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <optional>
 #include <vector>
 #include "bvh.h"
@@ -45,6 +46,32 @@ bool pointVisibleInScene(const SceneArrays &scene, const Point3f &from, const Po
 
 /* The light arriving at ray.origin from ray.direction, estimated with one random path. */
 Color tracePathInScene(const SceneArrays &scene, const Ray &ray, Rng &rng);
+
+/* What the GPU kernel (shaders/gpu.slang) reads for one pass, with the layout of its Pass struct:
+ * the camera, the random seed and pass, the sample counts and the sizes of the scene's arrays. */
+struct GpuPass
+{
+	std::uint32_t camera[16]; // the Camera's leading members, laid out as CameraData
+	std::uint32_t seedLow;
+	std::uint32_t seedHigh;
+	std::uint32_t pass;
+	std::uint32_t before;
+	std::uint32_t samples;
+	std::uint32_t triangleCount;
+	std::uint32_t nodeCount;
+	std::uint32_t areaTriangleCount;
+	std::uint32_t pointLightCount;
+	float lightArea;
+};
+
+/* A GpuPass with the sizes of the scene's arrays filled in and the rest zero. */
+GpuPass gpuPassOf(const SceneArrays &scene);
+
+/* Sets the pass's camera, seed and sample counts: for adding `samples` samples to every pixel,
+ * which have `before` so far, in pass `pass` of a render with `seed`. On the GPU, the pass is then
+ * what renderPixelInScene is on the CPU. */
+void setGpuPass(GpuPass &gpuPass, const Camera &camera, std::uint64_t seed, unsigned pass,
+				unsigned before, unsigned samples);
 
 /* Adds `samples` samples to pixel (x, y), whose mean over `before` earlier samples is `mean`, and
  * returns the new mean. `rng` is the pixel's stream for this pass. */

@@ -1,10 +1,13 @@
 #pragma once
 #include <cstdint>
 #include <memory>
+#include <string>
 #include "camera.h"
 #include "scene.h"
 #include "image.h"
 #include "random.h"
+
+class Gpu;
 
 class Renderer
 {
@@ -12,12 +15,26 @@ private:
 	Camera m_camera;
 	std::unique_ptr<Scene> m_scene;
 	std::unique_ptr<Image> m_image;
-	unsigned m_samples = 0; // samples per pixel in the image so far
-	unsigned m_passes = 0;	// how many times render() added samples since the last reset
-	std::uint64_t m_seed;	// of the random numbers; a random one unless setSeed is called
+	unsigned m_samples = 0;		// samples per pixel in the image so far
+	unsigned m_passes = 0;		// how many times render() added samples since the last reset
+	std::uint64_t m_seed;		// of the random numbers; a random one unless setSeed is called
+	std::unique_ptr<Gpu> m_gpu; // renders instead of the CPU when set (useGpu)
 
 public:
 	Renderer(const Camera &camera, std::unique_ptr<Scene> scene);
+	~Renderer();
+	Renderer(Renderer &&) noexcept;
+	Renderer &operator=(Renderer &&) noexcept;
+
+	/* Renders on the GPU from now on, if this build and machine have one (src/gpu.h), and returns
+	 * true. Otherwise returns false, keeps rendering on the CPU, and puts the reason in `reason`.
+	 * The GPU runs the same code with the same random numbers, so the images agree with the
+	 * CPU's up to float rounding (which can send a path a different way). Each render() call is
+	 * one GPU job, which should stay well under a second: render a few samples per call. */
+	bool useGpu(std::string &reason);
+
+	/* The name of the GPU rendering, or empty when the CPU renders. */
+	std::string gpuName() const;
 
 	/* Adds `samples` more samples to every pixel; the image is the mean of all samples so far.
 	 * Every call draws new random numbers, so calling it again refines the image (an interactive

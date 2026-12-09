@@ -1,5 +1,6 @@
 #include "renderer.h"
 #include <random>
+#include "gpu.h"
 #include "shaders.h"
 
 Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
@@ -8,6 +9,22 @@ Renderer::Renderer(const Camera &camera, std::unique_ptr<Scene> scene)
 {
 	std::random_device device;
 	m_seed = (static_cast<std::uint64_t>(device()) << 32) | device();
+}
+
+// Here, where Gpu is a complete type.
+Renderer::~Renderer() = default;
+Renderer::Renderer(Renderer &&) noexcept = default;
+Renderer &Renderer::operator=(Renderer &&) noexcept = default;
+
+bool Renderer::useGpu(std::string &reason)
+{
+	m_gpu = makeGpu(m_scene->arrays(), reason);
+	return m_gpu != nullptr;
+}
+
+std::string Renderer::gpuName() const
+{
+	return m_gpu != nullptr ? m_gpu->name() : std::string();
 }
 
 void Renderer::setSeed(std::uint64_t seed)
@@ -29,6 +46,13 @@ void Renderer::render(unsigned nSamples)
 	}
 	const unsigned before = m_samples;
 	const unsigned pass = m_passes;
+	if (m_gpu != nullptr)
+	{
+		m_gpu->render(m_camera, m_seed, pass, before, nSamples, *m_image);
+		m_samples += nSamples;
+		++m_passes;
+		return;
+	}
 	const SceneArrays arrays = m_scene->arrays();
 	m_image->forEach([&](unsigned x, unsigned y) {
 		// A stream per pixel and pass, so the result does not depend on which thread renders it, or

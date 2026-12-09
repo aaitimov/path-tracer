@@ -107,7 +107,10 @@ below, with code. "PBRT" in the lists means this book.
   long before it has converged. Read: Dammertz et al., "Edge-Avoiding A-Trous Wavelet Transform
   for Fast Global Illumination Filtering" (HPG 2010), simple and classic; Intel Open Image Denoise
   for a neural one that runs on the CPU.
-- **GPU path tracing.** Read: Aila and Laine, "Understanding the Efficiency of Ray Traversal on
+- **GPU path tracing.** The viewer can render on the GPU with Metal (`--gpu`): one GPU thread per
+  pixel runs the whole path, the same Slang code as the CPU ("megakernel"). It is not yet much
+  faster than the CPU on an M1: the BVH traversal stack spills out of registers, few threads fit
+  on the GPU at once, and the threads of a group wait for the longest path among them. Read: Aila and Laine, "Understanding the Efficiency of Ray Traversal on
   GPUs" (HPG 2009); Laine, Karras, Aila, "Megakernels Considered Harmful: Wavefront Path Tracing
   on GPUs" (HPG 2013).
 - **Other light transport algorithms.** Bidirectional path tracing (Lafortune and Willems, 1993;

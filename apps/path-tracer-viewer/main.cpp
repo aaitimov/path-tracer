@@ -34,6 +34,7 @@ struct Options
 	unsigned frames = 0; // 0: run until the window is closed
 	std::string screenshot;
 	std::optional<std::uint64_t> seed;
+	bool gpu = false; // render on the GPU, if this build and machine have one
 };
 
 constexpr Uint64 kTitleIntervalMilliseconds = 250;
@@ -117,6 +118,19 @@ int run(const Options &options)
 	if (options.seed.has_value())
 	{
 		renderer.setSeed(*options.seed);
+	}
+	std::string device = "CPU";
+	if (options.gpu)
+	{
+		std::string reason;
+		if (renderer.useGpu(reason))
+		{
+			device = renderer.gpuName();
+		}
+		else
+		{
+			std::cerr << "Rendering on the CPU: " << reason << "\n";
+		}
 	}
 
 	if (!SDL_Init(SDL_INIT_VIDEO))
@@ -245,8 +259,8 @@ int run(const Options &options)
 		if (SDL_GetTicks() - lastTitle >= kTitleIntervalMilliseconds)
 		{
 			char title[256];
-			std::snprintf(title, sizeof title, "%s - %u spp - %.0f ms per pass - %ux%u%s",
-						  sceneName.c_str(), renderer.samples(), passMilliseconds,
+			std::snprintf(title, sizeof title, "%s - %s - %u spp - %.0f ms per pass - %ux%u%s",
+						  sceneName.c_str(), device.c_str(), renderer.samples(), passMilliseconds,
 						  renderer.image().width(), renderer.image().height(),
 						  frame.preview ? " (preview)" : "");
 			SDL_SetWindowTitle(window, title);
@@ -297,6 +311,9 @@ int main(int argc, char **argv)
 				   "Stop refining at this many samples per pixel (the processor then idles)")
 		->check(CLI::Range(1u, 100000000u));
 	app.add_option("--seed", options.seed, "Random seed (the same seed gives the same image)");
+	app.add_flag(
+		"--gpu", options.gpu,
+		"Render on the GPU (Metal, macOS only so far); falls back to the CPU if there is none");
 	app.add_option("--frames", options.frames,
 				   "Run this many passes and exit instead of waiting for the window to close "
 				   "(for tests; use with --screenshot)");

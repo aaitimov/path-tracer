@@ -147,6 +147,33 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   set_source_files_properties(src/shaders.cpp PROPERTIES COMPILE_OPTIONS -fno-strict-aliasing)
 endif()
 
+# The GPU backend: Metal on macOS (src/metal_gpu.mm, Objective-C++), none elsewhere yet. The kernel,
+# shaders/gpu.slang, becomes Metal source here, embedded in the library as a string; Metal compiles
+# it when the program starts, so the build needs no Metal compiler.
+if(APPLE)
+  enable_language(OBJCXX)
+  set(PT_METAL_SOURCE ${CMAKE_CURRENT_BINARY_DIR}/generated/gpu.metal)
+  set(PT_METAL_GENERATED ${CMAKE_CURRENT_BINARY_DIR}/generated/gpu_metal.inc)
+  add_custom_command(
+    OUTPUT ${PT_METAL_GENERATED}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/generated
+    COMMAND ${SLANGC_EXE} ${CMAKE_CURRENT_SOURCE_DIR}/shaders/gpu.slang -target metal
+      -entry renderPass -stage compute -o ${PT_METAL_SOURCE}
+    COMMAND ${CMAKE_COMMAND} -DINPUT=${PT_METAL_SOURCE} -DOUTPUT=${PT_METAL_GENERATED}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_text.cmake
+    DEPENDS ${PT_SHADERS} ${PT_SLANG_STAMP} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_text.cmake
+    VERBATIM
+  )
+  add_custom_target(pt_metal DEPENDS ${PT_METAL_GENERATED})
+  add_dependencies(pathtracer_core pt_metal)
+  target_sources(pathtracer_core PRIVATE src/metal_gpu.mm)
+  set_source_files_properties(src/metal_gpu.mm PROPERTIES
+    COMPILE_OPTIONS -fobjc-arc OBJECT_DEPENDS ${PT_METAL_GENERATED})
+  target_link_libraries(pathtracer_core PUBLIC "-framework Metal" "-framework Foundation")
+else()
+  target_sources(pathtracer_core PRIVATE src/gpu_none.cpp)
+endif()
+
 # The renderer executable. Programs live in apps/, one folder each; the library is in src/.
 add_executable(path-tracer apps/path-tracer/main.cpp)
 target_link_libraries(path-tracer PRIVATE pathtracer_core)

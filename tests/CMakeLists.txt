@@ -7,6 +7,7 @@ add_executable(unit_tests
   camera_test.cpp
   image_test.cpp
   cli_test.cpp
+  gpu_test.cpp
   light_test.cpp
   material_registry_test.cpp
   mirror_spheres_test.cpp
