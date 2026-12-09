@@ -50,7 +50,7 @@ The window can be resized; the image is rendered at the window's size.
 | `--scene PATH` | required | JSON scene file ([format](scene-format.md)) |
 | `--width N`, `--height N` | 512 | Starting window size, 16 to 8192 |
 | `--max-samples N` | 1024 | Stop refining at this many samples per pixel; the processor then idles |
-| `--seed N` | random | Same seed and same inputs give the same image |
+| `--seed N` | random | Same seed and same inputs give the same image on the same device (the GPU's agrees with the CPU's only up to float rounding; `--cpu` for the CPU's) |
 | `--cpu` | off | Render on the CPU even if there is a GPU. Without it the GPU renders where this build has one (Metal, macOS only so far), and the viewer falls back to the CPU, saying why, if there is none or it fails later |
 | `--frames N`, `--screenshot PATH` | off | Run N passes, write the image to a BMP and exit (for tests; see below) |
 

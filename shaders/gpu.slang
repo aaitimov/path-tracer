@@ -1,5 +1,5 @@
-// The GPU entry point: one thread per pixel, each adding samples to its pixel's running mean, with
-// the same renderPixel the CPU runs. The build turns it into Metal source, which src/metal_gpu.mm
+// The GPU entry point: each thread adds samples to the running means of several pixels, with
+// the same path steps and random numbers as renderPixel on the CPU (see renderPass below). The build turns it into Metal source, which src/metal_gpu.mm
 // compiles when it starts. The scene arrays are bound one by one rather than as SceneView and
 // LightsView parameter blocks, so the host needs no argument buffers. Everything is in structured
 // buffers, whose layout is the C++ one (float3 takes 12 bytes); in a constant buffer Metal would
@@ -24,6 +24,10 @@ StructuredBuffer<PointLightData> pointLights;
 // is 3 floats; src/shaders.cpp checks that.)
 RWStructuredBuffer<float> image;
 
+// Where each pixel's random stream stands, kept between the jobs a pass with many samples per pixel
+// is split into, so that a later job goes on with the stream instead of starting it again.
+RWStructuredBuffer<uint4> keys;
+
 struct Pass
 {
 	CameraData camera;
@@ -40,6 +44,7 @@ struct Pass
 	uint firstRow; // of the band of rows this job renders (a pass may be split into several)
 	uint rows;	   // in the band
 	uint threads;  // started for the band; thread i renders pixels i, i + threads, ...
+	uint resume;   // 1 if an earlier job of this pass left the pixels' streams in `keys`
 }
 // One element, laid out as GpuPass in src/shaders.h.
 StructuredBuffer<Pass> passes;
@@ -54,6 +59,19 @@ void storePixel(uint i, float3 c)
 	image[3u * i] = c.x;
 	image[3u * i + 1u] = c.y;
 	image[3u * i + 2u] = c.z;
+}
+
+// The random numbers of pixel (x, y) in this pass: from the start, or where an earlier job of the
+// pass left them.
+Rng startStream(Pass pass, uint pixel, uint x, uint y)
+{
+	if (pass.resume != 0u)
+	{
+		Rng rng;
+		rng.key = keys[pixel];
+		return rng;
+	}
+	return makeRng(pass.seedLow, pass.seedHigh, x, y, pass.pass);
 }
 
 // Each thread renders every `threads`-th pixel of the band, one bounce per turn of the loop, and
@@ -92,7 +110,7 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	uint x = pixel % width;
 	uint y = pixel / width;
 	float3 mean = loadPixel(pixel);
-	Rng rng = makeRng(pass.seedLow, pass.seedHigh, x, y, pass.pass);
+	Rng rng = startStream(pass, pixel, x, y);
 	uint done = 0u; // samples of this pixel finished in this pass
 	PathState path = startCameraPath(pass.camera, x, y, rng);
 	while (true)
@@ -107,6 +125,7 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 		if (done == pass.samples)
 		{
 			storePixel(pixel, mean);
+			keys[pixel] = rng.key;
 			pixel += pass.threads;
 			if (pixel >= end)
 			{
@@ -115,7 +134,7 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 			x = pixel % width;
 			y = pixel / width;
 			mean = loadPixel(pixel);
-			rng = makeRng(pass.seedLow, pass.seedHigh, x, y, pass.pass);
+			rng = startStream(pass, pixel, x, y);
 			done = 0u;
 		}
 		path = startCameraPath(pass.camera, x, y, rng);

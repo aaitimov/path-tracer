@@ -65,6 +65,7 @@ struct GpuPass
 	std::uint32_t firstRow; // of the band of rows a GPU job renders
 	std::uint32_t rows;		// in the band
 	std::uint32_t threads;	// started for the band; thread i renders pixels i, i + threads, ...
+	std::uint32_t resume;	// 1 if an earlier job of the pass left the pixels' random streams
 };
 
 /* A GpuPass with the sizes of the scene's arrays filled in and the rest zero. */

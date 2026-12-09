@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "gpu.h"
 #include "image.h"
 #include "renderer.h"
 #include "scene_file.h"
@@ -127,8 +128,10 @@ int run(const Options &options)
 		{
 			device = renderer.gpuName();
 		}
-		else
+		else if (hasGpuDevice())
 		{
+			// There is a GPU but it cannot be used: worth saying. Builds without a GPU backend
+			// (Linux, Windows) render on the CPU without comment.
 			std::cerr << "Rendering on the CPU: " << reason << "\n";
 		}
 	}

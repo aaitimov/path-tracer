@@ -157,10 +157,11 @@ TEST_CASE("gpu: reset and a new camera size start again, as on the CPU")
 	checkAgreement(cpu, gpu);
 }
 
-TEST_CASE("gpu: a pass too big for one GPU job is split, and still renders as on the CPU")
+TEST_CASE("gpu: a pass with many samples is split into GPU jobs, and still renders as on the CPU")
 {
 	// 64 x 64 pixels at 100 samples each is more than one GPU job takes (src/metal_gpu.mm), so the
-	// pass runs as bands of rows.
+	// pass runs as two chunks of samples, the second going on with each pixel's random stream where
+	// the first left it.
 	Renderer cpu = renderer("cornell", 64, 5);
 	Renderer gpu = renderer("cornell", 64, 5);
 	if (!haveGpu(gpu))

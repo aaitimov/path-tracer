@@ -154,7 +154,7 @@ struct ShaderLayout
 	static_assert(offsetof(Bvh::Node, boxMin) == 0 && offsetof(Bvh::Node, offset) == 12);
 	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, count) == 28);
 
-	static_assert(sizeof(GpuPass) == 116 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
+	static_assert(sizeof(GpuPass) == 120 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
 
 	static void copyCamera(const Camera &camera, std::uint32_t (&out)[16])
 	{

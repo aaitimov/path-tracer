@@ -33,13 +33,16 @@ enum Slot : NSUInteger
 	kCumulativeArea,
 	kPointLights,
 	kImage,
+	kKeys,
 	kPass,
 	kSlots
 };
 
-// A pass is split into bands of rows, each its own GPU job, of about this many samples (pixels
-// times samples per pixel): on an M1 a few tens of milliseconds, far below the seconds after which
-// macOS stops a GPU job. One row is the least, however wide.
+// A pass is split into GPU jobs of about this many samples (pixels times samples per pixel): on an
+// M1 a few tens of milliseconds, far below the seconds after which macOS stops a GPU job. A job
+// covers a band of rows, and, if a pass has many samples per pixel, some of them: a chunk. Chunks
+// keep each job wide enough to fill the GPU (kThreadsPerJob pixels where the image has as many).
+// One row and one sample are the least, however wide the image.
 constexpr std::size_t kSamplesPerJob = std::size_t(1) << 18;
 
 // GPU threads started per job; each renders every kThreadsPerJob-th pixel of its band, starting a
@@ -98,8 +101,9 @@ public:
 		m_buffers[kAreaTriangles] = buffer(scene.areaLights.triangles());
 		m_buffers[kCumulativeArea] = buffer(scene.areaLights.cumulativeArea());
 		m_buffers[kPointLights] = buffer(scene.pointLights);
-		m_buffers[kImage] = nil; // sized on the first render
-		m_buffers[kPass] = nil;	 // as many bands as the first render needs
+		m_buffers[kImage] = nil; // sized on the first render, with kKeys
+		m_buffers[kKeys] = nil;
+		m_buffers[kPass] = nil; // as many bands as the first render needs
 		if (m_queue == nil)
 		{
 			throw std::runtime_error("could not create a Metal command queue");
@@ -117,50 +121,67 @@ public:
 		{
 			const unsigned width = image.width();
 			const unsigned height = image.height();
-			const std::size_t perRow = std::size_t(width) * samples;
+			// Samples per pixel in one job: enough for kSamplesPerJob over as many pixels as
+			// threads.
+			const std::size_t pixels = std::size_t(width) * height;
+			const unsigned chunk = static_cast<unsigned>(std::clamp<std::size_t>(
+				kSamplesPerJob / std::min(pixels, kThreadsPerJob), 1, samples));
+			const std::size_t perRow = std::size_t(width) * chunk;
 			const unsigned rowsPerBand = static_cast<unsigned>(std::clamp<std::size_t>(
 				kSamplesPerJob / std::max<std::size_t>(perRow, 1), 1, height));
 			const unsigned bands = (height + rowsPerBand - 1) / rowsPerBand;
-			if (m_buffers[kPass] == nil || m_buffers[kPass].length < bands * kPassStride)
+			const unsigned chunks = (samples + chunk - 1) / chunk;
+			const std::size_t jobCount = std::size_t(bands) * chunks;
+			if (m_buffers[kPass] == nil || m_buffers[kPass].length < jobCount * kPassStride)
 			{
-				m_buffers[kPass] = buffer(nullptr, bands * kPassStride);
+				m_buffers[kPass] = buffer(nullptr, jobCount * kPassStride);
 			}
 			// The image is 3 floats per pixel on both sides (src/shaders.cpp checks Color).
-			const std::size_t bytes = std::size_t(width) * height * sizeof(Color);
+			const std::size_t bytes = pixels * sizeof(Color);
 			if (m_buffers[kImage] == nil || m_buffers[kImage].length < bytes)
 			{
 				m_buffers[kImage] = buffer(nullptr, bytes);
+				m_buffers[kKeys] = buffer(nullptr, pixels * 4 * sizeof(std::uint32_t));
 			}
 			std::memcpy(m_buffers[kImage].contents, image.data(), bytes);
 
-			// Every band is a command buffer of its own; the queue runs them one after another.
+			// Every job is a command buffer of its own; the queue runs them one after another, so
+			// a chunk's jobs see the streams and means the previous chunk left.
 			std::vector<id<MTLCommandBuffer>> jobs;
 			setGpuPass(m_pass, camera, seed, pass, before, samples);
-			for (unsigned band = 0; band < bands; ++band)
+			for (unsigned c = 0; c < chunks; ++c)
 			{
-				const unsigned firstRow = band * rowsPerBand;
-				const unsigned rows = std::min(rowsPerBand, height - firstRow);
-				const unsigned threads = static_cast<unsigned>(
-					std::min<std::size_t>(std::size_t(width) * rows, kThreadsPerJob));
-				m_pass.firstRow = firstRow;
-				m_pass.rows = rows;
-				m_pass.threads = threads;
-				std::memcpy(static_cast<char *>(m_buffers[kPass].contents) + band * kPassStride,
-							&m_pass, sizeof m_pass);
-				id<MTLCommandBuffer> commands = [m_queue commandBuffer];
-				id<MTLComputeCommandEncoder> encoder = [commands computeCommandEncoder];
-				[encoder setComputePipelineState:m_pipeline];
-				for (NSUInteger slot = 0; slot < kSlots; ++slot)
+				const unsigned firstSample = c * chunk;
+				m_pass.before = before + firstSample;
+				m_pass.samples = std::min(chunk, samples - firstSample);
+				m_pass.resume = c > 0 ? 1 : 0;
+				for (unsigned band = 0; band < bands; ++band)
 				{
-					[encoder setBuffer:m_buffers[slot]
-								offset:slot == kPass ? band * kPassStride : 0
-							   atIndex:slot];
+					const unsigned firstRow = band * rowsPerBand;
+					const unsigned rows = std::min(rowsPerBand, height - firstRow);
+					const unsigned threads = static_cast<unsigned>(
+						std::min<std::size_t>(std::size_t(width) * rows, kThreadsPerJob));
+					m_pass.firstRow = firstRow;
+					m_pass.rows = rows;
+					m_pass.threads = threads;
+					const std::size_t offset = jobs.size() * kPassStride;
+					std::memcpy(static_cast<char *>(m_buffers[kPass].contents) + offset, &m_pass,
+								sizeof m_pass);
+					id<MTLCommandBuffer> commands = [m_queue commandBuffer];
+					id<MTLComputeCommandEncoder> encoder = [commands computeCommandEncoder];
+					[encoder setComputePipelineState:m_pipeline];
+					for (NSUInteger slot = 0; slot < kSlots; ++slot)
+					{
+						[encoder setBuffer:m_buffers[slot]
+									offset:slot == kPass ? offset : 0
+								   atIndex:slot];
+					}
+					[encoder dispatchThreads:MTLSizeMake(threads, 1, 1)
+						threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
+					[encoder endEncoding];
+					[commands commit];
+					jobs.push_back(commands);
 				}
-				[encoder dispatchThreads:MTLSizeMake(threads, 1, 1)
-					threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
-				[encoder endEncoding];
-				[commands commit];
-				jobs.push_back(commands);
 			}
 			for (id<MTLCommandBuffer> commands : jobs)
 			{
