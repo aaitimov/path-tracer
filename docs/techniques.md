@@ -1,7 +1,8 @@
 # Techniques and further reading
 
 What the renderer does, where in the code, and what to read about it. Items marked *planned* are
-not in the code yet; this page is updated as they land.
+not in the code yet; this page is updated as they land. For a walkthrough of one pixel and of how
+the code came to run on the GPU, see [how-it-works.md](how-it-works.md).
 
 **If you read one thing:** *Physically Based Rendering: From Theory to Implementation* (Pharr,
 Jakob, Humphreys), 4th edition, free online at <https://pbr-book.org>. It covers almost everything
@@ -11,15 +12,15 @@ below, with code. "PBRT" in the lists means this book.
 
 - **Path tracing.** Each pixel is estimated by shooting random paths from the camera and averaging
   the light they find. It is a Monte Carlo solution of the rendering equation. More samples per
-  pixel means less noise. `tracePath` in `shaders/path.slang`.
+  pixel means less noise. `stepPath` (one bounce) and `renderPixel` in `shaders/path.slang`.
   Read: Kajiya, "The Rendering Equation" (SIGGRAPH 1986); PBRT chapters on the light transport
   equation and path tracing; Veach's PhD thesis (1997), chapters 1 to 3 for the Monte Carlo basics.
 - **Next-event estimation (NEE), also "direct light sampling".** At every bounce a point on a light
   is picked and a shadow ray checks that it is visible, instead of hoping a random bounce hits the
-  light. `tracePath` ("Light sampling"), and `sampleLight` in `shaders/lights.slang`.
+  light. `stepPath` ("Light sampling"), and `sampleLight` in `shaders/lights.slang`.
   Read: PBRT, the chapter on direct lighting (light sampling); Veach's thesis, chapter 9.
 - **Russian roulette.** Long paths are ended at random, and the survivors are scaled up to
-  compensate, so the result stays unbiased without tracing endless paths. `tracePath`
+  compensate, so the result stays unbiased without tracing endless paths. `stepPath`
   ("Russian roulette"). Read: Arvo and Kirk, "Particle Transport and Image Synthesis" (SIGGRAPH
   1990); PBRT, the section on Russian roulette.
 - **Multiple importance sampling (MIS).** A light can be found two ways: by sampling a point on it
@@ -27,7 +28,7 @@ below, with code. "PBRT" in the lists means this book.
   is bad (a small light is found reliably by sampling it, a glossy surface sends its bounces in
   the useful directions). Both contributions are added, each multiplied by a weight so that the
   weights for the same direction sum to 1; the weight here is the power heuristic with exponent
-  2. `powerHeuristic` in `shaders/path.slang`; the two sides are in `tracePath` ("Light
+  2. `powerHeuristic` in `shaders/path.slang`; the two sides are in `stepPath` ("Light
   sampling" and the emission found by a bounce), and `lightPdfSolidAngle` in
   `shaders/lights.slang` gives the probability light sampling assigns to a direction. For the
   diffuse materials of the current scenes it changes the average image by nothing and the
