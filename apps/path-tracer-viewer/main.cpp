@@ -33,8 +33,8 @@ struct Options
 	std::string scene;
 	unsigned width = 512;
 	unsigned height = 512;
-	unsigned maxSamples = 1024;
-	unsigned frames = 0; // 0: run until the window is closed
+	std::optional<unsigned> maxSamples; // unset: kMaxSamples, or kMaxDenoisedSamples when denoising
+	unsigned frames = 0;				// 0: run until the window is closed
 	std::string screenshot;
 	std::optional<std::uint64_t> seed;
 	bool cpu = false;	  // render on the CPU even if there is a GPU
@@ -42,6 +42,11 @@ struct Options
 };
 
 constexpr Uint64 kTitleIntervalMilliseconds = 250;
+
+// Where refining stops unless --max-samples says otherwise. A denoised image hardly changes after
+// about a hundred samples, so with denoising on it stops much earlier.
+constexpr unsigned kMaxSamples = 1024;
+constexpr unsigned kMaxDenoisedSamples = 128;
 
 std::string timestampedName()
 {
@@ -161,17 +166,21 @@ int run(const Options &options)
 	const std::string sceneName = std::filesystem::path(options.scene).filename().string();
 	Display display(sdlRenderer);
 
-	// Denoising: the denoised image is remade only when the image has new samples.
-	std::unique_ptr<Denoiser> denoiser;
+	// Denoising: the denoised image is remade when the image has new samples, with OIDN's fast
+	// setting, and once more with its best (sharper, about 3 times slower) when refining stops.
+	std::unique_ptr<Denoiser> fastDenoiser;
+	std::unique_ptr<Denoiser> bestDenoiser;
 	bool denoise = false;
 	Image denoised(1, 1);
 	unsigned denoisedSamples = 0; // of the image `denoised` was made from; 0: none
+	bool denoisedBest = false;	  // whether `denoised` was made with bestDenoiser
 	auto setDenoise = [&](bool on) {
-		if (on && denoiser == nullptr)
+		if (on && bestDenoiser == nullptr)
 		{
 			try
 			{
-				denoiser = std::make_unique<Denoiser>(Denoiser::Quality::Fast);
+				fastDenoiser = std::make_unique<Denoiser>(Denoiser::Quality::Fast);
+				bestDenoiser = std::make_unique<Denoiser>(Denoiser::Quality::High);
 			}
 			catch (const std::exception &failure)
 			{
@@ -185,6 +194,9 @@ int run(const Options &options)
 	setDenoise(options.denoise);
 	// What the window shows, and what S and --screenshot save.
 	auto shown = [&]() -> const Image & { return denoise ? denoised : renderer.image(); };
+	auto maxSamples = [&]() {
+		return options.maxSamples.value_or(denoise ? kMaxDenoisedSamples : kMaxSamples);
+	};
 
 	Uint64 lastTitle = 0;
 	double passMilliseconds = 0.0;
@@ -256,7 +268,7 @@ int run(const Options &options)
 		}
 
 		// Nothing to compute: wait for the mouse instead of keeping every core busy.
-		const bool idle = renderer.samples() >= options.maxSamples && !view.moving(SDL_GetTicks());
+		const bool idle = renderer.samples() >= maxSamples() && !view.moving(SDL_GetTicks());
 		SDL_Event event;
 		bool haveEvent = (idle && options.frames == 0) ? SDL_WaitEventTimeout(&event, 100)
 													   : SDL_PollEvent(&event);
@@ -276,7 +288,7 @@ int run(const Options &options)
 			renderer.setCamera(frame.camera);
 			denoisedSamples = 0; // a new image, even if it has as many samples as the last one
 		}
-		if (frame.preview || renderer.samples() < options.maxSamples)
+		if (frame.preview || renderer.samples() < maxSamples())
 		{
 			const auto start = std::chrono::steady_clock::now();
 			renderer.render(1);
@@ -291,7 +303,8 @@ int run(const Options &options)
 			passMilliseconds = elapsed.count();
 		}
 
-		if (denoise && denoisedSamples != renderer.samples())
+		const bool finished = !frame.preview && renderer.samples() >= maxSamples();
+		if (denoise && (denoisedSamples != renderer.samples() || (finished && !denoisedBest)))
 		{
 			try
 			{
@@ -300,8 +313,10 @@ int run(const Options &options)
 				{
 					denoised = Image(renderer.image().width(), renderer.image().height());
 				}
-				denoiser->denoise(renderer.image(), renderer.albedo(), renderer.normal(), denoised);
+				Denoiser &denoiser = finished ? *bestDenoiser : *fastDenoiser;
+				denoiser.denoise(renderer.image(), renderer.albedo(), renderer.normal(), denoised);
 				denoisedSamples = renderer.samples();
+				denoisedBest = finished;
 			}
 			catch (const std::exception &failure)
 			{
@@ -368,8 +383,10 @@ int main(int argc, char **argv)
 		->check(CLI::Range(16u, 8192u));
 	app.add_option("--height", options.height, "Window height in pixels")
 		->check(CLI::Range(16u, 8192u));
-	app.add_option("--max-samples", options.maxSamples,
-				   "Stop refining at this many samples per pixel (the processor then idles)")
+	app.add_option(
+		   "--max-samples", options.maxSamples,
+		   "Stop refining at this many samples per pixel (the processor then idles; default "
+		   "1024, or 128 with denoising on)")
 		->check(CLI::Range(1u, 100000000u));
 	app.add_option("--seed", options.seed, "Random seed (the same seed gives the same image)");
 	app.add_flag("--denoise", options.denoise,
