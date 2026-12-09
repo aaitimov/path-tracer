@@ -22,6 +22,7 @@ private:
 	std::vector<Sphere> m_spheres;
 	std::vector<PointLight> m_pointLights;
 	AreaLights m_areaLights; // the triangles whose material emits
+	Sky m_sky;				 // black: no sky
 
 	// Built by the first query after something was added. Queries run on many threads at once, so
 	// the build is guarded; adding while querying is not allowed.
@@ -54,6 +55,10 @@ public:
 	void addSphere(const Sphere &sphere);
 
 	void addPointLight(const PointLight &light);
+
+	/* The light arriving along rays that hit nothing. It lights the scene too, but is not a light
+	 * for numberOfLights and sampleLight: only rays that leave the scene find it. */
+	void setSky(const Sky &sky);
 
 	std::optional<Intersection> intersect(const Ray &r) const;
 

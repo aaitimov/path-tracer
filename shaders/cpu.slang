@@ -159,6 +159,11 @@ export __extern_cpp float3 slangCameraRay(CameraData camera, float x, float y)
 	return cameraRayDirection(camera, x, y);
 }
 
+export __extern_cpp float3 slangSkyRadiance(LightsView lights, float3 direction)
+{
+	return skyRadiance(lights, direction);
+}
+
 export __extern_cpp float slangPowerHeuristic(float pdf, float otherPdf)
 {
 	return powerHeuristic(pdf, otherPdf);

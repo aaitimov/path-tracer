@@ -48,6 +48,11 @@ Vectors and colours are arrays of 3 numbers. Colour components must not be negat
   infinitely far away, arriving from one direction everywhere, with hard shadows. `direction` points towards the sun (from the
   scene; any length but zero), `irradiance` (> 0) is the power per unit area it gives a surface facing it, and `color` defaults to
   white. Example: `{"type": "sun", "direction": [-0.25, 1.2, 1], "irradiance": 8, "color": [1, 0.95, 0.85]}`.
+- `sky`: the light arriving along rays that hit nothing, `{"horizon": [...], "zenith": [...]}`, both colours required: `horizon`
+  looking level (and below the horizon), blending linearly with the height of the direction into `zenith` straight up. Give
+  both the same colour for a uniform sky. Without a `sky`, rays that hit nothing see black. The sky lights the scene, but it does
+  not count as one of the lights a scene needs, and only rays that happen to leave the scene find it, so a sky seen through a
+  small opening is noisy. Example: `"sky": {"horizon": [0.9, 0.95, 1], "zenith": [0.25, 0.45, 0.9]}`.
 
 ## Lights
 

@@ -328,6 +328,23 @@ TEST_CASE("scene file: a sun has a direction towards it, an irradiance and a col
 		"position"));
 }
 
+TEST_CASE("scene file: a sky has a horizon and a zenith colour, and is not a light")
+{
+	LoadedScene loaded = parse(scene(R"("sky": {"horizon": [1, 0.5, 0.25], "zenith": [0, 0, 1]})"));
+	const Sky &sky = loaded.scene->arrays().sky;
+	CHECK(sky.horizon.g == 0.5f);
+	CHECK(sky.zenith.b == 1.f);
+	CHECK(loaded.scene->numberOfLights() == 1); // the point light only
+
+	CHECK(parse(scene("")).scene->arrays().sky.zenith.b == 0.f); // no sky: black
+	CHECK(mentions(errorOf(scene(R"("sky": {"horizon": [1, 1, 1]})")), "zenith"));
+	CHECK(mentions(
+		errorOf(scene(R"("sky": {"horizon": [1, 1, 1], "zenith": [1, 1, 1], "sun": 1})")), "sun"));
+	CHECK(mentions(errorOf(R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0]},
+		"sky": {"horizon": [1, 1, 1], "zenith": [1, 1, 1]}})"),
+				   "at least one light"));
+}
+
 TEST_CASE("scene file: a mesh with an emitting material is a light that rays can hit")
 {
 	LoadedScene loaded = parse(R"({

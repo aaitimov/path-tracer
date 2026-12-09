@@ -21,6 +21,7 @@ struct SceneArrays
 	const Bvh &bvh;
 	const AreaLights &areaLights;
 	const std::vector<PointLight> &pointLights;
+	const Sky &sky;
 };
 
 /* The nearest hit at a distance above 0. */
@@ -65,6 +66,8 @@ struct GpuPass
 	std::uint32_t firstRow; // of the band of rows a GPU job renders
 	std::uint32_t rows;		// in the band
 	std::uint32_t threads;	// started for the band; thread i renders pixels i, i + threads, ...
+	float skyHorizon[3];
+	float skyZenith[3];
 };
 
 /* A GpuPass with the sizes of the scene's arrays filled in and the rest zero. */

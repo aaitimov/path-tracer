@@ -81,7 +81,12 @@ void Scene::updateBvh() const
 SceneArrays Scene::arrays() const
 {
 	updateBvh();
-	return {m_triangles, m_spheres, m_materials, m_bvh, m_areaLights, m_pointLights};
+	return {m_triangles, m_spheres, m_materials, m_bvh, m_areaLights, m_pointLights, m_sky};
+}
+
+void Scene::setSky(const Sky &sky)
+{
+	m_sky = sky;
 }
 
 std::optional<Intersection> Scene::intersect(const Ray &r) const

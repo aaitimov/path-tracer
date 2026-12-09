@@ -91,6 +91,9 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	const SurfaceHit hit = intersectScene(scene, path.origin, path.direction);
 	if (!hit.found)
 	{
+		// The ray leaves the scene and sees the sky. Light sampling never picks the sky, so this
+		// is its only strategy and it counts in full.
+		path.color = path.color + path.throughput * skyRadiance(lights, path.direction);
 		path.done = true;
 		return;
 	}
