@@ -548,7 +548,7 @@ TEST_CASE("path: a point light gives exactly the direct light, without a MIS wei
 {
 	// A diffuse triangle (albedo 0.5) lit by a point light 4 above the hit point; bounces leave the
 	// scene. A point light cannot be hit by a bounce, so light sampling is its only strategy and
-	// its contribution must not be weighted. Expected: the light's I / (4 pi r^2) / pi (as in
+	// its contribution must not be weighted. Expected: the light's I / (4 pi r^2) (as in
 	// lights.slang) times the BRDF 0.5 / pi, at normal incidence.
 	auto scene = std::make_unique<Scene>();
 	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));

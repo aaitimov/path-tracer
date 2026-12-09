@@ -106,8 +106,8 @@ public float3 tracePath(SceneView scene, LightsView lights, float3 origin, float
 				float weight = 1.0f;
 				if (!light.isDelta)
 				{
-					const float brdfPdf = pdfBrdf(material.type, material.roughness, wi, wo, normal);
-					weight = powerHeuristic(light.pdf, brdfPdf);
+					weight = powerHeuristic(
+						light.pdf, pdfBrdf(material.type, material.roughness, wi, wo, normal));
 				}
 				color = color + throughput * light.emission * f * weight / light.pdf;
 			}
@@ -133,8 +133,10 @@ public float3 tracePath(SceneView scene, LightsView lights, float3 origin, float
 		// Russian roulette
 		const float p = max(throughput.x, max(throughput.y, throughput.z));
 		// A path that carries no light (for example a glossy reflection that went below the
-		// surface) ends here; dividing by p = 0 below would give NaN.
-		if (!(p > 0.0f))
+		// surface) ends here; dividing by p = 0 below would give NaN. So does a path whose weight
+		// went NaN in some channel, which would otherwise stay in the pixel for good (max skips a
+		// NaN, so p does not show it).
+		if (!(p > 0.0f) || any(isnan(throughput)))
 		{
 			return color;
 		}
