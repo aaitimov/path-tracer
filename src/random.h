@@ -2,9 +2,10 @@
 #include <cstdint>
 
 /* Random numbers for rendering: the C++ side of shaders/random.slang, so that the CPU and a GPU
- * draw the same numbers. A stream belongs to one pixel and one pass over the image of a render with
- * a given seed, and there is no hidden state: what a pixel gets does not depend on which thread
- * renders it, or when. */
+ * draw the same numbers. A stream belongs to one sample of one pixel of a render with a given seed,
+ * and draw number d is coordinate d of a point of a scrambled Sobol sequence: the samples of a
+ * pixel are spread evenly in each dimension. There is no hidden state: what a pixel gets does not
+ * depend on which thread renders it, or when. */
 class Rng
 {
 private:
@@ -12,8 +13,8 @@ private:
 	friend struct ShaderLayout; // src/shaders.cpp passes the key to the shaders
 
 public:
-	/* The stream of pixel (x, y) in pass `pass` (0 for the first). */
-	Rng(std::uint64_t seed, unsigned x, unsigned y, unsigned pass);
+	/* The stream of sample `sample` of pixel (x, y), counted from 0. */
+	Rng(std::uint64_t seed, unsigned x, unsigned y, unsigned sample);
 
 	/* A float in [0, 1): 1 itself is never returned. */
 	float nextFloat();

@@ -148,10 +148,23 @@ below, with code. "PBRT" in the lists means this book.
 
 ## Other
 
-- **Counter-based random numbers.** A random number is a hash of the pixel, the pass over the
-  image, the seed and how many numbers the pixel has drawn so far. There is no generator state to
-  keep per thread, so an image does not depend on thread scheduling, every pixel has a stream of
-  its own, and a GPU can draw the same numbers as the CPU. The hash is pcg4d.
+- **Quasi-Monte Carlo sampling.** The random numbers of a pixel's samples are not independent but
+  spread evenly: sample n of a pixel takes point n of a Sobol sequence, so the first 2^k samples
+  put one value in each of 2^k equal intervals of every dimension, and the 2D draws (the point in
+  the pixel, the point on a light, the BRDF direction) one in each of 2^k equal boxes of the square.
+  Each kind of draw has a fixed dimension (`bounceDimension` in `shaders/path.slang`). Dimensions
+  come in pairs, each pair its own 2D Sobol sequence with its own random order of the samples
+  ("padding"), and every pair is Owen-scrambled with seeds from the pixel, so that pixels and pairs
+  are independent and the result stays unbiased. On the Cornell scenes it lowers the error at 64
+  samples per pixel by 6 to 26%, which would take 1.1 to 1.8 times as many independent samples; it
+  costs 4 to 20% in speed. `shaders/random.slang`. Read: PBRT, the chapter on sampling and
+  reconstruction (stratification, Sobol, scrambling); Burley, "Practical Hash-based Owen
+  Scrambling" (JCGT 2020), which this follows; Vegdahl, "Building a Better LK Hash" (2021), the
+  scrambling hash; Owen, "Randomly Permuted (t,m,s)-Nets and (t,s)-Sequences" (1995).
+- **Counter-based random numbers.** A sample's random numbers are a function of the pixel, the
+  sample's number, the seed and the dimension, with pcg4d (a hash) making the scrambling seeds.
+  There is no generator state to keep per thread, so an image does not depend on thread scheduling
+  or on how its samples are split into passes, and a GPU draws the same numbers as the CPU.
   `shaders/random.slang`. Read: Jarzynski and Olano, "Hash Functions for GPU Rendering" (JCGT
   2020); Salmon et al., "Parallel Random Numbers: As Easy as 1, 2, 3" (SC 2011) for the
   counter-based idea.

@@ -75,16 +75,28 @@ multiples of 16. So the shader code reads the C++ arrays *in place*, with no con
 the CPU runs it and when the arrays are copied to the GPU. `struct ShaderLayout` in `src/shaders.cpp`
 checks every offset at compile time.
 
-### 2.2 Random numbers without hidden state (#98)
+### 2.2 Random numbers without hidden state (#98, #106)
 
 `v1.0.0` had a random number generator per CPU thread, reseeded for each pixel. A GPU has no
 per-thread objects that live on between calls, and thousands of threads.
 
-Now a random number is a *hash* of a key (`shaders/random.slang`): the pixel's x and y, the pass
-number, the seed, and how many numbers this pixel has drawn so far. The key is the whole state (four
-32-bit numbers, `Rng`). Any thread, on any device, computing pixel (x, y) of pass p gets the same
-numbers. This is why the GPU's image can be compared with the CPU's pixel by pixel, which is how the
-sphere bug in #102 was found.
+Now each sample of each pixel has a stream of its own, a key (`Rng` in `shaders/random.slang`): the
+pixel (hashed with the seed), the sample's number in the pixel, and which number of the sample this
+is (the *dimension*). The key is the whole state. Any thread, on any device, computing sample n of
+pixel (x, y) gets the same numbers. This is why the GPU's image can be compared with the CPU's pixel
+by pixel, which is how the sphere bug in #102 was found.
+
+Since #106 the numbers are also *evenly spread* rather than independent ("quasi-Monte Carlo").
+Independent random points clump and leave gaps; with 16 samples in a pixel, one quarter of it may
+get 7 and another 1. Here sample n takes point n of a *Sobol sequence*, whose first 16 points put one in
+each square of a 4 x 4 grid, its first 64 one in each of an 8 x 8 one, and so on. Each kind of draw
+always takes the same dimension (the point in the pixel 0 and 1, then 8 per bounce: choosing a
+light, the point on it, the BRDF direction, Russian roulette; `bounceDimension` in
+`shaders/path.slang`), so that every one of them is evenly spread over a pixel's samples. To keep
+the result unbiased and pixels independent, the points are *Owen-scrambled*, shuffled at random in a
+way that keeps the even spread, with seeds from the pixel. The scrambling and the Sobol points cost a
+few bit operations per number (there are no tables). On the Cornell scenes the error at 64 samples
+per pixel drops by 6 to 26%.
 
 ### 2.3 One source in Slang (#91, #98 to #101)
 
@@ -115,9 +127,9 @@ syntax). What it does:
 
 A pass is split into several GPU *jobs* (command buffers) of about 2^18 samples each, a few tens of
 milliseconds: macOS stops a GPU job that runs for seconds, and the window would freeze meanwhile.
-A job covers a band of rows and, when a pass has many samples per pixel, a chunk of them; between
-chunks each pixel's random-number key is kept in a buffer (`keys`), so its stream goes on exactly as
-on the CPU.
+A job covers a band of rows and, when a pass has many samples per pixel, a chunk of them. A sample's
+random numbers depend only on its pixel and number, so a chunk needs nothing from the one before but
+the image.
 
 If anything fails, the renderer goes on with the CPU (`Renderer::useGpu`, `gpuFailure`).
 

@@ -41,9 +41,9 @@ export __extern_cpp void slangSampleBrdf(uint type, float3 color, float roughnes
 // Random numbers (shaders/random.slang).
 
 // For C++: the key alone, as four numbers.
-export __extern_cpp uint4 slangMakeRng(uint seedLow, uint seedHigh, uint x, uint y, uint pass)
+export __extern_cpp uint4 slangMakeRng(uint seedLow, uint seedHigh, uint x, uint y, uint sample)
 {
-	return makeRng(seedLow, seedHigh, x, y, pass).key;
+	return makeRng(seedLow, seedHigh, x, y, sample).key;
 }
 
 export __extern_cpp float slangUnitFloat(uint bits)
@@ -176,9 +176,7 @@ export __extern_cpp float3 slangTracePath(SceneView scene, LightsView lights, fl
 
 export __extern_cpp float3 slangRenderPixel(SceneView scene, LightsView lights, CameraData camera,
 											uint x, uint y, uint before, uint samples, float3 mean,
-											uint4 key)
+											uint seedLow, uint seedHigh)
 {
-	Rng rng;
-	rng.key = key;
-	return renderPixel(scene, lights, camera, x, y, before, samples, mean, rng);
+	return renderPixel(scene, lights, camera, x, y, before, samples, mean, seedLow, seedHigh);
 }

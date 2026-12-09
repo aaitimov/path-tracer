@@ -16,7 +16,6 @@ private:
 	std::unique_ptr<Scene> m_scene;
 	std::unique_ptr<Image> m_image;
 	unsigned m_samples = 0;		// samples per pixel in the image so far
-	unsigned m_passes = 0;		// how many times render() added samples since the last reset
 	std::uint64_t m_seed;		// of the random numbers; a random one unless setSeed is called
 	std::unique_ptr<Gpu> m_gpu; // renders instead of the CPU when set (useGpu)
 	std::string m_gpuFailure;	// why the GPU was given up during a render, if it was
@@ -45,9 +44,9 @@ public:
 
 	/* Adds `samples` more samples to every pixel; the image is the mean of all samples so far.
 	 * Every call draws new random numbers, so calling it again refines the image (an interactive
-	 * viewer does that pass after pass). For a given seed (setSeed), the same sequence of calls
-	 * gives a bit-identical image on the CPU, and on a given GPU; the CPU and a GPU agree up to
-	 * float rounding (useGpu).
+	 * viewer does that pass after pass). For a given seed (setSeed), the same number of samples
+	 * gives a bit-identical image on the CPU, however it is split into calls, and on a given GPU;
+	 * the CPU and a GPU agree up to float rounding (useGpu).
 	 *
 	 * Not thread-safe: call it from one thread at a time (on the CPU it uses all cores itself). The
 	 * image is a float running mean, which stops improving at about 16 million samples per pixel
@@ -71,9 +70,6 @@ public:
 
 	/* The light arriving along a camera ray, estimated with random numbers from `rng`. */
 	Color tracePath(const Ray &ray, Rng &rng) const;
-
-	/* The random numbers of pixel (x, y) in pass `pass` (0 for the first since the last reset). */
-	Rng pixelRng(unsigned x, unsigned y, unsigned pass) const;
 
 	const Image &image() const;
 };

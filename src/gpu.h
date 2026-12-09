@@ -16,11 +16,11 @@ public:
 	virtual ~Gpu() = default;
 
 	/* Adds `samples` samples to every pixel of `image`, whose mean over `before` samples it holds,
-	 * in pass `pass` of a render with `seed`. The image must have the camera's size. Blocks until
+	 * in a render with `seed`. The image must have the camera's size. Blocks until
 	 * the GPU is done. A big pass is split into several GPU jobs (macOS stops one that runs for
 	 * seconds). Throws std::runtime_error if the GPU fails, and then leaves `image` as it was. */
-	virtual void render(const Camera &camera, std::uint64_t seed, unsigned pass, unsigned before,
-						unsigned samples, Image &image) = 0;
+	virtual void render(const Camera &camera, std::uint64_t seed, unsigned before, unsigned samples,
+						Image &image) = 0;
 
 	/* The GPU's name, e.g. "Apple M1". */
 	virtual std::string name() const = 0;

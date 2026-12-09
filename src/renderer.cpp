@@ -45,11 +45,6 @@ void Renderer::setSeed(std::uint64_t seed)
 	reset();
 }
 
-Rng Renderer::pixelRng(unsigned x, unsigned y, unsigned pass) const
-{
-	return Rng(m_seed, x, y, pass);
-}
-
 void Renderer::render(unsigned nSamples)
 {
 	if (nSamples == 0)
@@ -57,14 +52,12 @@ void Renderer::render(unsigned nSamples)
 		return;
 	}
 	const unsigned before = m_samples;
-	const unsigned pass = m_passes;
 	if (m_gpu != nullptr)
 	{
 		try
 		{
-			m_gpu->render(m_camera, m_seed, pass, before, nSamples, *m_image);
+			m_gpu->render(m_camera, m_seed, before, nSamples, *m_image);
 			m_samples += nSamples;
-			++m_passes;
 			return;
 		}
 		catch (const std::exception &failure)
@@ -77,21 +70,19 @@ void Renderer::render(unsigned nSamples)
 	}
 	const SceneArrays arrays = m_scene->arrays();
 	m_image->forEach([&](unsigned x, unsigned y) {
-		// A stream per pixel and pass, so the result does not depend on which thread renders it, or
-		// when, and so a later pass draws new numbers instead of repeating the first one's.
+		// Every sample of every pixel has a stream of its own (Rng), so the result does not depend
+		// on which thread renders it, or when.
 		m_image->set(x, y,
 					 renderPixelInScene(arrays, m_camera, x, y, before, nSamples, m_image->at(x, y),
-										pixelRng(x, y, pass)));
+										m_seed));
 	});
 	m_samples += nSamples;
-	++m_passes;
 }
 
 void Renderer::reset()
 {
 	m_image->clear();
 	m_samples = 0;
-	m_passes = 0;
 }
 
 void Renderer::setCamera(const Camera &camera)

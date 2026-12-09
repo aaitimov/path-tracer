@@ -48,13 +48,12 @@ bool pointVisibleInScene(const SceneArrays &scene, const Point3f &from, const Po
 Color tracePathInScene(const SceneArrays &scene, const Ray &ray, Rng &rng);
 
 /* What the GPU kernel (shaders/gpu.slang) reads for one pass, with the layout of its Pass struct:
- * the camera, the random seed and pass, the sample counts and the sizes of the scene's arrays. */
+ * the camera, the random seed, the sample counts and the sizes of the scene's arrays. */
 struct GpuPass
 {
 	std::uint32_t camera[16]; // the Camera's leading members, laid out as CameraData
 	std::uint32_t seedLow;
 	std::uint32_t seedHigh;
-	std::uint32_t pass;
 	std::uint32_t before;
 	std::uint32_t samples;
 	std::uint32_t triangleCount;
@@ -65,19 +64,19 @@ struct GpuPass
 	std::uint32_t firstRow; // of the band of rows a GPU job renders
 	std::uint32_t rows;		// in the band
 	std::uint32_t threads;	// started for the band; thread i renders pixels i, i + threads, ...
-	std::uint32_t resume;	// 1 if an earlier job of the pass left the pixels' random streams
 };
 
 /* A GpuPass with the sizes of the scene's arrays filled in and the rest zero. */
 GpuPass gpuPassOf(const SceneArrays &scene);
 
 /* Sets the pass's camera, seed and sample counts: for adding `samples` samples to every pixel,
- * which have `before` so far, in pass `pass` of a render with `seed`. On the GPU, the pass is then
- * what renderPixelInScene is on the CPU. */
-void setGpuPass(GpuPass &gpuPass, const Camera &camera, std::uint64_t seed, unsigned pass,
-				unsigned before, unsigned samples);
+ * which have `before` so far, in a render with `seed`. On the GPU, the pass is then what
+ * renderPixelInScene is on the CPU. */
+void setGpuPass(GpuPass &gpuPass, const Camera &camera, std::uint64_t seed, unsigned before,
+				unsigned samples);
 
 /* Adds `samples` samples to pixel (x, y), whose mean over `before` earlier samples is `mean`, and
- * returns the new mean. `rng` is the pixel's stream for this pass. */
+ * returns the new mean, in a render with `seed`. Sample n of a pixel draws its random numbers from
+ * Rng(seed, x, y, n), counted from 0. */
 Color renderPixelInScene(const SceneArrays &scene, const Camera &camera, unsigned x, unsigned y,
-						 unsigned before, unsigned samples, const Color &mean, const Rng &rng);
+						 unsigned before, unsigned samples, const Color &mean, std::uint64_t seed);

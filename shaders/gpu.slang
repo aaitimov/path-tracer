@@ -25,16 +25,11 @@ StructuredBuffer<PointLightData> pointLights;
 // is 3 floats; src/shaders.cpp checks that.)
 RWStructuredBuffer<float> image;
 
-// Where each pixel's random stream stands, kept between the jobs a pass with many samples per pixel
-// is split into, so that a later job goes on with the stream instead of starting it again.
-RWStructuredBuffer<uint4> keys;
-
 struct Pass
 {
 	CameraData camera;
 	uint seedLow;
 	uint seedHigh;
-	uint pass;	  // passes since the last reset, as in Renderer::pixelRng
 	uint before;  // samples per pixel so far
 	uint samples; // to add in this pass
 	uint triangleCount;
@@ -45,7 +40,6 @@ struct Pass
 	uint firstRow; // of the band of rows this job renders (a pass may be split into several)
 	uint rows;	   // in the band
 	uint threads;  // started for the band; thread i renders pixels i, i + threads, ...
-	uint resume;   // 1 if an earlier job of this pass left the pixels' streams in `keys`
 }
 // One element, laid out as GpuPass in src/shaders.h.
 StructuredBuffer<Pass> passes;
@@ -60,19 +54,6 @@ void storePixel(uint i, float3 c)
 	image[3u * i] = c.x;
 	image[3u * i + 1u] = c.y;
 	image[3u * i + 2u] = c.z;
-}
-
-// The random numbers of pixel (x, y) in this pass: from the start, or where an earlier job of the
-// pass left them.
-Rng startStream(Pass pass, uint pixel, uint x, uint y)
-{
-	if (pass.resume != 0u)
-	{
-		Rng rng;
-		rng.key = keys[pixel];
-		return rng;
-	}
-	return makeRng(pass.seedLow, pass.seedHigh, x, y, pass.pass);
 }
 
 // Each thread renders every `threads`-th pixel of the band, one bounce per turn of the loop, and
@@ -111,8 +92,8 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	uint x = pixel % width;
 	uint y = pixel / width;
 	float3 mean = loadPixel(pixel);
-	Rng rng = startStream(pass, pixel, x, y);
 	uint done = 0u; // samples of this pixel finished in this pass
+	Rng rng = makeRng(pass.seedLow, pass.seedHigh, x, y, pass.before);
 	PathState path = startCameraPath(pass.camera, x, y, rng);
 	while (true)
 	{
@@ -126,7 +107,6 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 		if (done == pass.samples)
 		{
 			storePixel(pixel, mean);
-			keys[pixel] = rng.key;
 			pixel += pass.threads;
 			if (pixel >= end)
 			{
@@ -135,9 +115,9 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 			x = pixel % width;
 			y = pixel / width;
 			mean = loadPixel(pixel);
-			rng = startStream(pass, pixel, x, y);
 			done = 0u;
 		}
+		rng = makeRng(pass.seedLow, pass.seedHigh, x, y, pass.before + done);
 		path = startCameraPath(pass.camera, x, y, rng);
 	}
 }

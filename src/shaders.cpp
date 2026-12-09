@@ -88,10 +88,10 @@ Vec3f sampleToWorldCoordinates(const Vec3f &sample, const Normal3f &normal)
 	return toVector(slangToWorld(toSlang(sample), toSlang(normal)));
 }
 
-Rng::Rng(std::uint64_t seed, unsigned x, unsigned y, unsigned pass)
+Rng::Rng(std::uint64_t seed, unsigned x, unsigned y, unsigned sample)
 {
 	const UInt4 key = slangMakeRng(static_cast<std::uint32_t>(seed),
-								   static_cast<std::uint32_t>(seed >> 32), x, y, pass);
+								   static_cast<std::uint32_t>(seed >> 32), x, y, sample);
 	m_key[0] = key.x;
 	m_key[1] = key.y;
 	m_key[2] = key.z;
@@ -102,7 +102,7 @@ float Rng::nextFloat()
 {
 	UInt4 key{m_key[0], m_key[1], m_key[2], m_key[3]};
 	const float value = slangNextFloat(&key);
-	m_key[3] = key.w; // only the draw counter changes
+	m_key[2] = key.z; // only the dimension changes
 	return value;
 }
 
@@ -115,7 +115,7 @@ unsigned Rng::nextIndex(unsigned count)
 {
 	UInt4 key{m_key[0], m_key[1], m_key[2], m_key[3]};
 	const unsigned value = slangNextIndex(&key, count);
-	m_key[3] = key.w;
+	m_key[2] = key.z;
 	return value;
 }
 
@@ -154,7 +154,7 @@ struct ShaderLayout
 	static_assert(offsetof(Bvh::Node, boxMin) == 0 && offsetof(Bvh::Node, offset) == 12);
 	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, count) == 28);
 
-	static_assert(sizeof(GpuPass) == 120 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
+	static_assert(sizeof(GpuPass) == 112 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
 
 	static void copyCamera(const Camera &camera, std::uint32_t (&out)[16])
 	{
@@ -326,12 +326,13 @@ Color tracePathInScene(const SceneArrays &scene, const Ray &ray, Rng &rng)
 }
 
 Color renderPixelInScene(const SceneArrays &scene, const Camera &camera, unsigned x, unsigned y,
-						 unsigned before, unsigned samples, const Color &mean, const Rng &rng)
+						 unsigned before, unsigned samples, const Color &mean, std::uint64_t seed)
 {
 	SceneView view = viewOf(scene);
 	LightsView lights = lightsOf(scene);
 	return toColor(slangRenderPixel(&view, &lights, asShader<CameraData>(camera), x, y, before,
-									samples, toSlang(mean), ShaderLayout::keyOf(rng)));
+									samples, toSlang(mean), static_cast<std::uint32_t>(seed),
+									static_cast<std::uint32_t>(seed >> 32)));
 }
 
 GpuPass gpuPassOf(const SceneArrays &scene)
@@ -347,13 +348,12 @@ GpuPass gpuPassOf(const SceneArrays &scene)
 	return result;
 }
 
-void setGpuPass(GpuPass &gpuPass, const Camera &camera, std::uint64_t seed, unsigned pass,
-				unsigned before, unsigned samples)
+void setGpuPass(GpuPass &gpuPass, const Camera &camera, std::uint64_t seed, unsigned before,
+				unsigned samples)
 {
 	ShaderLayout::copyCamera(camera, gpuPass.camera);
 	gpuPass.seedLow = static_cast<std::uint32_t>(seed);
 	gpuPass.seedHigh = static_cast<std::uint32_t>(seed >> 32);
-	gpuPass.pass = pass;
 	gpuPass.before = before;
 	gpuPass.samples = samples;
 }

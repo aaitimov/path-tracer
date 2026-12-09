@@ -33,7 +33,6 @@ enum Slot : NSUInteger
 	kCumulativeArea,
 	kPointLights,
 	kImage,
-	kKeys,
 	kPass,
 	kSlots
 };
@@ -101,17 +100,16 @@ public:
 		m_buffers[kAreaTriangles] = buffer(scene.areaLights.triangles());
 		m_buffers[kCumulativeArea] = buffer(scene.areaLights.cumulativeArea());
 		m_buffers[kPointLights] = buffer(scene.pointLights);
-		m_buffers[kImage] = nil; // sized on the first render, with kKeys
-		m_buffers[kKeys] = nil;
-		m_buffers[kPass] = nil; // as many bands as the first render needs
+		m_buffers[kImage] = nil; // sized on the first render
+		m_buffers[kPass] = nil;	 // as many bands as the first render needs
 		if (m_queue == nil)
 		{
 			throw std::runtime_error("could not create a Metal command queue");
 		}
 	}
 
-	void render(const Camera &camera, std::uint64_t seed, unsigned pass, unsigned before,
-				unsigned samples, Image &image) override
+	void render(const Camera &camera, std::uint64_t seed, unsigned before, unsigned samples,
+				Image &image) override
 	{
 		if (image.width() != camera.width() || image.height() != camera.height())
 		{
@@ -141,20 +139,19 @@ public:
 			if (m_buffers[kImage] == nil || m_buffers[kImage].length < bytes)
 			{
 				m_buffers[kImage] = buffer(nullptr, bytes);
-				m_buffers[kKeys] = buffer(nullptr, pixels * 4 * sizeof(std::uint32_t));
 			}
 			std::memcpy(m_buffers[kImage].contents, image.data(), bytes);
 
 			// Every job is a command buffer of its own; the queue runs them one after another, so
-			// a chunk's jobs see the streams and means the previous chunk left.
+			// a chunk's jobs see the means the previous chunk left. (A sample's random numbers
+			// depend only on the pixel and the sample's number, so a chunk needs nothing else.)
 			std::vector<id<MTLCommandBuffer>> jobs;
-			setGpuPass(m_pass, camera, seed, pass, before, samples);
+			setGpuPass(m_pass, camera, seed, before, samples);
 			for (unsigned c = 0; c < chunks; ++c)
 			{
 				const unsigned firstSample = c * chunk;
 				m_pass.before = before + firstSample;
 				m_pass.samples = std::min(chunk, samples - firstSample);
-				m_pass.resume = c > 0 ? 1 : 0;
 				for (unsigned band = 0; band < bands; ++band)
 				{
 					const unsigned firstRow = band * rowsPerBand;
