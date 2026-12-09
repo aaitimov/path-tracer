@@ -34,7 +34,7 @@ struct Options
 	unsigned frames = 0; // 0: run until the window is closed
 	std::string screenshot;
 	std::optional<std::uint64_t> seed;
-	bool gpu = false; // render on the GPU, if this build and machine have one
+	bool cpu = false; // render on the CPU even if there is a GPU
 };
 
 constexpr Uint64 kTitleIntervalMilliseconds = 250;
@@ -120,7 +120,7 @@ int run(const Options &options)
 		renderer.setSeed(*options.seed);
 	}
 	std::string device = "CPU";
-	if (options.gpu)
+	if (!options.cpu)
 	{
 		std::string reason;
 		if (renderer.useGpu(reason))
@@ -317,9 +317,9 @@ int main(int argc, char **argv)
 				   "Stop refining at this many samples per pixel (the processor then idles)")
 		->check(CLI::Range(1u, 100000000u));
 	app.add_option("--seed", options.seed, "Random seed (the same seed gives the same image)");
-	app.add_flag(
-		"--gpu", options.gpu,
-		"Render on the GPU (Metal, macOS only so far); falls back to the CPU if there is none");
+	app.add_flag("--cpu", options.cpu,
+				 "Render on the CPU even if there is a GPU (by default the GPU renders where this "
+				 "build has one: Metal, on macOS)");
 	app.add_option("--frames", options.frames,
 				   "Run this many passes and exit instead of waiting for the window to close "
 				   "(for tests; use with --screenshot)");

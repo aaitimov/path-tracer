@@ -42,6 +42,12 @@ enum Slot : NSUInteger
 // macOS stops a GPU job. One row is the least, however wide.
 constexpr std::size_t kSamplesPerJob = std::size_t(1) << 18;
 
+// GPU threads started per job; each renders every kThreadsPerJob-th pixel of its band, starting a
+// new path as soon as one ends (shaders/gpu.slang). Enough threads to fill the GPU, and few enough
+// that each has several pixels, so that the threads of a SIMD group finish at about the same time.
+// On an M1 anything from 16384 to 65536 was within 10% of the best, 32768.
+constexpr std::size_t kThreadsPerJob = 32768;
+
 // Where each band's GpuPass sits in the pass buffer: 256 bytes apart, the strictest offset
 // alignment Metal asks for.
 constexpr std::size_t kPassStride = 256;
@@ -133,7 +139,12 @@ public:
 			for (unsigned band = 0; band < bands; ++band)
 			{
 				const unsigned firstRow = band * rowsPerBand;
+				const unsigned rows = std::min(rowsPerBand, height - firstRow);
+				const unsigned threads = static_cast<unsigned>(
+					std::min<std::size_t>(std::size_t(width) * rows, kThreadsPerJob));
 				m_pass.firstRow = firstRow;
+				m_pass.rows = rows;
+				m_pass.threads = threads;
 				std::memcpy(static_cast<char *>(m_buffers[kPass].contents) + band * kPassStride,
 							&m_pass, sizeof m_pass);
 				id<MTLCommandBuffer> commands = [m_queue commandBuffer];
@@ -145,11 +156,8 @@ public:
 								offset:slot == kPass ? band * kPassStride : 0
 							   atIndex:slot];
 				}
-				// 8 x 8 pixels per thread group, as [numthreads(8, 8, 1)] in the kernel; the
-				// kernel skips the threads beyond the image's edge.
-				const unsigned rows = std::min(rowsPerBand, height - firstRow);
-				[encoder dispatchThreads:MTLSizeMake(width, rows, 1)
-					threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
+				[encoder dispatchThreads:MTLSizeMake(threads, 1, 1)
+					threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
 				[encoder endEncoding];
 				[commands commit];
 				jobs.push_back(commands);

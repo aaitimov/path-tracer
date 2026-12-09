@@ -107,12 +107,16 @@ below, with code. "PBRT" in the lists means this book.
   long before it has converged. Read: Dammertz et al., "Edge-Avoiding A-Trous Wavelet Transform
   for Fast Global Illumination Filtering" (HPG 2010), simple and classic; Intel Open Image Denoise
   for a neural one that runs on the CPU.
-- **GPU path tracing.** The viewer can render on the GPU with Metal (`--gpu`): one GPU thread per
-  pixel runs the whole path, the same Slang code as the CPU ("megakernel"). It is not yet much
-  faster than the CPU on an M1: the BVH traversal stack spills out of registers, few threads fit
-  on the GPU at once, and the threads of a group wait for the longest path among them. Read: Aila and Laine, "Understanding the Efficiency of Ray Traversal on
-  GPUs" (HPG 2009); Laine, Karras, Aila, "Megakernels Considered Harmful: Wavefront Path Tracing
-  on GPUs" (HPG 2013).
+- **GPU path tracing.** The viewer renders on the GPU with Metal: the same Slang code as the CPU,
+  one path step at a time (`stepPath` in `shaders/path.slang`; the kernel is `shaders/gpu.slang`).
+  Two things made it fast. The BVH traversal needs no stack (below), because a stack of nodes
+  still to visit did not fit in the GPU's registers and spilling it to memory cost a third of the
+  time. And each GPU thread renders several pixels, starting a new path as soon as one ends ("path
+  regeneration"): the 32 threads of a SIMD group run in step, so otherwise all of them wait for the
+  longest path among them. On an M1, a 512x512 pass of the Cornell box takes 22 ms on the GPU
+  against 48 ms on all 8 CPU cores. Read: Aila and Laine, "Understanding the Efficiency of Ray
+  Traversal on GPUs" (HPG 2009), which also describes regeneration; Laine, Karras, Aila,
+  "Megakernels Considered Harmful: Wavefront Path Tracing on GPUs" (HPG 2013), the next step.
 - **Other light transport algorithms.** Bidirectional path tracing (Lafortune and Willems, 1993;
   Veach's thesis, chapter 10) and photon mapping (Jensen, "Realistic Image Synthesis Using Photon
   Mapping", 2001) handle paths that plain path tracing finds only by luck, such as light focused
@@ -127,6 +131,12 @@ below, with code. "PBRT" in the lists means this book.
   skips whole groups it misses. It turned the 6320-triangle teapot from 6 minutes to 3 seconds.
   Built in `src/bvh.cpp`, walked in `shaders/scene.slang`. Read: PBRT, the chapter on primitives
   and intersection acceleration.
+- **Stackless traversal.** The nodes are stored in depth-first order and each inner node records
+  where its subtree ends, so the walk needs no stack: after a node is entered, or after a leaf, it
+  goes on to the next node, and after a node is missed it jumps past that node's subtree. The
+  children are visited in a fixed order rather than nearer first, which costs a few more boxes; on
+  the CPU the two are as fast, on the GPU stackless is a third faster. Read: Smits, "Efficiency
+  Issues for Ray Tracing" (JGT 1998), on skip pointers.
 - **Surface area heuristic (SAH), binned.** How the tree is split: choose the split with the
   lowest expected ray cost, estimated from the surface areas of the two halves. Binning
   (16 bins) keeps the build fast. Read: MacDonald and Booth, "Heuristics for Ray Tracing Using

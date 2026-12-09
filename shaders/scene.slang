@@ -52,14 +52,16 @@ __extern_cpp public struct MaterialData
 	public float roughness;
 }
 
-// An inner node has its left child right after it (index + 1) and `offset` is the index of its
-// right child. A leaf has count > 0 primitives, at `offset` in SceneView::order.
+// The nodes are in depth-first order: an inner node is followed by its left child's subtree, then
+// its right child's. Its `offset` is the index just past its whole subtree, where the traversal
+// goes on if the ray misses it. A leaf has count > 0 primitives, at `offset` in SceneView::order;
+// the node after it is the next to visit either way.
 __extern_cpp public struct BvhNode
 {
 	public float3 boxMin;
 	public uint offset;
 	public float3 boxMax;
-	public uint countAndAxis; // count in the low 16 bits; the axis an inner node splits on above
+	public uint count; // primitives in a leaf; 0 for an inner node
 }
 
 __extern_cpp public struct SceneView
@@ -203,97 +205,77 @@ bool emits(SceneView scene, uint material)
  * and returns its index (or kNoPrimitive); otherwise finds the nearest hit at a distance above 0
  * and returns its index, with the distance in tMax. Of exactly equally distant hits an emitting one
  * wins (a light lying in a ceiling shows), and otherwise the lowest index, triangles before
- * spheres, whatever order the tree visits them in. */
+ * spheres, whatever order the tree visits them in.
+ *
+ * Without a stack: the nodes are in depth-first order, so the next node to visit after one is
+ * entered, or after a leaf, is simply the next one, and after one is missed it is the node just
+ * past its subtree, which the node records. The children are always visited left first, so the
+ * nearer one is not always first, which costs some extra boxes; but a stack of nodes still to
+ * visit does not fit in a GPU's registers, and spilling it to memory made the GPU about a third
+ * slower (on an M1). On the CPU the two are about as fast. See docs/techniques.md. */
 uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inout float tMax,
 			  bool anyHit)
 {
-	if (scene.nodeCount == 0u)
-	{
-		return kNoPrimitive;
-	}
 	const float3 invDirection = 1.0f / direction;
 	const bool parallel = any(isinf(invDirection));
 	uint best = kNoPrimitive;
 	bool bestEmits = false;
-	uint stack[64];
-	int top = 0;
 	uint current = 0u;
-	while (true)
+	while (current < scene.nodeCount)
 	{
 		const BvhNode node = scene.nodes[current];
-		if (enters(node, origin, invDirection, tMax, parallel))
+		if (!enters(node, origin, invDirection, tMax, parallel))
 		{
-			const uint count = node.countAndAxis & 0xffffu;
-			if (count > 0u)
+			// Skip the subtree; a leaf is its own subtree.
+			current = node.count > 0u ? current + 1u : node.offset;
+			continue;
+		}
+		for (uint i = 0u; i < node.count; ++i)
+		{
+			const uint index = scene.order[node.offset + i];
+			float t = 0.0f;
+			uint material = 0u;
+			if (index < scene.triangleCount)
 			{
-				for (uint i = 0u; i < count; ++i)
+				const TriangleData triangle = scene.triangles[index];
+				if (!intersectTriangle(triangle, origin, direction, t))
 				{
-					const uint index = scene.order[node.offset + i];
-					float t = 0.0f;
-					uint material = 0u;
-					if (index < scene.triangleCount)
-					{
-						const TriangleData triangle = scene.triangles[index];
-						if (!intersectTriangle(triangle, origin, direction, t))
-						{
-							continue;
-						}
-						material = triangle.material;
-					}
-					else
-					{
-						const SphereData sphere = scene.spheres[index - scene.triangleCount];
-						if (!intersectSphere(sphere, origin, direction, anyHit ? tMin : 0.0f, t))
-						{
-							continue;
-						}
-						material = sphere.material;
-					}
-					if (anyHit)
-					{
-						if (t > tMin && t < tMax)
-						{
-							return index;
-						}
-						continue;
-					}
-					if (!(t > 0.0f))
-					{
-						continue;
-					}
-					const bool hitEmits = emits(scene, material);
-					if (best == kNoPrimitive || t < tMax ||
-						(t == tMax && (hitEmits != bestEmits ? hitEmits : index < best)))
-					{
-						best = index;
-						bestEmits = hitEmits;
-						tMax = t;
-					}
+					continue;
 				}
+				material = triangle.material;
 			}
 			else
 			{
-				// Look at the child on the ray's side of the split first: a hit there lowers tMax
-				// and often lets the far child be skipped.
-				const uint axis = node.countAndAxis >> 16u;
-				if (invDirection[axis] < 0.0f)
+				const SphereData sphere = scene.spheres[index - scene.triangleCount];
+				if (!intersectSphere(sphere, origin, direction, anyHit ? tMin : 0.0f, t))
 				{
-					stack[top++] = current + 1u;
-					current = node.offset;
+					continue;
 				}
-				else
+				material = sphere.material;
+			}
+			if (anyHit)
+			{
+				if (t > tMin && t < tMax)
 				{
-					stack[top++] = node.offset;
-					current += 1u;
+					return index;
 				}
 				continue;
 			}
+			if (!(t > 0.0f))
+			{
+				continue;
+			}
+			const bool hitEmits = emits(scene, material);
+			if (best == kNoPrimitive || t < tMax ||
+				(t == tMax && (hitEmits != bestEmits ? hitEmits : index < best)))
+			{
+				best = index;
+				bestEmits = hitEmits;
+				tMax = t;
+			}
 		}
-		if (top == 0)
-		{
-			return best;
-		}
-		current = stack[--top];
+		// Into an inner node's left child, or on from a leaf.
+		current += 1u;
 	}
 	return best;
 }

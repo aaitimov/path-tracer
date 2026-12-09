@@ -38,17 +38,38 @@ struct Pass
 	uint pointLightCount;
 	float lightArea;
 	uint firstRow; // of the band of rows this job renders (a pass may be split into several)
+	uint rows;	   // in the band
+	uint threads;  // started for the band; thread i renders pixels i, i + threads, ...
 }
 // One element, laid out as GpuPass in src/shaders.h.
 StructuredBuffer<Pass> passes;
 
+float3 loadPixel(uint i)
+{
+	return float3(image[3u * i], image[3u * i + 1u], image[3u * i + 2u]);
+}
+
+void storePixel(uint i, float3 c)
+{
+	image[3u * i] = c.x;
+	image[3u * i + 1u] = c.y;
+	image[3u * i + 2u] = c.z;
+}
+
+// Each thread renders every `threads`-th pixel of the band, one bounce per turn of the loop, and
+// starts the next path as soon as one ends. The threads of a SIMD group run in step, so if each
+// traced one path, all of them would wait for the longest path among them; this way they stay busy
+// with new paths instead. Every pixel still gets its own random numbers, in the same order as on
+// the CPU (renderPixel in shaders/path.slang), so the result does not depend on the scheduling.
 [shader("compute")]
-[numthreads(8, 8, 1)]
+[numthreads(64, 1, 1)]
 void renderPass(uint3 thread: SV_DispatchThreadID)
 {
 	const Pass pass = passes[0];
-	const uint2 id = uint2(thread.x, thread.y + pass.firstRow);
-	if (id.x >= pass.camera.width || id.y >= pass.camera.height)
+	const uint width = pass.camera.width;
+	const uint end = (pass.firstRow + pass.rows) * width;
+	uint pixel = pass.firstRow * width + thread.x;
+	if (pass.samples == 0u || pixel >= end)
 	{
 		return;
 	}
@@ -68,12 +89,35 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	lights.pointLightCount = pass.pointLightCount;
 	lights.area = pass.lightArea;
 
-	const uint i = 3u * (id.y * pass.camera.width + id.x);
-	const float3 mean = float3(image[i], image[i + 1u], image[i + 2u]);
-	Rng rng = makeRng(pass.seedLow, pass.seedHigh, id.x, id.y, pass.pass);
-	const float3 c = renderPixel(scene, lights, pass.camera, id.x, id.y, pass.before, pass.samples,
-								 mean, rng);
-	image[i] = c.x;
-	image[i + 1u] = c.y;
-	image[i + 2u] = c.z;
+	uint x = pixel % width;
+	uint y = pixel / width;
+	float3 mean = loadPixel(pixel);
+	Rng rng = makeRng(pass.seedLow, pass.seedHigh, x, y, pass.pass);
+	uint done = 0u; // samples of this pixel finished in this pass
+	PathState path = startCameraPath(pass.camera, x, y, rng);
+	while (true)
+	{
+		stepPath(scene, lights, path, rng);
+		if (!path.done)
+		{
+			continue;
+		}
+		++done;
+		mean = addSample(mean, pass.before + done, path.color);
+		if (done == pass.samples)
+		{
+			storePixel(pixel, mean);
+			pixel += pass.threads;
+			if (pixel >= end)
+			{
+				return;
+			}
+			x = pixel % width;
+			y = pixel / width;
+			mean = loadPixel(pixel);
+			rng = makeRng(pass.seedLow, pass.seedHigh, x, y, pass.pass);
+			done = 0u;
+		}
+		path = startCameraPath(pass.camera, x, y, rng);
+	}
 }

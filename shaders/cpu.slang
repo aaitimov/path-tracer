@@ -115,7 +115,7 @@ export __extern_cpp bool slangRayEntersBox(float3 boxMin, float3 boxMax, float3 
 	node.boxMin = boxMin;
 	node.boxMax = boxMax;
 	node.offset = 0u;
-	node.countAndAxis = 0u;
+	node.count = 0u;
 	const float3 invDirection = 1.0f / direction;
 	return enters(node, origin, invDirection, tMax, any(isinf(invDirection)));
 }

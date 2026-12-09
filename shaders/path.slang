@@ -40,116 +40,172 @@ bool isBlack(float3 color)
 	return color.x == 0.0f && color.y == 0.0f && color.z == 0.0f;
 }
 
+// One path of light, followed backwards from the camera one bounce at a time (stepPath). A GPU
+// thread can start a new path as soon as one ends, instead of waiting for the longest path among
+// the threads it runs in step with (shaders/gpu.slang).
+public struct PathState
+{
+	public float3 origin;	 // of the next ray
+	public float3 direction; // of the next ray, unit length
+	public float3 color;	 // the light gathered so far
+	public float3 throughput; // what the light reaching the next ray's origin is multiplied by
+	// The BRDF sampling pdf of the last bounce direction, for the MIS weight of an emitter it hits.
+	public float previousBrdfPdf;
+	public uint depth; // bounces so far
+	// Whether the last bounce was a delta (mirror) bounce. Emission that light sampling could not
+	// have found is added in full after such a bounce, and at the camera.
+	public bool specularReflection;
+	public bool done; // the path has ended; `color` is its estimate
+}
+
+// A path starting with a ray from `origin` towards `direction` (unit length).
+public PathState startPath(float3 origin, float3 direction)
+{
+	PathState path;
+	path.origin = origin;
+	path.direction = direction;
+	path.color = float3(0.0f);
+	path.throughput = float3(1.0f);
+	path.previousBrdfPdf = 0.0f;
+	path.depth = 0u;
+	path.specularReflection = false;
+	path.done = false;
+	return path;
+}
+
+// Follows the path for one bounce: finds the surface its ray hits, adds the light seen there and
+// the light sampled from it, and picks the next direction. Sets `done` when the path ends.
+public void stepPath(SceneView scene, LightsView lights, inout PathState path, inout Rng rng)
+{
+	const SurfaceHit hit = intersectScene(scene, path.origin, path.direction);
+	if (!hit.found)
+	{
+		path.done = true;
+		return;
+	}
+
+	// The hit point pushed slightly off the surface, on the side the ray arrived from (the normal
+	// faces the ray). Secondary rays start here so float error cannot place their origin behind
+	// the surface and make them hit the surface they just left.
+	const float3 point = path.origin + path.direction * hit.t + hit.normal * kSurfaceOffset;
+	const float3 normal = hit.normal;
+	const MaterialData material = scene.materials[hit.material];
+	const float3 wo = -path.direction;
+
+	if (!isBlack(hit.emission))
+	{
+		if (path.depth == 0u || path.specularReflection)
+		{
+			path.color = path.color + path.throughput * hit.emission;
+		}
+		else
+		{
+			// A bounce found a light, which light sampling could have found too: weight the two
+			// strategies against each other (the light's side of this is below). The normal faces
+			// the ray, i.e. the ray's origin, where light sampling would have started from as well;
+			// for a light's emitting side it is the winding normal.
+			const float3 hitPoint = path.origin + path.direction * hit.t;
+			const float lightPdf = lightPdfSolidAngle(lights, path.origin, hitPoint, hit.normal);
+			const float weight = powerHeuristic(path.previousBrdfPdf, lightPdf);
+			path.color = path.color + path.throughput * hit.emission * weight;
+		}
+	}
+
+	path.specularReflection = material.type == kMirror;
+
+	// Light sampling
+	if (!path.specularReflection && numberOfLights(lights) > 0u)
+	{
+		const LightSampleData light = sampleLight(scene, lights, point, rng);
+		const float3 wi = light.direction;
+		// One-sided: a light behind the surface (cos <= 0) must not light it.
+		const float cosSurface = dot(wi, normal);
+		if (light.pdf > 0.0f && cosSurface > 0.0f && !isBlack(light.emission))
+		{
+			const float3 f =
+				evalBrdf(material.type, material.color, material.roughness, wi, wo, normal) *
+				cosSurface;
+			// A point light cannot be hit by a bounce, so light sampling is its only strategy.
+			float weight = 1.0f;
+			if (!light.isDelta)
+			{
+				weight = powerHeuristic(light.pdf,
+										pdfBrdf(material.type, material.roughness, wi, wo, normal));
+			}
+			path.color = path.color + path.throughput * light.emission * f * weight / light.pdf;
+		}
+	}
+
+	// BRDF sampling. A delta lobe has one possible direction and uses no random numbers.
+	float u1 = 0.0f;
+	float u2 = 0.0f;
+	if (!path.specularReflection)
+	{
+		u1 = nextFloat(rng);
+		u2 = nextFloat(rng);
+	}
+	float3 f;
+	float pdf;
+	bool isDelta;
+	float3 direction;
+	sampleBrdf(material.type, material.color, material.roughness, wo, normal, u1, u2, direction, f,
+			   pdf, isDelta);
+	path.origin = point;
+	path.direction = direction;
+	path.previousBrdfPdf = pdf;
+	path.throughput = path.throughput * f * abs(dot(normal, direction)) / pdf;
+
+	// Russian roulette
+	const float p = max(path.throughput.x, max(path.throughput.y, path.throughput.z));
+	// A path that carries no light (for example a glossy reflection that went below the surface)
+	// ends here; dividing by p = 0 below would give NaN. So does a path whose weight went NaN in
+	// some channel, which would otherwise stay in the pixel for good (max skips a NaN, so p does
+	// not show it).
+	if (!(p > 0.0f) || any(isnan(path.throughput)))
+	{
+		path.done = true;
+		return;
+	}
+	if (path.depth > 3u)
+	{
+		if (nextFloat(rng) > p)
+		{
+			path.done = true;
+			return;
+		}
+		path.throughput = path.throughput / p;
+	}
+	++path.depth;
+	path.done = path.depth >= kMaxPathDepth;
+}
+
 // The light arriving at `origin` from `direction` (unit length), estimated with one random path.
 public float3 tracePath(SceneView scene, LightsView lights, float3 origin, float3 direction,
 						inout Rng rng)
 {
-	float3 color = float3(0.0f);
-	float3 throughput = float3(1.0f);
-	// Whether the last bounce was a delta (mirror) bounce. Emission that light sampling could not
-	// have found is added in full after such a bounce, and at the camera.
-	bool specularReflection = false;
-	// The BRDF sampling pdf of the last bounce direction, for the MIS weight of an emitter it hits.
-	float previousBrdfPdf = 0.0f;
-	const bool hasLights = numberOfLights(lights) > 0u;
-
-	for (uint depth = 0u; depth < kMaxPathDepth; ++depth)
+	PathState path = startPath(origin, direction);
+	while (!path.done)
 	{
-		const SurfaceHit hit = intersectScene(scene, origin, direction);
-		if (!hit.found)
-		{
-			return color;
-		}
-
-		// The hit point pushed slightly off the surface, on the side the ray arrived from (the
-		// normal faces the ray). Secondary rays start here so float error cannot place their
-		// origin behind the surface and make them hit the surface they just left.
-		const float3 point = origin + direction * hit.t + hit.normal * kSurfaceOffset;
-		const float3 normal = hit.normal;
-		const MaterialData material = scene.materials[hit.material];
-		const float3 wo = -direction;
-
-		if (!isBlack(hit.emission))
-		{
-			if (depth == 0u || specularReflection)
-			{
-				color = color + throughput * hit.emission;
-			}
-			else
-			{
-				// A bounce found a light, which light sampling could have found too: weight the two
-				// strategies against each other (the light's side of this is below). The normal
-				// faces the ray, i.e. `origin`, where light sampling would have started from as
-				// well; for a light's emitting side it is the winding normal.
-				const float3 hitPoint = origin + direction * hit.t;
-				const float lightPdf = lightPdfSolidAngle(lights, origin, hitPoint, hit.normal);
-				const float weight = powerHeuristic(previousBrdfPdf, lightPdf);
-				color = color + throughput * hit.emission * weight;
-			}
-		}
-
-		specularReflection = material.type == kMirror;
-
-		// Light sampling
-		if (!specularReflection && hasLights)
-		{
-			const LightSampleData light = sampleLight(scene, lights, point, rng);
-			const float3 wi = light.direction;
-			// One-sided: a light behind the surface (cos <= 0) must not light it.
-			const float cosSurface = dot(wi, normal);
-			if (light.pdf > 0.0f && cosSurface > 0.0f && !isBlack(light.emission))
-			{
-				const float3 f = evalBrdf(material.type, material.color, material.roughness, wi, wo,
-										  normal) *
-								 cosSurface;
-				// A point light cannot be hit by a bounce, so light sampling is its only strategy.
-				float weight = 1.0f;
-				if (!light.isDelta)
-				{
-					weight = powerHeuristic(
-						light.pdf, pdfBrdf(material.type, material.roughness, wi, wo, normal));
-				}
-				color = color + throughput * light.emission * f * weight / light.pdf;
-			}
-		}
-
-		// BRDF sampling. A delta lobe has one possible direction and uses no random numbers.
-		float u1 = 0.0f;
-		float u2 = 0.0f;
-		if (!specularReflection)
-		{
-			u1 = nextFloat(rng);
-			u2 = nextFloat(rng);
-		}
-		float3 f;
-		float pdf;
-		bool isDelta;
-		sampleBrdf(material.type, material.color, material.roughness, wo, normal, u1, u2, direction,
-				   f, pdf, isDelta);
-		origin = point;
-		previousBrdfPdf = pdf;
-		throughput = throughput * f * abs(dot(normal, direction)) / pdf;
-
-		// Russian roulette
-		const float p = max(throughput.x, max(throughput.y, throughput.z));
-		// A path that carries no light (for example a glossy reflection that went below the
-		// surface) ends here; dividing by p = 0 below would give NaN. So does a path whose weight
-		// went NaN in some channel, which would otherwise stay in the pixel for good (max skips a
-		// NaN, so p does not show it).
-		if (!(p > 0.0f) || any(isnan(throughput)))
-		{
-			return color;
-		}
-		if (depth > 3u)
-		{
-			if (nextFloat(rng) > p)
-			{
-				return color;
-			}
-			throughput = throughput / p;
-		}
+		stepPath(scene, lights, path, rng);
 	}
-	return color;
+	return path.color;
+}
+
+// The path of the next sample of pixel (x, y): a camera ray through a random point of the pixel.
+public PathState startCameraPath(CameraData camera, uint x, uint y, inout Rng rng)
+{
+	const float jitterX = nextFloat(rng);
+	const float jitterY = nextFloat(rng);
+	// The jitter spans -0.5 to 0.5 around the centre of the pixel.
+	const float3 direction =
+		cameraRayDirection(camera, float(x) + jitterX - 0.5f, float(y) + jitterY - 0.5f);
+	return startPath(camera.position, direction);
+}
+
+// The running mean of a pixel after sample number n (counted from 1) brought colour c.
+public float3 addSample(float3 mean, uint n, float3 c)
+{
+	return (mean * float(n - 1u) + c) / float(n);
 }
 
 // Adds `samples` samples to pixel (x, y), whose mean over `before` earlier samples is `mean`, and
@@ -159,15 +215,9 @@ public float3 renderPixel(SceneView scene, LightsView lights, CameraData camera,
 {
 	for (uint i = 1u; i <= samples; ++i)
 	{
-		const float jitterX = nextFloat(rng);
-		const float jitterY = nextFloat(rng);
-		// The jitter spans -0.5 to 0.5 around the centre of the pixel.
-		const float3 direction =
-			cameraRayDirection(camera, float(x) + jitterX - 0.5f, float(y) + jitterY - 0.5f);
-		const float3 c = tracePath(scene, lights, camera.position, direction, rng);
-		// The running mean: this is sample number `before + i` of the pixel.
-		const uint n = before + i;
-		mean = (mean * float(n - 1u) + c) / float(n);
+		const PathState start = startCameraPath(camera, x, y, rng);
+		const float3 c = tracePath(scene, lights, start.origin, start.direction, rng);
+		mean = addSample(mean, before + i, c);
 	}
 	return mean;
 }
