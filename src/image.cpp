@@ -23,6 +23,16 @@ void Image::set(unsigned x, unsigned y, const Color &c)
 	m_values[static_cast<std::size_t>(y) * m_width + x] = c;
 }
 
+Color *Image::data()
+{
+	return m_values.data();
+}
+
+const Color *Image::data() const
+{
+	return m_values.data();
+}
+
 unsigned Image::width() const
 {
 	return m_width;

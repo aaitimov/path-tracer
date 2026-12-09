@@ -1,0 +1,194 @@
+#include <doctest/doctest.h>
+
+#include <cmath>
+#include <memory>
+#include <stdexcept>
+#include <string>
+
+#include "gpu.h"
+#include "renderer.h"
+#include "test_scenes.h"
+
+/* The GPU renderer (src/gpu.h) runs the same Slang code as the CPU, with the same random numbers. A
+ * path takes the same turns on both until float rounding, which differs (the GPU compiler may fuse
+ * and reorder operations), sends it another way; so the images agree closely, but not bit for bit.
+ * Where this build or machine has no GPU (other systems than macOS, or a CI machine without one),
+ * the tests check that and stop; where it has one, failing to use it (say, a kernel that does not
+ * compile) fails them. */
+
+namespace
+{
+Renderer renderer(const std::string &scene, unsigned size, std::uint64_t seed)
+{
+	LoadedScene loaded = loadSceneByName(scene);
+	Renderer result(loaded.camera.makeCamera(size, size), std::move(loaded.scene));
+	result.setSeed(seed);
+	return result;
+}
+
+double sum(const Image &image)
+{
+	double total = 0.0;
+	for (unsigned y = 0; y < image.height(); ++y)
+	{
+		for (unsigned x = 0; x < image.width(); ++x)
+		{
+			const Color &c = image.at(x, y);
+			total += c.r + c.g + c.b;
+		}
+	}
+	return total;
+}
+
+// The share of pixels whose channels agree to within 1e-4, relative to the value (or absolute,
+// below 1).
+double agreeing(const Image &a, const Image &b)
+{
+	unsigned count = 0;
+	for (unsigned y = 0; y < a.height(); ++y)
+	{
+		for (unsigned x = 0; x < a.width(); ++x)
+		{
+			const Color &p = a.at(x, y);
+			const Color &q = b.at(x, y);
+			bool close = true;
+			for (const auto &[u, v] : {std::pair{p.r, q.r}, {p.g, q.g}, {p.b, q.b}})
+			{
+				close = close && std::fabs(u - v) <= 1e-4f * std::fmax(1.f, std::fabs(u));
+			}
+			count += close ? 1 : 0;
+		}
+	}
+	return static_cast<double>(count) / (a.width() * a.height());
+}
+
+// Switches the renderer to the GPU and returns true, or returns false if this build or machine
+// has none. A GPU that is there but cannot be used fails the test.
+bool haveGpu(Renderer &r)
+{
+	std::string reason;
+	const bool used = r.useGpu(reason);
+	if (!hasGpuDevice())
+	{
+		MESSAGE("no GPU, so nothing to compare: " << reason);
+		CHECK_FALSE(used);
+		CHECK_FALSE(reason.empty());
+		CHECK(r.gpuName().empty());
+		return false;
+	}
+	INFO("reason: " << reason);
+	REQUIRE(used);
+	return true;
+}
+
+// A GPU that fails every pass, as a real one may (a reset, a job stopped by the system).
+class FailingGpu : public Gpu
+{
+public:
+	void render(const Camera &, std::uint64_t, unsigned, unsigned, unsigned, Image &) override
+	{
+		throw std::runtime_error("the GPU failed: test");
+	}
+
+	std::string name() const override
+	{
+		return "failing";
+	}
+};
+} // namespace
+
+TEST_CASE("gpu: every scene renders as on the CPU, up to float rounding")
+{
+	for (const std::string scene : {"cornell", "cornell-mirror-spheres", "cornell-glossy",
+									"cornell-plastic", "cornell-teapot"})
+	{
+		CAPTURE(scene);
+		Renderer cpu = renderer(scene, 64, 7);
+		Renderer gpu = renderer(scene, 64, 7);
+		if (!haveGpu(gpu))
+		{
+			return;
+		}
+		CHECK_FALSE(gpu.gpuName().empty());
+		// Several passes of a few samples, as the viewer renders.
+		for (unsigned samples : {1u, 3u, 4u})
+		{
+			cpu.render(samples);
+			gpu.render(samples);
+		}
+		CHECK(gpu.samples() == 8);
+		// Most pixels agree to float rounding; the rest took a different turn somewhere and are
+		// another estimate of the same pixel.
+		CHECK(agreeing(cpu.image(), gpu.image()) > 0.85);
+		CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
+	}
+}
+
+TEST_CASE("gpu: reset and a new camera size start again, as on the CPU")
+{
+	Renderer cpu = renderer("cornell", 32, 3);
+	Renderer gpu = renderer("cornell", 32, 3);
+	if (!haveGpu(gpu))
+	{
+		return;
+	}
+	gpu.render(2);
+	gpu.reset();
+	gpu.render(1);
+	cpu.render(1);
+	CHECK(agreeing(cpu.image(), gpu.image()) > 0.85);
+
+	// A bigger image needs a bigger buffer on the GPU, and a non-square one tests the row length.
+	const Camera wide = loadSceneByName("cornell").camera.makeCamera(48, 20);
+	cpu.setCamera(wide);
+	gpu.setCamera(wide);
+	cpu.render(2);
+	gpu.render(2);
+	CHECK(gpu.image().width() == 48);
+	CHECK(gpu.image().height() == 20);
+	CHECK(agreeing(cpu.image(), gpu.image()) > 0.85);
+}
+
+TEST_CASE("gpu: a pass too big for one GPU job is split, and still renders as on the CPU")
+{
+	// 64 x 64 pixels at 100 samples each is more than one GPU job takes (src/metal_gpu.mm), so the
+	// pass runs as bands of rows.
+	Renderer cpu = renderer("cornell", 64, 5);
+	Renderer gpu = renderer("cornell", 64, 5);
+	if (!haveGpu(gpu))
+	{
+		return;
+	}
+	cpu.render(100);
+	gpu.render(100);
+	CHECK(agreeing(cpu.image(), gpu.image()) > 0.85);
+	CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
+}
+
+TEST_CASE("gpu: if the GPU fails, the pass and later ones render on the CPU")
+{
+	Renderer cpu = renderer("cornell", 16, 9);
+	Renderer gpu = renderer("cornell", 16, 9);
+	gpu.useGpu(std::make_unique<FailingGpu>());
+	CHECK(gpu.gpuName() == "failing");
+	CHECK(gpu.gpuFailure().empty());
+
+	for (unsigned samples : {2u, 3u})
+	{
+		cpu.render(samples);
+		gpu.render(samples);
+	}
+	CHECK(gpu.gpuName().empty());
+	CHECK(gpu.gpuFailure() == "the GPU failed: test");
+	CHECK(gpu.samples() == 5);
+	// The same passes on the CPU, so the same image to the bit.
+	for (unsigned y = 0; y < 16; ++y)
+	{
+		for (unsigned x = 0; x < 16; ++x)
+		{
+			CHECK(gpu.image().at(x, y).r == cpu.image().at(x, y).r);
+			CHECK(gpu.image().at(x, y).g == cpu.image().at(x, y).g);
+			CHECK(gpu.image().at(x, y).b == cpu.image().at(x, y).b);
+		}
+	}
+}

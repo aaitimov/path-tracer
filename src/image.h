@@ -21,6 +21,10 @@ public:
 	/* Sets every pixel to black. */
 	void clear();
 
+	/* The pixels, row by row from the top left: width() * height() of them. */
+	Color *data();
+	const Color *data() const;
+
 	unsigned width() const;
 
 	unsigned height() const;

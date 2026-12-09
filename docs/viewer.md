@@ -51,6 +51,7 @@ The window can be resized; the image is rendered at the window's size.
 | `--width N`, `--height N` | 512 | Starting window size, 16 to 8192 |
 | `--max-samples N` | 1024 | Stop refining at this many samples per pixel; the processor then idles |
 | `--seed N` | random | Same seed and same inputs give the same image |
+| `--gpu` | off | Render on the GPU (Metal, macOS only so far); falls back to the CPU, saying why, if there is none or it fails later |
 | `--frames N`, `--screenshot PATH` | off | Run N passes, write the image to a BMP and exit (for tests; see below) |
 
 ## How it works
@@ -64,6 +65,11 @@ The window can be resized; the image is rendered at the window's size.
 - The speed is the renderer's: on an M1, a 512x512 pass of the Cornell box takes about 70 ms, so it
   refines at about 14 passes a second, and the coarse preview is much faster. Heavy scenes are slower.
 - Once `--max-samples` is reached it waits for input without using the processor.
+- With `--gpu`, each pass runs on the GPU instead: the same Slang code (`renderPixel` in
+  `shaders/path.slang`) with the same random numbers, so the image agrees with the CPU's up to float
+  rounding. The window title then shows the GPU's name. On an M1 it is not yet much faster than
+  the CPU (about 40 ms against 49 ms per 512x512 pass of the Cornell box, and slower on the glossy
+  scene), which is why it is not the default; see issue #7.
 
 ## Running without a window
 

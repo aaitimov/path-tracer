@@ -2,6 +2,7 @@
 // compiler generates from shaders/cpu.slang. The code itself is in the shaders. The generated code
 // can be included in one file only, so every wrapper is here.
 #include <cstddef>
+#include <cstring>
 #include "brdf.h"
 #include "random.h"
 #include "sample.h"
@@ -152,6 +153,14 @@ struct ShaderLayout
 	static_assert(sizeof(Bvh::Node) == sizeof(BvhNode) && sizeof(Bvh::Node) == 32);
 	static_assert(offsetof(Bvh::Node, boxMin) == 0 && offsetof(Bvh::Node, offset) == 12);
 	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, countAndAxis) == 28);
+
+	static_assert(sizeof(GpuPass) == 108 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
+
+	static void copyCamera(const Camera &camera, std::uint32_t (&out)[16])
+	{
+		static_assert(sizeof out == sizeof(CameraData));
+		std::memcpy(out, &camera, sizeof out);
+	}
 
 	// The random number stream's key, as the shaders take it.
 	static UInt4 keyOf(const Rng &rng)
@@ -323,4 +332,28 @@ Color renderPixelInScene(const SceneArrays &scene, const Camera &camera, unsigne
 	LightsView lights = lightsOf(scene);
 	return toColor(slangRenderPixel(&view, &lights, asShader<CameraData>(camera), x, y, before,
 									samples, toSlang(mean), ShaderLayout::keyOf(rng)));
+}
+
+GpuPass gpuPassOf(const SceneArrays &scene)
+{
+	GpuPass result{};
+	const SceneView view = viewOf(scene);
+	const LightsView lights = lightsOf(scene);
+	result.triangleCount = view.triangleCount_0;
+	result.nodeCount = view.nodeCount_0;
+	result.areaTriangleCount = lights.areaTriangleCount_0;
+	result.pointLightCount = lights.pointLightCount_0;
+	result.lightArea = lights.area_0;
+	return result;
+}
+
+void setGpuPass(GpuPass &gpuPass, const Camera &camera, std::uint64_t seed, unsigned pass,
+				unsigned before, unsigned samples)
+{
+	ShaderLayout::copyCamera(camera, gpuPass.camera);
+	gpuPass.seedLow = static_cast<std::uint32_t>(seed);
+	gpuPass.seedHigh = static_cast<std::uint32_t>(seed >> 32);
+	gpuPass.pass = pass;
+	gpuPass.before = before;
+	gpuPass.samples = samples;
 }
