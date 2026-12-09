@@ -19,7 +19,8 @@ camera that bounces around the scene until it ends, gathering light on the way. 
      hit: the path ends.
    - **Light seen directly.** If that surface emits (a light), its light counts, either in full
      (seen from the camera, or in a mirror) or weighted by *multiple importance sampling* (MIS),
-     because the next step could have found the same light too and it must not count twice.
+     because light sampling at the previous bounce (below) could have found the same light too, and it
+     must not count twice.
    - **Light sampling** ("next-event estimation"): pick a random point on a light
      (`sampleLight`, `shaders/lights.slang`), shoot a *shadow ray* towards it (`occluded`), and if
      nothing is in the way, add its light, weighted by the material (`evalBrdf`,
@@ -28,8 +29,8 @@ camera that bounces around the scene until it ends, gathering light on the way. 
    - **Pick the next direction** from the material (`sampleBrdf`): random for a diffuse wall,
      exactly reflected for a mirror, around the reflection for glossy metal.
    - **Throughput** is what the light found further along this path will be multiplied by: the
-     product of the materials' colours so far (divided by the sampling probabilities). It only
-     shrinks for ordinary materials.
+     product of the materials' colours so far (divided by the sampling probabilities). Bounces off
+     ordinary materials make it smaller; Russian roulette (next) scales the surviving paths back up.
    - **Russian roulette** (after 4 bounces): end the path at random, with a probability that grows
      as the throughput shrinks, and divide the survivors' throughput by their survival chance. This
      ends paths that carry little light without making the image darker on average.
@@ -109,7 +110,8 @@ syntax). What it does:
 1. Once, when the viewer starts: find the GPU, compile the kernel's Metal source (embedded in the
    program by the build), and copy the scene's arrays into GPU buffers. On Apple silicon CPU and GPU
    share memory, so a buffer is ordinary memory both can see.
-2. Every pass: copy the image in, start the kernel, wait, copy the image back.
+2. Every pass: copy the image in, start the kernel as a series of jobs (below), wait for all of
+   them, copy the image back.
 
 A pass is split into several GPU *jobs* (command buffers) of about 2^18 samples each, a few tens of
 milliseconds: macOS stops a GPU job that runs for seconds, and the window would freeze meanwhile.
@@ -152,9 +154,10 @@ the same speed.
 thread per pixel, a SIMD group took as long as the longest of its 32 paths. Paths average a few
 bounces, but the longest of 32 is often 15 to 20. Now the path loop is split into single bounces:
 the path's state lives in a `PathState` (ray, colour gathered, throughput, bounce count, ...), and
-`stepPath` advances it by one bounce. The kernel starts 32768 threads; each takes every 32768th
-pixel, and in one loop it steps its path, and whenever the path ends, it adds the sample to the
-pixel and starts the next path (the next sample, or the next pixel) right away. The threads of a
+`stepPath` advances it by one bounce. A job starts up to 32768 threads, n say; each takes every
+n-th pixel of the job's band of rows, and in one loop it steps its path, and whenever the path
+ends, it adds the sample to the pixel and starts the next path (the next sample, or the next pixel)
+right away. The threads of a
 group stay busy instead of waiting. The CPU calls the same `stepPath` in a plain loop
 (`tracePath`), so both still compute exactly the same thing.
 

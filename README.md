@@ -114,7 +114,7 @@ Planned work (an acceleration structure, more materials and light transport, a G
 
 ## How it works, and what to read
 
-[docs/how-it-works.md](docs/how-it-works.md) walks through what happens to one pixel, and how the renderer was reshaped to run the same code on the CPU and the GPU. [docs/techniques.md](docs/techniques.md) lists the techniques used (path tracing, next-event estimation, Russian roulette, BVH with the surface area heuristic, ...) and the planned ones (multiple importance sampling, GGX microfacets), with where each is in the code and the papers and book chapters to read.
+[docs/how-it-works.md](docs/how-it-works.md) walks through what happens to one pixel, and how the renderer was reshaped to run the same code on the CPU and the GPU. [docs/techniques.md](docs/techniques.md) lists the techniques used (path tracing, next-event estimation, multiple importance sampling, Russian roulette, GGX microfacets, BVH with the surface area heuristic, ...) and the planned ones (glass, denoising, wavefront path tracing), with where each is in the code and the papers and book chapters to read.
 
 ## Contributing
 
