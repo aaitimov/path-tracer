@@ -3,7 +3,9 @@
 // in the modules: a Metal kernel that imports a module with such exports crashes the Slang compiler
 // (2026.23.1, "Unknown addressspace").
 import brdf;
+import camera;
 import lights;
+import path;
 import random;
 
 // BRDFs (shaders/brdf.slang).
@@ -149,4 +151,34 @@ export __extern_cpp float slangLightPdf(LightsView lights, float3 from, float3 p
 export __extern_cpp bool slangPointVisible(SceneView scene, float3 from, float3 point)
 {
 	return isPointVisible(scene, from, point);
+}
+
+// The path tracer (shaders/camera.slang, shaders/path.slang).
+export __extern_cpp float3 slangCameraRay(CameraData camera, float x, float y)
+{
+	return cameraRayDirection(camera, x, y);
+}
+
+export __extern_cpp float slangPowerHeuristic(float pdf, float otherPdf)
+{
+	return powerHeuristic(pdf, otherPdf);
+}
+
+export __extern_cpp float3 slangTracePath(SceneView scene, LightsView lights, float3 origin,
+										  float3 direction, inout uint4 key)
+{
+	Rng rng;
+	rng.key = key;
+	const float3 color = tracePath(scene, lights, origin, direction, rng);
+	key = rng.key;
+	return color;
+}
+
+export __extern_cpp float3 slangRenderPixel(SceneView scene, LightsView lights, CameraData camera,
+											uint x, uint y, uint before, uint samples, float3 mean,
+											uint4 key)
+{
+	Rng rng;
+	rng.key = key;
+	return renderPixel(scene, lights, camera, x, y, before, samples, mean, rng);
 }

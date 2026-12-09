@@ -4,7 +4,7 @@
 
 Camera::Camera(Point3f position, Point3f target, Vec3f up, float fov, unsigned width,
 			   unsigned height)
-	: m_position(position), m_fov(fov), m_width(width), m_height(height)
+	: m_position(position), m_width(width), m_height(height), m_fov(fov)
 {
 	m_aspectRatio = 1.0f * m_width / m_height;
 	m_tanHalfFov = std::tan(glm::radians(m_fov) * 0.5f);
@@ -24,18 +24,6 @@ Camera::Camera(Point3f position, Point3f target, Vec3f up, float fov, unsigned w
 	}
 	m_right = normalize(right);
 	m_up = cross(m_forward, m_right);
-}
-
-Ray Camera::generateRay(float x, float y) const
-{
-	float xScreen = (2.f * (x + 0.5f) / m_width - 1.f) * m_tanHalfFov * m_aspectRatio;
-	float yScreen = (1.f - 2.f * (y + 0.5f) / m_height) * m_tanHalfFov;
-
-	// m_forward points from the target back towards the camera, so the view direction is
-	// -m_forward.
-	Vec3f rayDirection = m_right * xScreen + m_up * yScreen - m_forward;
-
-	return Ray(m_position, normalize(rayDirection));
 }
 
 unsigned Camera::width() const

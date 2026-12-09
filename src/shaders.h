@@ -2,6 +2,8 @@
 #include <optional>
 #include <vector>
 #include "bvh.h"
+#include "camera.h"
+#include "color.h"
 #include "light.h"
 #include "random.h"
 #include "geometry.h"
@@ -40,3 +42,11 @@ float lightPdfInScene(const SceneArrays &scene, const Point3f &from, const Point
 
 /* True if nothing lies between the two points (apart from surfaces right at either end). */
 bool pointVisibleInScene(const SceneArrays &scene, const Point3f &from, const Point3f &point);
+
+/* The light arriving at ray.origin from ray.direction, estimated with one random path. */
+Color tracePathInScene(const SceneArrays &scene, const Ray &ray, Rng &rng);
+
+/* Adds `samples` samples to pixel (x, y), whose mean over `before` earlier samples is `mean`, and
+ * returns the new mean. `rng` is the pixel's stream for this pass. */
+Color renderPixelInScene(const SceneArrays &scene, const Camera &camera, unsigned x, unsigned y,
+						 unsigned before, unsigned samples, const Color &mean, const Rng &rng);

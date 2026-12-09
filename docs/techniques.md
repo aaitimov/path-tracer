@@ -11,7 +11,7 @@ below, with code. "PBRT" in the lists means this book.
 
 - **Path tracing.** Each pixel is estimated by shooting random paths from the camera and averaging
   the light they find. It is a Monte Carlo solution of the rendering equation. More samples per
-  pixel means less noise. `Renderer::tracePath` in `src/renderer.cpp`.
+  pixel means less noise. `tracePath` in `shaders/path.slang`.
   Read: Kajiya, "The Rendering Equation" (SIGGRAPH 1986); PBRT chapters on the light transport
   equation and path tracing; Veach's PhD thesis (1997), chapters 1 to 3 for the Monte Carlo basics.
 - **Next-event estimation (NEE), also "direct light sampling".** At every bounce a point on a light
@@ -27,9 +27,10 @@ below, with code. "PBRT" in the lists means this book.
   is bad (a small light is found reliably by sampling it, a glossy surface sends its bounces in
   the useful directions). Both contributions are added, each multiplied by a weight so that the
   weights for the same direction sum to 1; the weight here is the power heuristic with exponent
-  2. `src/mis.h`; the two sides are in `tracePath` ("Light sampling" and the emission found by a
-  bounce), and `Scene::lightPdfSolidAngle` gives the probability light sampling assigns to a direction. For
-  the diffuse materials of the current scenes it changes the average image by nothing and the
+  2. `powerHeuristic` in `shaders/path.slang`; the two sides are in `tracePath` ("Light
+  sampling" and the emission found by a bounce), and `lightPdfSolidAngle` in
+  `shaders/lights.slang` gives the probability light sampling assigns to a direction. For the
+  diffuse materials of the current scenes it changes the average image by nothing and the
   noise by very little; it matters for glossy surfaces. A point light cannot be hit by a bounce,
   so it is not weighted. Read: Veach and Guibas, "Optimally Combining Sampling Techniques for
   Monte Carlo Rendering" (SIGGRAPH 1995); Veach's thesis, chapter 9; PBRT, the MIS section.

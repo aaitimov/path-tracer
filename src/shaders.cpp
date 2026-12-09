@@ -142,6 +142,13 @@ struct ShaderLayout
 	static_assert(offsetof(PointLight, position) == 0 && offsetof(PointLight, intensity) == 12);
 	static_assert(offsetof(PointLight, color) == 16);
 
+	// The camera's members up to m_height are CameraData; the field of view follows.
+	static_assert(sizeof(CameraData) == 64 && offsetof(Camera, m_fov) == 64);
+	static_assert(offsetof(Camera, m_position) == 0 && offsetof(Camera, m_tanHalfFov) == 12);
+	static_assert(offsetof(Camera, m_right) == 16 && offsetof(Camera, m_aspectRatio) == 28);
+	static_assert(offsetof(Camera, m_up) == 32 && offsetof(Camera, m_width) == 44);
+	static_assert(offsetof(Camera, m_forward) == 48 && offsetof(Camera, m_height) == 60);
+
 	static_assert(sizeof(Bvh::Node) == sizeof(BvhNode) && sizeof(Bvh::Node) == 32);
 	static_assert(offsetof(Bvh::Node, boxMin) == 0 && offsetof(Bvh::Node, offset) == 12);
 	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, countAndAxis) == 28);
@@ -285,4 +292,35 @@ bool pointVisibleInScene(const SceneArrays &scene, const Point3f &from, const Po
 {
 	SceneView view = viewOf(scene);
 	return slangPointVisible(&view, toSlang(from), toSlang(point));
+}
+
+Ray Camera::generateRay(float x, float y) const
+{
+	return Ray::withUnitDirection(m_position,
+								  toVector(slangCameraRay(asShader<CameraData>(*this), x, y)));
+}
+
+float powerHeuristic(float pdf, float otherPdf)
+{
+	return slangPowerHeuristic(pdf, otherPdf);
+}
+
+Color tracePathInScene(const SceneArrays &scene, const Ray &ray, Rng &rng)
+{
+	SceneView view = viewOf(scene);
+	LightsView lights = lightsOf(scene);
+	UInt4 key = ShaderLayout::keyOf(rng);
+	const Float3 color =
+		slangTracePath(&view, &lights, toSlang(ray.origin), toSlang(ray.direction), &key);
+	ShaderLayout::setKey(rng, key);
+	return toColor(color);
+}
+
+Color renderPixelInScene(const SceneArrays &scene, const Camera &camera, unsigned x, unsigned y,
+						 unsigned before, unsigned samples, const Color &mean, const Rng &rng)
+{
+	SceneView view = viewOf(scene);
+	LightsView lights = lightsOf(scene);
+	return toColor(slangRenderPixel(&view, &lights, asShader<CameraData>(camera), x, y, before,
+									samples, toSlang(mean), ShaderLayout::keyOf(rng)));
 }

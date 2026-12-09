@@ -31,9 +31,6 @@ private:
 
 	void updateBvh() const;
 
-	/* The arrays the shaders read, with the BVH up to date. */
-	SceneArrays arrays() const;
-
 public:
 	/* Adds a material to the scene's table and returns its id. Objects and lights refer to
 	 * materials by id. */
@@ -74,4 +71,7 @@ public:
 							 const Normal3f &normal) const;
 
 	bool isPointVisible(const Point3f &pointFrom, const Point3f &point) const;
+
+	/* The arrays the shaders read, with the BVH up to date. */
+	SceneArrays arrays() const;
 };
