@@ -274,6 +274,7 @@ int run(const Options &options)
 		if (frame.restart)
 		{
 			renderer.setCamera(frame.camera);
+			denoisedSamples = 0; // a new image, even if it has as many samples as the last one
 		}
 		if (frame.preview || renderer.samples() < options.maxSamples)
 		{

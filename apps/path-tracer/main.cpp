@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cmath>
 #include <iomanip>
+#include <memory>
 #include "renderer.h"
 #include <optional>
 #include <stdexcept>
@@ -30,6 +31,13 @@ int main(int argc, char *argv[])
 			renderer.setSeed(*options.seed);
 		}
 
+		// Before rendering, so that a build without a denoiser says so at once.
+		std::unique_ptr<Denoiser> denoiser;
+		if (options.denoise)
+		{
+			denoiser = std::make_unique<Denoiser>();
+		}
+
 		auto begin = std::chrono::steady_clock::now();
 
 		renderer.render(options.samples);
@@ -49,10 +57,9 @@ int main(int argc, char *argv[])
 		if (options.denoise)
 		{
 			begin = std::chrono::steady_clock::now();
-			Denoiser denoiser;
-			denoiser.denoise(image, renderer.albedo(), renderer.normal(), image);
+			denoiser->denoise(image, renderer.albedo(), renderer.normal(), image);
 			end = std::chrono::steady_clock::now();
-			std::cout << "Denoising (" << denoiser.device() << ") took "
+			std::cout << "Denoising (" << denoiser->device() << ") took "
 					  << std::chrono::duration<double>(end - begin).count() << " seconds." << '\n';
 		}
 		std::cout << "Saving image..." << '\n';

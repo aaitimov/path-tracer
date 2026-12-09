@@ -179,20 +179,30 @@ endif()
 # otherwise a pinned prebuilt release. It is a shared library (with its network weights and its CPU
 # and GPU backends as further libraries next to it), so the programs find it through their rpath, and
 # on Windows its DLLs are copied next to them. -DPT_DENOISE=OFF leaves it out (src/denoiser_none.cpp).
+# The prebuilt package is chosen by the machine the programs are built for (CMAKE_SYSTEM_PROCESSOR,
+# or CMAKE_OSX_ARCHITECTURES on macOS); where there is none, denoising is left out with a warning.
+if(PT_DENOISE AND NOT OIDN_DIR)
+  set(PT_OIDN_ARCH ${CMAKE_SYSTEM_PROCESSOR})
+  if(APPLE AND CMAKE_OSX_ARCHITECTURES)
+    set(PT_OIDN_ARCH ${CMAKE_OSX_ARCHITECTURES})
+  endif()
+  if(APPLE AND PT_OIDN_ARCH MATCHES "^(arm64|aarch64)$")
+    set(PT_OIDN_PACKAGE arm64.macos.tar.gz)
+  elseif(APPLE AND PT_OIDN_ARCH STREQUAL "x86_64")
+    set(PT_OIDN_PACKAGE x86_64.macos.tar.gz)
+  elseif(WIN32 AND PT_OIDN_ARCH MATCHES "^(AMD64|x86_64)$")
+    set(PT_OIDN_PACKAGE x64.windows.zip)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND PT_OIDN_ARCH STREQUAL "x86_64")
+    set(PT_OIDN_PACKAGE x86_64.linux.tar.gz)
+  else()
+    message(WARNING "No prebuilt Open Image Denoise for ${CMAKE_SYSTEM_NAME} on ${PT_OIDN_ARCH}: "
+      "building without denoising (set OIDN_DIR to an install to have it)")
+    set(PT_DENOISE OFF)
+  endif()
+endif()
 if(PT_DENOISE)
   if(NOT OIDN_DIR)
     set(PT_OIDN_VERSION 2.5.1)
-    if(APPLE AND CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
-      set(PT_OIDN_PACKAGE arm64.macos.tar.gz)
-    elseif(APPLE)
-      set(PT_OIDN_PACKAGE x86_64.macos.tar.gz)
-    elseif(WIN32)
-      set(PT_OIDN_PACKAGE x64.windows.zip)
-    elseif(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
-      set(PT_OIDN_PACKAGE x86_64.linux.tar.gz)
-    else()
-      message(FATAL_ERROR "No prebuilt OIDN for this platform; set OIDN_DIR or -DPT_DENOISE=OFF")
-    endif()
     FetchContent_Declare(oidn
       URL https://github.com/RenderKit/oidn/releases/download/v${PT_OIDN_VERSION}/oidn-${PT_OIDN_VERSION}.${PT_OIDN_PACKAGE}
     )
