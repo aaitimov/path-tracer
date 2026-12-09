@@ -4,7 +4,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 
 ## What this is
 
-A small C++17 Monte Carlo path tracer. It renders JSON scene files (see `scenes/`) to a BMP. Triangle meshes and analytic spheres (one BVH over the whole scene, `src/bvh.h`), diffuse, perfect-mirror, glossy (GGX metal) and plastic materials. See `README.md` and the GitHub issues: the phase trackers #3, #4, #5, #7 and #8 are done; #6 (more materials), #50 (correctness leftovers) and #48 (include lint) are open, and #110 collects ideas that are not planned. The renderer is written in Slang (`shaders/`) so that the CPU and the GPU run the same code; the last plain C++ version is the tag `v1.0.0`. It renders on the GPU (Metal) by default, and can denoise with Intel Open Image Denoise.
+A small C++17 Monte Carlo path tracer. It renders JSON scene files (see `scenes/`) to a BMP. Triangle meshes and analytic spheres (one BVH over the whole scene, `src/bvh.h`), diffuse, perfect-mirror, glossy (GGX metal) and plastic materials. See `README.md` and the GitHub issues: the phase trackers #3, #4, #5, #7 and #8 are done; #6 (more materials), #50 (correctness leftovers) and #48 (include lint) are open, and #110 collects ideas that are not planned. The renderer is written in Slang (`shaders/`) so that the CPU and the GPU run the same code; the last plain C++ version is the tag `v1.0.0`. It renders on the GPU by default where there is a backend (Metal, macOS only; the CPU elsewhere), and can denoise with Intel Open Image Denoise.
 
 ## Commands
 

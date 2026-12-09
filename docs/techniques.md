@@ -113,11 +113,12 @@ below, with code. "PBRT" in the lists means this book.
   longest path among them. On an M1, a 512x512 pass of the Cornell box takes 22 ms on the GPU
   against 48 ms on all 8 CPU cores. Read: Aila and Laine, "Understanding the Efficiency of Ray
   Traversal on GPUs" (HPG 2009), which also describes regeneration; Laine, Karras, Aila,
-  "Megakernels Considered Harmful: Wavefront Path Tracing on GPUs" (HPG 2013), the next step.
-- **Other light transport algorithms** (not in the code, and not planned). Bidirectional path tracing (Lafortune and Willems, 1993;
-  Veach's thesis, chapter 10) and photon mapping (Jensen, "Realistic Image Synthesis Using Photon
-  Mapping", 2001) handle paths that plain path tracing finds only by luck, such as light focused
-  through glass. They sit alongside MLT below.
+  "Megakernels Considered Harmful: Wavefront Path Tracing on GPUs" (HPG 2013), a possible next
+  step (not planned; #110).
+- **Other light transport algorithms** (not in the code, and not planned). Bidirectional path
+  tracing (Lafortune and Willems, 1993; Veach's thesis, chapter 10) and photon mapping (Jensen,
+  "Realistic Image Synthesis Using Photon Mapping", 2001) handle paths that plain path tracing finds
+  only by luck, such as light focused through glass. They sit alongside MLT below.
 
 ## Geometry and speed
 
