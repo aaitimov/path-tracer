@@ -168,19 +168,17 @@ int run(const Options &options)
 
 	// Denoising: the denoised image is remade when the image has new samples, with OIDN's fast
 	// setting, and once more with its best (sharper, about 3 times slower) when refining stops.
-	std::unique_ptr<Denoiser> fastDenoiser;
-	std::unique_ptr<Denoiser> bestDenoiser;
+	std::unique_ptr<Denoiser> denoiser;
 	bool denoise = false;
 	Image denoised(1, 1);
 	unsigned denoisedSamples = 0; // of the image `denoised` was made from; 0: none
-	bool denoisedBest = false;	  // whether `denoised` was made with bestDenoiser
+	bool denoisedBest = false;	  // whether `denoised` was made at the best quality, or tried to
 	auto setDenoise = [&](bool on) {
-		if (on && bestDenoiser == nullptr)
+		if (on && denoiser == nullptr)
 		{
 			try
 			{
-				fastDenoiser = std::make_unique<Denoiser>(Denoiser::Quality::Fast);
-				bestDenoiser = std::make_unique<Denoiser>(Denoiser::Quality::High);
+				denoiser = std::make_unique<Denoiser>(Denoiser::Quality::Fast);
 			}
 			catch (const std::exception &failure)
 			{
@@ -313,15 +311,25 @@ int run(const Options &options)
 				{
 					denoised = Image(renderer.image().width(), renderer.image().height());
 				}
-				Denoiser &denoiser = finished ? *bestDenoiser : *fastDenoiser;
-				denoiser.denoise(renderer.image(), renderer.albedo(), renderer.normal(), denoised);
+				denoiser->setQuality(finished ? Denoiser::Quality::High : Denoiser::Quality::Fast);
+				denoiser->denoise(renderer.image(), renderer.albedo(), renderer.normal(), denoised);
 				denoisedSamples = renderer.samples();
 				denoisedBest = finished;
 			}
 			catch (const std::exception &failure)
 			{
-				std::cerr << "Denoising failed, turning it off: " << failure.what() << "\n";
-				setDenoise(false);
+				if (finished && denoisedSamples == renderer.samples())
+				{
+					// Only the final, best denoise failed: keep showing the fast one.
+					std::cerr << "Denoising at the best quality failed, keeping the fast result: "
+							  << failure.what() << "\n";
+					denoisedBest = true;
+				}
+				else
+				{
+					std::cerr << "Denoising failed, turning it off: " << failure.what() << "\n";
+					setDenoise(false);
+				}
 			}
 		}
 
@@ -385,8 +393,9 @@ int main(int argc, char **argv)
 		->check(CLI::Range(16u, 8192u));
 	app.add_option(
 		   "--max-samples", options.maxSamples,
-		   "Stop refining at this many samples per pixel (the processor then idles; default "
-		   "1024, or 128 with denoising on)")
+		   "Stop refining at this many samples per pixel (the processor then idles; default " +
+			   std::to_string(kMaxSamples) + ", or " + std::to_string(kMaxDenoisedSamples) +
+			   " with denoising on)")
 		->check(CLI::Range(1u, 100000000u));
 	app.add_option("--seed", options.seed, "Random seed (the same seed gives the same image)");
 	app.add_flag("--denoise", options.denoise,

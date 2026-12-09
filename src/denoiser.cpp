@@ -84,6 +84,22 @@ void Denoiser::denoise(const Image &color, const Image &albedo, const Image &nor
 	s.output.read(0, bytes, output.data());
 }
 
+void Denoiser::setQuality(Quality quality)
+{
+	if (quality == m_state->quality)
+	{
+		return;
+	}
+	m_state->quality = quality;
+	if (m_state->filter)
+	{
+		m_state->filter.set("quality",
+							quality == Quality::Fast ? oidn::Quality::Fast : oidn::Quality::High);
+		m_state->filter.commit();
+		check(m_state->device);
+	}
+}
+
 std::string Denoiser::device() const
 {
 	switch (m_state->device.get<oidn::DeviceType>("type"))

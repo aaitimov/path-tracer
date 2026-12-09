@@ -19,6 +19,8 @@ bool Denoiser::available()
 
 void Denoiser::denoise(const Image &, const Image &, const Image &, Image &) {}
 
+void Denoiser::setQuality(Quality) {}
+
 std::string Denoiser::device() const
 {
 	return {};

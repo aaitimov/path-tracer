@@ -37,6 +37,10 @@ public:
 	 * fails. */
 	void denoise(const Image &color, const Image &albedo, const Image &normal, Image &output);
 
+	/* Changes the quality of later denoise calls (the buffers are kept; the filter is set up again,
+	 * which takes a little time the first call after). */
+	void setQuality(Quality quality);
+
 	/* Where it runs, e.g. "Metal" or "CPU". */
 	std::string device() const;
 };
