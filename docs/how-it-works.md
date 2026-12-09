@@ -19,8 +19,8 @@ camera that bounces around the scene until it ends, gathering light on the way. 
      hit: the path ends.
    - **Light seen directly.** If that surface emits (a light), its light counts, either in full
      (seen from the camera, or in a mirror) or weighted by *multiple importance sampling* (MIS),
-     because light sampling at the previous bounce (below) could have found the same light too, and it
-     must not count twice.
+     because light sampling at the previous bounce (below) could have found the same light too,
+     and it must not count twice.
    - **Light sampling** ("next-event estimation"): pick a random point on a light
      (`sampleLight`, `shaders/lights.slang`), shoot a *shadow ray* towards it (`occluded`), and if
      nothing is in the way, add its light, weighted by the material (`evalBrdf`,
