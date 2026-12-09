@@ -6,11 +6,6 @@
  * direction sum to 1.
  *
  * The power heuristic with exponent 2 (Veach 1995): the weight of a strategy whose pdf for the
- * direction is `pdf`, when the other strategy's pdf for it is `otherPdf`. */
-inline float powerHeuristic(float pdf, float otherPdf)
-{
-	const float a = pdf * pdf;
-	const float b = otherPdf * otherPdf;
-	const float sum = a + b;
-	return sum > 0.f ? a / sum : 0.f;
-}
+ * direction is `pdf`, when the other strategy's pdf for it is `otherPdf`. Written in
+ * shaders/path.slang; defined in src/shaders.cpp. */
+float powerHeuristic(float pdf, float otherPdf);

@@ -500,3 +500,133 @@ TEST_CASE("progressive: passes add up to the same mean as the lit quad shows in 
 	CHECK(renderer.image().at(3, 3).r == doctest::Approx(1.f).epsilon(1e-5));
 	CHECK(renderer.samples() == 28);
 }
+
+namespace
+{
+// A renderer for tracing single paths through `scene` (its camera is not used).
+Renderer pathTracer(std::unique_ptr<Scene> scene)
+{
+	return Renderer(
+		Camera(Vec3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f), Vec3f(0.f, 1.f, 0.f), 60.0, 8, 8),
+		std::move(scene));
+}
+
+// A large triangle in the plane y = 0 facing +y; the line x = z is one of its edges, and the
+// points with x < z (and |x|, |z| < 10) are inside it.
+Triangle floorTriangle(MaterialId material)
+{
+	return Triangle(Point3f(-10.f, 0.f, -10.f), Point3f(-10.f, 0.f, 10.f), Point3f(10.f, 0.f, 10.f),
+					material);
+}
+} // namespace
+
+TEST_CASE("path: a light seen in a mirror counts in full, not weighted against light sampling")
+{
+	// The camera ray hits a mirror (reflectance 0.5) and comes back to a small black light behind
+	// the camera. Light sampling cannot find a light through a mirror, so the light seen in it must
+	// count fully: 0.5 * 2 = 1. (A small light makes the light sampling pdf large, so a MIS weight
+	// would be close to 0.) The light is black, so the path ends there.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId mirror = scene->addMaterial(Material::mirror(Color(0.5f, 0.5f, 0.5f)));
+	const MaterialId lamp =
+		scene->addMaterial(Material::diffuse(Color(0.f, 0.f, 0.f)).emitting(Color(2.f, 2.f, 2.f)));
+	scene->addMesh({Triangle(Point3f(-10.f, -10.f, 5.f), Point3f(0.f, 10.f, 5.f),
+							 Point3f(10.f, -10.f, 5.f), mirror)});
+	scene->addMesh({Triangle(Point3f(-1.f, -1.f, -5.f), Point3f(1.f, -1.f, -5.f),
+							 Point3f(0.f, 1.f, -5.f), lamp)}); // faces +z, towards the mirror
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	for (unsigned i = 0; i < 16; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		const Color c = renderer.tracePath(Ray(Point3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)), rng);
+		CHECK(c.r == doctest::Approx(1.f).epsilon(1e-5));
+	}
+}
+
+TEST_CASE("path: a point light gives exactly the direct light, without a MIS weight")
+{
+	// A diffuse triangle (albedo 0.5) lit by a point light 4 above the hit point; bounces leave the
+	// scene. A point light cannot be hit by a bounce, so light sampling is its only strategy and
+	// its contribution must not be weighted. Expected: the light's I / (4 pi r^2) (as in
+	// lights.slang) times the BRDF 0.5 / pi, at normal incidence.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	scene->addMesh({floorTriangle(grey)});
+	const float intensity = 100.f;
+	scene->addPointLight({Point3f(-2.f, 4.f, 2.f), intensity, Color(1.f, 1.f, 1.f)});
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	const double pi = 3.14159265358979323846;
+	const double expected = intensity / pi / (4.0 * 16.0) * (0.5 / pi);
+	for (unsigned i = 0; i < 16; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		const Color c =
+			renderer.tracePath(Ray(Point3f(-2.f, 5.f, 2.f), Vec3f(0.f, -1.f, 0.f)), rng);
+		CHECK(c.r == doctest::Approx(expected).epsilon(1e-3));
+	}
+}
+
+TEST_CASE("path: a light behind the surface does not light it, even when nothing is in between")
+{
+	// The point light is a hair below the triangle's plane and beyond its edge, so the shadow ray
+	// leaves the triangle before it crosses the plane: nothing blocks it, but the light is behind
+	// the side that was hit. It must add nothing (not a negative amount).
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	scene->addMesh({floorTriangle(grey)});
+	const Point3f light(20.f, -0.02f, -20.f);
+	scene->addPointLight({light, 1e6f, Color(1.f, 1.f, 1.f)});
+	const Point3f hit(-0.5f, 0.f, 0.5f);
+	// Check the setup: the light is visible from the hit point.
+	REQUIRE(scene->isPointVisible(hit + Vec3f(0.f, 1e-3f, 0.f), light));
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	for (unsigned i = 0; i < 16; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		const Color c =
+			renderer.tracePath(Ray(hit + Vec3f(0.f, 5.f, 0.f), Vec3f(0.f, -1.f, 0.f)), rng);
+		CHECK(c.r == 0.f);
+	}
+}
+
+TEST_CASE("path: inside a closed box whose walls all emit, the radiance is emission / (1 - albedo)")
+{
+	// The "furnace test": every wall emits E and reflects a share a of the light arriving, so the
+	// radiance everywhere is E + a E + a^2 E + ... = E / (1 - a) = 5 for a = 0.8. Long paths carry
+	// a third of it, so Russian roulette, MIS between hitting and sampling the walls, and the
+	// bounce weights all have to be right.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId wall = scene->addMaterial(
+		Material::diffuse(Color(0.8f, 0.8f, 0.8f)).emitting(Color(1.f, 1.f, 1.f)));
+	std::vector<Triangle> box;
+	// Two triangles per face of the cube [-1, 1]^3, wound so that the normals face inwards.
+	auto inwards = [&](Vec3f a, Vec3f b, Vec3f c) {
+		const Triangle t(a, b, c, wall);
+		box.push_back(dot(t.normal(), -(a + b + c)) > 0.f ? t : Triangle(a, c, b, wall));
+	};
+	auto quad = [&](Vec3f a, Vec3f b, Vec3f c, Vec3f d) {
+		inwards(a, b, c);
+		inwards(c, d, a);
+	};
+	const float s = 1.f;
+	quad(Vec3f(-s, -s, -s), Vec3f(s, -s, -s), Vec3f(s, s, -s), Vec3f(-s, s, -s));
+	quad(Vec3f(-s, -s, s), Vec3f(-s, s, s), Vec3f(s, s, s), Vec3f(s, -s, s));
+	quad(Vec3f(-s, -s, -s), Vec3f(-s, s, -s), Vec3f(-s, s, s), Vec3f(-s, -s, s));
+	quad(Vec3f(s, -s, -s), Vec3f(s, -s, s), Vec3f(s, s, s), Vec3f(s, s, -s));
+	quad(Vec3f(-s, -s, -s), Vec3f(-s, -s, s), Vec3f(s, -s, s), Vec3f(s, -s, -s));
+	quad(Vec3f(-s, s, -s), Vec3f(s, s, -s), Vec3f(s, s, s), Vec3f(-s, s, s));
+	scene->addMesh(box);
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	const unsigned paths = 20000;
+	double sum = 0.0;
+	for (unsigned i = 0; i < paths; ++i)
+	{
+		Rng rng(11, i, 0, 0);
+		sum += renderer.tracePath(Ray(Point3f(0.2f, 0.1f, -0.3f), Vec3f(0.3f, -0.5f, 0.8f)), rng).g;
+	}
+	CHECK(sum / paths == doctest::Approx(5.0).epsilon(0.02));
+}
