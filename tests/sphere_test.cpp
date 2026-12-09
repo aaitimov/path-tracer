@@ -1,5 +1,7 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 
@@ -161,4 +163,48 @@ TEST_CASE("a ray that misses a sphere is not blocked by it, whatever the range")
 	CHECK_FALSE(s.occluded(miss, -5.f, 10.f));
 	CHECK_FALSE(s.occluded(miss, 1e-3f, 10.f));
 	CHECK_FALSE(s.intersect(miss).has_value());
+}
+
+TEST_CASE(
+	"a sphere seen from afar: hits lie on the surface, and a reflection does not hit it again")
+{
+	// The mirror sphere of scenes/cornell-mirror-spheres.json, seen from that scene's camera, over
+	// 1000 units away. The textbook formula takes b^2 - c, two numbers near 10^6 here, whose
+	// difference loses most of its digits near the silhouette: a hit point could land several
+	// thousandths inside the sphere, more than the 1e-3 that the path tracer lifts the next ray off
+	// the surface (kSurfaceOffset in shaders/path.slang). The reflected ray then started inside and
+	// hit the sphere again, and a reflection of the light came out black.
+	const Point3f center(240.f, 55.f, 225.f);
+	const float radius = 55.f;
+	const Sphere sphere(center, radius, kMirror);
+	const Point3f eye(278.f, 273.f, -800.f);
+	rng::seed(11);
+	int hits = 0;
+	float worst = 0.f;
+	int reflectionsHittingAgain = 0;
+	for (int i = 0; i < 20000; ++i)
+	{
+		// Aim at a random point of the sphere's bounding box, so that many rays pass near the
+		// silhouette.
+		const Point3f target(center.x + rng::nextFloat(-radius, radius),
+							 center.y + rng::nextFloat(-radius, radius),
+							 center.z + rng::nextFloat(-radius, radius));
+		const Ray ray(eye, target - eye);
+		const auto hit = sphere.intersect(ray);
+		if (!hit)
+		{
+			continue;
+		}
+		++hits;
+		const Point3f point = ray.origin + ray.direction * hit->t;
+		worst = std::max(worst, std::fabs(length(point - center) - radius));
+		const Vec3f &n = hit->normal;
+		const Vec3f reflected = ray.direction - n * (2.f * dot(ray.direction, n));
+		const Ray bounce(point + n * 1e-3f, reflected);
+		reflectionsHittingAgain += sphere.intersect(bounce).has_value() ? 1 : 0;
+	}
+	REQUIRE(hits > 5000);
+	// float precision at a distance of 1000 is about 6e-5.
+	CHECK(worst < 2e-4f);
+	CHECK(reflectionsHittingAgain == 0);
 }

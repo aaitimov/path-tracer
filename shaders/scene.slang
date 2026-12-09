@@ -128,26 +128,46 @@ public bool intersectTriangle(TriangleData triangle, float3 origin, float3 direc
 }
 
 /* The first crossing of the sphere's surface at a distance above tMin, in t. False if there is
- * none. Rays that start inside hit the inner surface. */
+ * none. Rays that start inside hit the inner surface. `direction` is unit length.
+ *
+ * The distances solve t^2 + 2bt + c = 0. The textbook form, -b -+ sqrt(b^2 - c), loses digits
+ * when the ray starts far away (|b| and sqrt(c) much larger than the radius): b^2 - c is the
+ * difference of two large numbers, and so is -b + sqrt(...). The hit point could then land several
+ * thousandths inside the sphere, and the next ray, lifted off the surface by less than that, hit
+ * the sphere again. Instead (Haines et al., "Precision Improvements for Ray/Sphere Intersection",
+ * Ray Tracing Gems, 2019): the discriminant is r^2 - |closest|^2, with `closest` the point of the
+ * line nearest the centre, relative to it, which has no large terms; one root is
+ * q = -b - sign(b) sqrt(...), a sum of two numbers of the same sign; and the other is c / q, since
+ * the product of the roots is c. */
 public bool intersectSphere(SphereData sphere, float3 origin, float3 direction, float tMin,
 							out float t)
 {
 	t = 0.0f;
 	const float3 oc = origin - sphere.center;
 	const float b = dot(oc, direction);
-	const float c = dot(oc, oc) - sphere.radius * sphere.radius;
-	const float discriminant = b * b - c;
+	const float3 closest = oc - direction * b;
+	const float radius2 = sphere.radius * sphere.radius;
+	const float discriminant = radius2 - dot(closest, closest);
 	if (!(discriminant >= 0.0f))
 	{
 		return false;
 	}
 	const float root = sqrt(discriminant);
-	t = -b - root;
+	const float q = b > 0.0f ? -b - root : -b + root;
+	if (q == 0.0f)
+	{
+		// A ray that starts on the surface and grazes it: no hit beyond 0. (c / q would be 0 / 0,
+		// or infinite if rounding left c just off 0.)
+		return false;
+	}
+	const float c = dot(oc, oc) - radius2;
+	const float other = c / q;
+	t = min(q, other);
 	if (t > tMin)
 	{
 		return true;
 	}
-	t = -b + root;
+	t = max(q, other);
 	return t > tMin;
 }
 
