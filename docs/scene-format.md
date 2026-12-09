@@ -43,12 +43,15 @@ Vectors and colours are arrays of 3 numbers. Colour components must not be negat
   which is then optional: it is an error if such faces exist and there is no default. A name in the map that the OBJ does not use is an
   error that lists the names it does use. The `.mtl` file named by `mtllib` is never read.
   Optional `scale` (a number, or `[x, y, z]`) and `translate` are applied in that order. Winding does not matter for how a surface reflects (surfaces are two-sided); it does for one that emits.
-- `lights`: point lights only, each `{"type": "point", "position": [...], "intensity": ..., "color": [...]}` (`intensity` > 0,
-  `color` defaults to white).
+- `lights`: point lights, `{"type": "point", "position": [...], "intensity": ..., "color": [...]}` (`intensity` > 0,
+  `color` defaults to white), and suns, `{"type": "sun", "direction": [...], "irradiance": ..., "color": [...]}`: light from
+  infinitely far away, arriving from one direction everywhere, with hard shadows. `direction` points towards the sun (from the
+  scene; any length but zero), `irradiance` (> 0) is the power per unit area it gives a surface facing it, and `color` defaults to
+  white. Example: `{"type": "sun", "direction": [-0.25, 1.2, 1], "irradiance": 8, "color": [1, 0.95, 0.85]}`.
 
 ## Lights
 
-A scene needs at least one: a point light, or an emitting mesh.
+A scene needs at least one: a point light, a sun, or an emitting mesh.
 
 An **area light** is a mesh whose material has an `emission`, a colour with its strength (for example `[10, 10, 10]`). It is
 otherwise an ordinary surface: it reflects according to `type` and `color`, and it blocks light from other sources. It emits

@@ -297,6 +297,37 @@ TEST_CASE("scene file: an area light of the old form says what to write instead"
 				   "a mesh whose material has an \"emission\""));
 }
 
+TEST_CASE("scene file: a sun has a direction towards it, an irradiance and a colour")
+{
+	LoadedScene loaded = parse(R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0]},
+		"lights": [{"type": "sun", "direction": [0, 3, 4], "irradiance": 5}]})");
+	REQUIRE(loaded.scene->numberOfLights() == 1);
+	const PointLight &sun = loaded.scene->arrays().pointLights[0];
+	CHECK(sun.distant == 1u);
+	CHECK(sun.position.x == doctest::Approx(0.f)); // normalised
+	CHECK(sun.position.y == doctest::Approx(0.6f));
+	CHECK(sun.position.z == doctest::Approx(0.8f));
+	CHECK(sun.intensity == 5.f);
+	CHECK(sun.color.r == 1.f); // white unless given
+
+	const std::string camera = R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0]},
+		"lights": [)";
+	CHECK(
+		mentions(errorOf(camera + R"({"type": "sun", "direction": [0, 0, 0], "irradiance": 5}]})"),
+				 "must not be zero"));
+	CHECK(mentions(
+		errorOf(camera + R"({"type": "sun", "direction": [0, 1e20, 0], "irradiance": 5}]})"),
+		"finite length"));
+	CHECK(
+		mentions(errorOf(camera + R"({"type": "sun", "direction": [0, 1, 0], "irradiance": 0}]})"),
+				 "must be positive"));
+	CHECK(mentions(
+		errorOf(
+			camera +
+			R"({"type": "sun", "direction": [0, 1, 0], "irradiance": 1, "position": [0, 1, 0]}]})"),
+		"position"));
+}
+
 TEST_CASE("scene file: a mesh with an emitting material is a light that rays can hit")
 {
 	LoadedScene loaded = parse(R"({

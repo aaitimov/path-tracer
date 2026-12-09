@@ -23,6 +23,12 @@ below, with code. "PBRT" in the lists means this book.
   compensate, so the result stays unbiased without tracing endless paths. `stepPath`
   ("Russian roulette"). Read: Arvo and Kirk, "Particle Transport and Image Synthesis" (SIGGRAPH
   1990); PBRT, the section on Russian roulette.
+- **Directional light (a sun).** A light infinitely far away: its rays are parallel, so it lights
+  every surface from the same direction with the same irradiance E, and a surface at angle theta to
+  it gets E cos theta. Like a point light it has no surface, so only light sampling finds it: one
+  shadow ray towards it, with no end. `sampleLight` in `shaders/lights.slang`;
+  `scenes/sunlit-room.json`. The real sun is a small disc (half a degree), which softens shadows a
+  little; this one is a point. Read: PBRT, the section on distant lights.
 - **Multiple importance sampling (MIS).** A light can be found two ways: by sampling a point on it
   (next-event estimation) or by a bounce that happens to hit it. Each way is good where the other
   is bad (a small light is found reliably by sampling it, a glossy surface sends its bounces in

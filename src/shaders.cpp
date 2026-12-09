@@ -141,7 +141,7 @@ struct ShaderLayout
 
 	static_assert(sizeof(PointLight) == sizeof(PointLightData) && sizeof(PointLight) == 32);
 	static_assert(offsetof(PointLight, position) == 0 && offsetof(PointLight, intensity) == 12);
-	static_assert(offsetof(PointLight, color) == 16);
+	static_assert(offsetof(PointLight, color) == 16 && offsetof(PointLight, distant) == 28);
 
 	// The camera's members up to m_height are CameraData; the field of view follows.
 	static_assert(sizeof(CameraData) == 64 && offsetof(Camera, m_fov) == 64);

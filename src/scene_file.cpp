@@ -332,16 +332,37 @@ void readLight(const json &value, Scene &scene, const std::string &where)
 	const json &typeValue = member(value, "type", where);
 	if (!typeValue.is_string())
 	{
-		fail(where + ".type", "expected \"point\"");
+		fail(where + ".type", "expected \"point\" or \"sun\"");
 	}
 	const std::string type = typeValue.get<std::string>();
 	if (type == "area")
 	{
 		fail(where + ".type", "an area light is now a mesh whose material has an \"emission\"");
 	}
+	if (type == "sun")
+	{
+		checkKeys(value, {"type", "direction", "color", "irradiance"}, where);
+		const Vec3f direction = readVec3(member(value, "direction", where), where + ".direction");
+		const Vec3f towards = glm::normalize(direction);
+		if (!(lengthSquared(towards) > 0.5f)) // zero, or so long that its length overflows
+		{
+			fail(where + ".direction", "must not be zero, and must have a finite length");
+		}
+		const Color color = value.contains("color") ? readColor(value["color"], where + ".color")
+													: Color(1.f, 1.f, 1.f);
+		const float irradiance =
+			readNumber(member(value, "irradiance", where), where + ".irradiance");
+		if (!(irradiance > 0.f))
+		{
+			fail(where + ".irradiance", "must be positive");
+		}
+		scene.addPointLight({towards, irradiance, color, 1});
+		return;
+	}
 	if (type != "point")
 	{
-		fail(where + ".type", "unknown light type \"" + type + "\" (expected \"point\")");
+		fail(where + ".type",
+			 "unknown light type \"" + type + "\" (expected \"point\" or \"sun\")");
 	}
 	checkKeys(value, {"type", "position", "color", "intensity"}, where);
 	const Point3f position = readVec3(member(value, "position", where), where + ".position");

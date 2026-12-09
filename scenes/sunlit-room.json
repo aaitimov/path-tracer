@@ -1,0 +1,16 @@
+{
+  "camera": {"position": [0.9, 1.5, 0.4], "target": [-0.1, 1.0, 4.0], "up": [0, 1, 0], "fov": 60},
+  "materials": {
+    "walls": {"type": "diffuse", "color": [0.8, 0.78, 0.74]},
+    "floor": {"type": "diffuse", "color": [0.45, 0.42, 0.4]},
+    "ceiling": {"type": "diffuse", "color": [0.85, 0.85, 0.85]},
+    "desk": {"type": "diffuse", "color": [0.62, 0.42, 0.24]},
+    "legs": {"type": "diffuse", "color": [0.4, 0.26, 0.15]}
+  },
+  "meshes": [
+    {"obj": "sunlit-room.obj", "materials": {"walls": "walls", "floor": "floor", "ceiling": "ceiling", "desk": "desk", "legs": "legs"}}
+  ],
+  "lights": [
+    {"type": "sun", "direction": [-0.25, 1.2, 1.0], "irradiance": 8, "color": [1.0, 0.95, 0.85]}
+  ]
+}

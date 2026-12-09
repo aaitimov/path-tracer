@@ -1,5 +1,5 @@
 // The lights of a scene and how the renderer samples them, written once for CPU and GPU. The
-// emitting triangles are one light, sampled uniformly by area; each point light is another. Picking
+// emitting triangles are one light, sampled uniformly by area; each point light or sun is another. Picking
 // one of them and a point on it is next-event estimation (docs/techniques.md).
 //
 // src/scene.cpp fills the arrays; Triangle and PointLight have these structs' layouts, which
@@ -14,6 +14,9 @@ import scene;
 // shadowed by it; at the start it keeps the surface the ray leaves from from shadowing itself.
 static const float kShadowEpsilon = 1e-3f;
 
+// How far a shadow ray towards a sun looks: past anything in a scene.
+static const float kFarAway = 1e30f;
+
 // At the target end the margin also grows with the numbers involved, because the rounding error of
 // a hit distance does: the target may be on an emitting triangle, which must not block the ray
 // aimed at it.
@@ -26,7 +29,7 @@ __extern_cpp public struct PointLightData
 	public float3 position;
 	public float intensity;
 	public float3 color;
-	public uint pad;
+	public uint distant; // 1: a sun; position is the direction towards it (src/light.h)
 }
 
 __extern_cpp public struct LightsView
@@ -46,11 +49,11 @@ __extern_cpp public struct LightSampleData
 {
 	public float3 direction; // unit length, from the point towards the light
 	public float3 emission;	 // the light arriving along it; black if blocked or from the back
-	public float pdf;		 // per unit solid angle (1 for a point light), with picking the light
-	public bool isDelta;	 // a point light: a bounce can never hit it
+	public float pdf;		 // per unit solid angle (1 for a point light or a sun), with picking the light
+	public bool isDelta;	 // a point light or a sun: a bounce never hits it
 }
 
-// The number of lights sampleLight chooses between: each point light, plus one for all the emitting
+// The number of lights sampleLight chooses between: each point light or sun, plus one for all the emitting
 // triangles together.
 public uint numberOfLights(LightsView lights)
 {
@@ -141,7 +144,7 @@ uint findAreaTriangle(LightsView lights, float target)
 public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 from, inout Rng rng)
 {
 	const uint count = numberOfLights(lights);
-	// Index 0 is the emitting triangles, if there are any; the point lights follow.
+	// Index 0 is the emitting triangles, if there are any; the point lights and suns follow.
 	// Dimensions: this one, the next for the triangle, and a pair for the point on it
 	// (bounceDimension in shaders/path.slang). With one light there is nothing to choose, and its
 	// dimension is skipped.
@@ -190,6 +193,16 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 	const PointLightData light = lights.pointLights[index];
 	sample.isDelta = true;
 	sample.pdf = 1.0f / float(count);
+	if (light.distant != 0u)
+	{
+		// A sun: the same direction and strength everywhere, unless something is in the way.
+		sample.direction = light.position;
+		if (!occluded(scene, from, light.position, kShadowEpsilon, kFarAway))
+		{
+			sample.emission = light.color * light.intensity;
+		}
+		return sample;
+	}
 	sample.direction = normalize(light.position - from);
 	if (!isPointVisible(scene, from, light.position))
 	{
