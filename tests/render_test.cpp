@@ -703,7 +703,8 @@ TEST_CASE("path: a sun lights a surface by its irradiance times the cosine, and 
 	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
 	scene->addMesh({floorTriangle(grey)});
 	const Vec3f towardsSun = glm::normalize(Vec3f(std::sqrt(3.f), 1.f, 0.f)); // 60 degrees from up
-	scene->addPointLight({towardsSun, 4.f, Color(1.f, 1.f, 1.f), 1});
+	scene->addPointLight(
+		{towardsSun * 3.f, 4.f, Color(1.f, 1.f, 1.f), 1}); // normalised by the scene
 	// The blocker: a square 100 units from the floor point (-2, 0, 2) along the sun's direction.
 	const Point3f shaded(-2.f, 0.f, 2.f);
 	const Point3f centre = shaded + towardsSun * 100.f;

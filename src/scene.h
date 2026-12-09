@@ -57,8 +57,8 @@ public:
 
 	std::optional<Intersection> intersect(const Ray &r) const;
 
-	/* The number of lights that sampleLight chooses between: each point light, plus one for all the
-	 * emitting triangles together. */
+	/* The number of lights that sampleLight chooses between: each point light or sun, plus one for
+	 * all the emitting triangles together. */
 	unsigned numberOfLights() const;
 
 	/* Picks a light at random (with numbers from `rng`) and a direction towards it from `from`, and

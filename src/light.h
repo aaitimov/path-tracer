@@ -23,10 +23,11 @@ struct PointLight
 /* A direction towards a light, picked from a point (Scene::sampleLight). */
 struct LightSample
 {
-	Ray ray;			  // from the point towards the light
-	Color emission;		  // the light arriving along it; black if blocked or from the back
-	float pdf = 0.f;	  // per unit solid angle (1 for a point light); includes choosing the light
-	bool isDelta = false; // a point light: a bounce can never hit it
+	Ray ray;		// from the point towards the light
+	Color emission; // the light arriving along it; black if blocked or from the back
+	float pdf =
+		0.f; // per unit solid angle (1 for a point light or a sun); includes choosing the light
+	bool isDelta = false; // a point light or a sun: a bounce never hits it
 };
 
 /* All the emitting triangles of a scene, as one light: shaders/lights.slang picks a triangle with

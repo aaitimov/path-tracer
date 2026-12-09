@@ -46,6 +46,11 @@ void Scene::addSphere(const Sphere &sphere)
 void Scene::addPointLight(const PointLight &light)
 {
 	m_pointLights.push_back(light);
+	if (light.distant != 0u)
+	{
+		// The shaders use a sun's direction as it is, as the direction of light and shadow rays.
+		m_pointLights.back().position = glm::normalize(light.position);
+	}
 }
 
 void Scene::updateBvh() const

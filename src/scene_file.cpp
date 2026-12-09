@@ -343,9 +343,10 @@ void readLight(const json &value, Scene &scene, const std::string &where)
 	{
 		checkKeys(value, {"type", "direction", "color", "irradiance"}, where);
 		const Vec3f direction = readVec3(member(value, "direction", where), where + ".direction");
-		if (!(lengthSquared(direction) > 0.f))
+		const Vec3f towards = glm::normalize(direction);
+		if (!(lengthSquared(towards) > 0.5f)) // zero, or so long that its length overflows
 		{
-			fail(where + ".direction", "must not be zero");
+			fail(where + ".direction", "must not be zero, and must have a finite length");
 		}
 		const Color color = value.contains("color") ? readColor(value["color"], where + ".color")
 													: Color(1.f, 1.f, 1.f);
@@ -355,7 +356,7 @@ void readLight(const json &value, Scene &scene, const std::string &where)
 		{
 			fail(where + ".irradiance", "must be positive");
 		}
-		scene.addPointLight({glm::normalize(direction), irradiance, color, 1});
+		scene.addPointLight({towards, irradiance, color, 1});
 		return;
 	}
 	if (type != "point")

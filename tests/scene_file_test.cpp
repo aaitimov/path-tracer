@@ -315,6 +315,9 @@ TEST_CASE("scene file: a sun has a direction towards it, an irradiance and a col
 	CHECK(
 		mentions(errorOf(camera + R"({"type": "sun", "direction": [0, 0, 0], "irradiance": 5}]})"),
 				 "must not be zero"));
+	CHECK(mentions(
+		errorOf(camera + R"({"type": "sun", "direction": [0, 1e20, 0], "irradiance": 5}]})"),
+		"finite length"));
 	CHECK(
 		mentions(errorOf(camera + R"({"type": "sun", "direction": [0, 1, 0], "irradiance": 0}]})"),
 				 "must be positive"));
