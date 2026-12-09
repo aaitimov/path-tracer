@@ -37,6 +37,16 @@ enum Slot : NSUInteger
 	kSlots
 };
 
+// A pass is split into bands of rows, each its own GPU job, of about this many samples (pixels
+// times samples per pixel): on an M1 a few tens of milliseconds, far below the seconds after which
+// macOS stops a GPU job. One row is the least, however wide.
+constexpr std::size_t kSamplesPerJob = std::size_t(1) << 18;
+
+// Where each band's GpuPass sits in the pass buffer: 256 bytes apart, the strictest offset
+// alignment Metal asks for.
+constexpr std::size_t kPassStride = 256;
+static_assert(sizeof(GpuPass) <= kPassStride);
+
 class MetalGpu : public Gpu
 {
 private:
@@ -83,7 +93,11 @@ public:
 		m_buffers[kCumulativeArea] = buffer(scene.areaLights.cumulativeArea());
 		m_buffers[kPointLights] = buffer(scene.pointLights);
 		m_buffers[kImage] = nil; // sized on the first render
-		m_buffers[kPass] = buffer(nullptr, sizeof(GpuPass));
+		m_buffers[kPass] = nil;	 // as many bands as the first render needs
+		if (m_queue == nil)
+		{
+			throw std::runtime_error("could not create a Metal command queue");
+		}
 	}
 
 	void render(const Camera &camera, std::uint64_t seed, unsigned pass, unsigned before,
@@ -95,34 +109,63 @@ public:
 		}
 		@autoreleasepool
 		{
-			setGpuPass(m_pass, camera, seed, pass, before, samples);
-			std::memcpy(m_buffers[kPass].contents, &m_pass, sizeof m_pass);
-			const std::size_t bytes = std::size_t(image.width()) * image.height() * sizeof(Color);
+			const unsigned width = image.width();
+			const unsigned height = image.height();
+			const std::size_t perRow = std::size_t(width) * samples;
+			const unsigned rowsPerBand = static_cast<unsigned>(std::clamp<std::size_t>(
+				kSamplesPerJob / std::max<std::size_t>(perRow, 1), 1, height));
+			const unsigned bands = (height + rowsPerBand - 1) / rowsPerBand;
+			if (m_buffers[kPass] == nil || m_buffers[kPass].length < bands * kPassStride)
+			{
+				m_buffers[kPass] = buffer(nullptr, bands * kPassStride);
+			}
+			// The image is 3 floats per pixel on both sides (src/shaders.cpp checks Color).
+			const std::size_t bytes = std::size_t(width) * height * sizeof(Color);
 			if (m_buffers[kImage] == nil || m_buffers[kImage].length < bytes)
 			{
 				m_buffers[kImage] = buffer(nullptr, bytes);
 			}
 			std::memcpy(m_buffers[kImage].contents, image.data(), bytes);
 
-			id<MTLCommandBuffer> commands = [m_queue commandBuffer];
-			id<MTLComputeCommandEncoder> encoder = [commands computeCommandEncoder];
-			[encoder setComputePipelineState:m_pipeline];
-			for (NSUInteger slot = 0; slot < kSlots; ++slot)
+			// Every band is a command buffer of its own; the queue runs them one after another.
+			std::vector<id<MTLCommandBuffer>> jobs;
+			setGpuPass(m_pass, camera, seed, pass, before, samples);
+			for (unsigned band = 0; band < bands; ++band)
 			{
-				[encoder setBuffer:m_buffers[slot] offset:0 atIndex:slot];
+				const unsigned firstRow = band * rowsPerBand;
+				m_pass.firstRow = firstRow;
+				std::memcpy(static_cast<char *>(m_buffers[kPass].contents) + band * kPassStride,
+							&m_pass, sizeof m_pass);
+				id<MTLCommandBuffer> commands = [m_queue commandBuffer];
+				id<MTLComputeCommandEncoder> encoder = [commands computeCommandEncoder];
+				[encoder setComputePipelineState:m_pipeline];
+				for (NSUInteger slot = 0; slot < kSlots; ++slot)
+				{
+					[encoder setBuffer:m_buffers[slot]
+								offset:slot == kPass ? band * kPassStride : 0
+							   atIndex:slot];
+				}
+				// 8 x 8 pixels per thread group, as [numthreads(8, 8, 1)] in the kernel; the
+				// kernel skips the threads beyond the image's edge.
+				const unsigned rows = std::min(rowsPerBand, height - firstRow);
+				[encoder dispatchThreads:MTLSizeMake(width, rows, 1)
+					threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
+				[encoder endEncoding];
+				[commands commit];
+				jobs.push_back(commands);
 			}
-			// 8 x 8 pixels per thread group, as [numthreads(8, 8, 1)] in the kernel; the kernel
-			// skips the threads beyond the image's edge.
-			[encoder dispatchThreads:MTLSizeMake(image.width(), image.height(), 1)
-				threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
-			[encoder endEncoding];
-			[commands commit];
-			[commands waitUntilCompleted];
-			if (commands.status != MTLCommandBufferStatusCompleted)
+			for (id<MTLCommandBuffer> commands : jobs)
 			{
-				NSString *what = commands.error.localizedDescription;
-				throw std::runtime_error(std::string("the GPU failed: ") +
-										 (what != nil ? what.UTF8String : "no reason given"));
+				[commands waitUntilCompleted];
+			}
+			for (id<MTLCommandBuffer> commands : jobs)
+			{
+				if (commands.status != MTLCommandBufferStatusCompleted)
+				{
+					NSString *what = commands.error.localizedDescription;
+					throw std::runtime_error(std::string("the GPU failed: ") +
+											 (what != nil ? what.UTF8String : "no reason given"));
+				}
 			}
 			std::memcpy(image.data(), m_buffers[kImage].contents, bytes);
 		}
@@ -135,6 +178,46 @@ public:
 };
 } // namespace
 
+namespace
+{
+// Before macOS 15 the only choice was fast math or not. Fast math is the default, and lets the
+// compiler assume there are no infinities or NaNs, which the BVH traversal and the path loop need.
+void disableFastMath(MTLCompileOptions *options)
+{
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+	options.fastMathEnabled = NO;
+#pragma clang diagnostic pop
+}
+
+MTLCompileOptions *compileOptions()
+{
+	MTLCompileOptions *options = [MTLCompileOptions new];
+#if defined(__MAC_15_0) && __MAC_OS_X_VERSION_MAX_ALLOWED >= __MAC_15_0
+	if (@available(macOS 15.0, *))
+	{
+		// Lets the compiler reorder and fuse float operations, but not assume that infinities and
+		// NaNs never occur: the BVH traversal relies on infinities for rays parallel to an axis,
+		// and the path loop checks for NaN. About a quarter faster than safe math on an M1, and the
+		// images still agree with the CPU's (tests/gpu_test.cpp). Fast math, which drops that
+		// guarantee, is only a little faster.
+		options.mathMode = MTLMathModeRelaxed;
+		return options;
+	}
+#endif
+	disableFastMath(options);
+	return options;
+}
+} // namespace
+
+bool hasGpuDevice()
+{
+	@autoreleasepool
+	{
+		return MTLCreateSystemDefaultDevice() != nil;
+	}
+}
+
 std::unique_ptr<Gpu> makeGpu(const SceneArrays &scene, std::string &reason)
 {
 	@autoreleasepool
@@ -146,28 +229,9 @@ std::unique_ptr<Gpu> makeGpu(const SceneArrays &scene, std::string &reason)
 			return nullptr;
 		}
 		// The kernel is compiled here, from source, so the build needs no Metal compiler.
-		MTLCompileOptions *options = [MTLCompileOptions new];
-		if (@available(macOS 15.0, *))
-		{
-			// Lets the compiler reorder and fuse float operations, but not assume that infinities
-			// and NaNs never occur: the BVH traversal relies on infinities for rays parallel to an
-			// axis, and the path loop checks for NaN. About a quarter faster than safe math on an
-			// M1, and the images still agree with the CPU's (tests/gpu_test.cpp). Fast math, which
-			// drops that guarantee, is only a little faster.
-			options.mathMode = MTLMathModeRelaxed;
-		}
-		else
-		{
-			// Before macOS 15, the only choice was fast math or not. Fast math is the default and
-			// drops the guarantee above.
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-			options.fastMathEnabled = NO;
-#pragma clang diagnostic pop
-		}
 		NSError *error = nil;
 		id<MTLLibrary> library = [device newLibraryWithSource:@(kSource)
-													  options:options
+													  options:compileOptions()
 														error:&error];
 		id<MTLFunction> function = [library newFunctionWithName:@"renderPass"];
 		id<MTLComputePipelineState> pipeline =
@@ -179,6 +243,14 @@ std::unique_ptr<Gpu> makeGpu(const SceneArrays &scene, std::string &reason)
 					 (error != nil ? error.localizedDescription.UTF8String : "no renderPass");
 			return nullptr;
 		}
-		return std::make_unique<MetalGpu>(device, pipeline, scene);
+		try
+		{
+			return std::make_unique<MetalGpu>(device, pipeline, scene);
+		}
+		catch (const std::exception &failure)
+		{
+			reason = std::string("could not set up the GPU: ") + failure.what();
+			return nullptr;
+		}
 	}
 }

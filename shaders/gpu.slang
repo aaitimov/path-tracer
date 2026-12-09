@@ -2,8 +2,9 @@
 // the same renderPixel the CPU runs. The build turns it into Metal source, which src/metal_gpu.mm
 // compiles when it starts. The scene arrays are bound one by one rather than as SceneView and
 // LightsView parameter blocks, so the host needs no argument buffers. Everything is in structured
-// buffers, whose layout is the C++ one (float3 takes 12 bytes); in a constant buffer Metal would pad
-// a float3 to 16.
+// buffers, whose layout is the C++ one (float3 takes 12 bytes); in a constant buffer Metal would
+// pad a float3 to 16. Slang numbers the buffers in the order they are declared here, and
+// src/metal_gpu.mm binds them in that order.
 import camera;
 import lights;
 import path;
@@ -19,7 +20,8 @@ StructuredBuffer<uint> areaTriangles;
 StructuredBuffer<float> cumulativeArea;
 StructuredBuffer<PointLightData> pointLights;
 
-// The image as 3 floats per pixel, row by row: the running mean, read and written.
+// The image as 3 floats per pixel, row by row: the running mean, read and written. (C++'s Color
+// is 3 floats; src/shaders.cpp checks that.)
 RWStructuredBuffer<float> image;
 
 struct Pass
@@ -35,15 +37,17 @@ struct Pass
 	uint areaTriangleCount;
 	uint pointLightCount;
 	float lightArea;
+	uint firstRow; // of the band of rows this job renders (a pass may be split into several)
 }
 // One element, laid out as GpuPass in src/shaders.h.
 StructuredBuffer<Pass> passes;
 
 [shader("compute")]
 [numthreads(8, 8, 1)]
-void renderPass(uint3 id: SV_DispatchThreadID)
+void renderPass(uint3 thread: SV_DispatchThreadID)
 {
 	const Pass pass = passes[0];
+	const uint2 id = uint2(thread.x, thread.y + pass.firstRow);
 	if (id.x >= pass.camera.width || id.y >= pass.camera.height)
 	{
 		return;

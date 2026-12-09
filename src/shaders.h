@@ -62,6 +62,7 @@ struct GpuPass
 	std::uint32_t areaTriangleCount;
 	std::uint32_t pointLightCount;
 	float lightArea;
+	std::uint32_t firstRow; // of the band of rows a GPU job renders
 };
 
 /* A GpuPass with the sizes of the scene's arrays filled in and the rest zero. */

@@ -2,8 +2,10 @@
 
 #include <cmath>
 #include <memory>
+#include <stdexcept>
 #include <string>
 
+#include "gpu.h"
 #include "renderer.h"
 #include "test_scenes.h"
 
@@ -11,7 +13,8 @@
  * path takes the same turns on both until float rounding, which differs (the GPU compiler may fuse
  * and reorder operations), sends it another way; so the images agree closely, but not bit for bit.
  * Where this build or machine has no GPU (other systems than macOS, or a CI machine without one),
- * the tests check that and stop. */
+ * the tests check that and stop; where it has one, failing to use it (say, a kernel that does not
+ * compile) fails them. */
 
 namespace
 {
@@ -59,19 +62,39 @@ double agreeing(const Image &a, const Image &b)
 	return static_cast<double>(count) / (a.width() * a.height());
 }
 
-// Whether this build and machine render on a GPU; says why not otherwise.
+// Switches the renderer to the GPU and returns true, or returns false if this build or machine
+// has none. A GPU that is there but cannot be used fails the test.
 bool haveGpu(Renderer &r)
 {
 	std::string reason;
-	if (r.useGpu(reason))
+	const bool used = r.useGpu(reason);
+	if (!hasGpuDevice())
 	{
-		return true;
+		MESSAGE("no GPU, so nothing to compare: " << reason);
+		CHECK_FALSE(used);
+		CHECK_FALSE(reason.empty());
+		CHECK(r.gpuName().empty());
+		return false;
 	}
-	MESSAGE("no GPU, so nothing to compare: " << reason);
-	CHECK_FALSE(reason.empty());
-	CHECK(r.gpuName().empty());
-	return false;
+	INFO("reason: " << reason);
+	REQUIRE(used);
+	return true;
 }
+
+// A GPU that fails every pass, as a real one may (a reset, a job stopped by the system).
+class FailingGpu : public Gpu
+{
+public:
+	void render(const Camera &, std::uint64_t, unsigned, unsigned, unsigned, Image &) override
+	{
+		throw std::runtime_error("the GPU failed: test");
+	}
+
+	std::string name() const override
+	{
+		return "failing";
+	}
+};
 } // namespace
 
 TEST_CASE("gpu: every scene renders as on the CPU, up to float rounding")
@@ -124,4 +147,48 @@ TEST_CASE("gpu: reset and a new camera size start again, as on the CPU")
 	CHECK(gpu.image().width() == 48);
 	CHECK(gpu.image().height() == 20);
 	CHECK(agreeing(cpu.image(), gpu.image()) > 0.85);
+}
+
+TEST_CASE("gpu: a pass too big for one GPU job is split, and still renders as on the CPU")
+{
+	// 64 x 64 pixels at 100 samples each is more than one GPU job takes (src/metal_gpu.mm), so the
+	// pass runs as bands of rows.
+	Renderer cpu = renderer("cornell", 64, 5);
+	Renderer gpu = renderer("cornell", 64, 5);
+	if (!haveGpu(gpu))
+	{
+		return;
+	}
+	cpu.render(100);
+	gpu.render(100);
+	CHECK(agreeing(cpu.image(), gpu.image()) > 0.85);
+	CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
+}
+
+TEST_CASE("gpu: if the GPU fails, the pass and later ones render on the CPU")
+{
+	Renderer cpu = renderer("cornell", 16, 9);
+	Renderer gpu = renderer("cornell", 16, 9);
+	gpu.useGpu(std::make_unique<FailingGpu>());
+	CHECK(gpu.gpuName() == "failing");
+	CHECK(gpu.gpuFailure().empty());
+
+	for (unsigned samples : {2u, 3u})
+	{
+		cpu.render(samples);
+		gpu.render(samples);
+	}
+	CHECK(gpu.gpuName().empty());
+	CHECK(gpu.gpuFailure() == "the GPU failed: test");
+	CHECK(gpu.samples() == 5);
+	// The same passes on the CPU, so the same image to the bit.
+	for (unsigned y = 0; y < 16; ++y)
+	{
+		for (unsigned x = 0; x < 16; ++x)
+		{
+			CHECK(gpu.image().at(x, y).r == cpu.image().at(x, y).r);
+			CHECK(gpu.image().at(x, y).g == cpu.image().at(x, y).g);
+			CHECK(gpu.image().at(x, y).b == cpu.image().at(x, y).b);
+		}
+	}
 }

@@ -244,6 +244,12 @@ int run(const Options &options)
 		{
 			const auto start = std::chrono::steady_clock::now();
 			renderer.render(1);
+			if (device != "CPU" && renderer.gpuName().empty())
+			{
+				std::cerr << "The GPU failed, rendering on the CPU from now on: "
+						  << renderer.gpuFailure() << "\n";
+				device = "CPU";
+			}
 			const std::chrono::duration<double, std::milli> elapsed =
 				std::chrono::steady_clock::now() - start;
 			passMilliseconds = elapsed.count();

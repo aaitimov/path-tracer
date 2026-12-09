@@ -51,7 +51,7 @@ The window can be resized; the image is rendered at the window's size.
 | `--width N`, `--height N` | 512 | Starting window size, 16 to 8192 |
 | `--max-samples N` | 1024 | Stop refining at this many samples per pixel; the processor then idles |
 | `--seed N` | random | Same seed and same inputs give the same image |
-| `--gpu` | off | Render on the GPU (Metal, macOS only so far); falls back to the CPU, saying why, if there is none |
+| `--gpu` | off | Render on the GPU (Metal, macOS only so far); falls back to the CPU, saying why, if there is none or it fails later |
 | `--frames N`, `--screenshot PATH` | off | Run N passes, write the image to a BMP and exit (for tests; see below) |
 
 ## How it works

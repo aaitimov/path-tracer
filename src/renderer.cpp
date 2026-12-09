@@ -19,7 +19,19 @@ Renderer &Renderer::operator=(Renderer &&) noexcept = default;
 bool Renderer::useGpu(std::string &reason)
 {
 	m_gpu = makeGpu(m_scene->arrays(), reason);
+	m_gpuFailure.clear();
 	return m_gpu != nullptr;
+}
+
+void Renderer::useGpu(std::unique_ptr<Gpu> gpu)
+{
+	m_gpu = std::move(gpu);
+	m_gpuFailure.clear();
+}
+
+const std::string &Renderer::gpuFailure() const
+{
+	return m_gpuFailure;
 }
 
 std::string Renderer::gpuName() const
@@ -48,10 +60,20 @@ void Renderer::render(unsigned nSamples)
 	const unsigned pass = m_passes;
 	if (m_gpu != nullptr)
 	{
-		m_gpu->render(m_camera, m_seed, pass, before, nSamples, *m_image);
-		m_samples += nSamples;
-		++m_passes;
-		return;
+		try
+		{
+			m_gpu->render(m_camera, m_seed, pass, before, nSamples, *m_image);
+			m_samples += nSamples;
+			++m_passes;
+			return;
+		}
+		catch (const std::exception &failure)
+		{
+			// The image is as it was before the pass (Gpu::render promises that), so the CPU can
+			// render the same pass instead.
+			m_gpuFailure = failure.what();
+			m_gpu.reset();
+		}
 	}
 	const SceneArrays arrays = m_scene->arrays();
 	m_image->forEach([&](unsigned x, unsigned y) {
