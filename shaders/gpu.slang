@@ -1,10 +1,11 @@
-// The GPU entry point: each thread adds samples to the running means of several pixels, with
-// the same path steps and random numbers as renderPixel on the CPU (see renderPass below). The build turns it into Metal source, which src/metal_gpu.mm
-// compiles when it starts. The scene arrays are bound one by one rather than as SceneView and
-// LightsView parameter blocks, so the host needs no argument buffers. Everything is in structured
-// buffers, whose layout is the C++ one (float3 takes 12 bytes); in a constant buffer Metal would
-// pad a float3 to 16. Slang numbers the buffers in the order they are declared here, and
-// src/metal_gpu.mm binds them in that order.
+// The GPU entry point: each thread adds samples to the running means of several pixels, with the
+// same path steps and random numbers as renderPixel on the CPU (see renderPass below). The build
+// turns it into Metal source, which src/metal_gpu.mm compiles when it starts. The scene arrays are
+// bound one by one rather than as SceneView and LightsView parameter blocks, so the host needs no
+// argument buffers. Everything is in structured buffers, whose layout is the C++ one (float3 takes
+// 12 bytes); in a constant buffer Metal would pad a float3 to 16. Slang numbers the buffers in the
+// order they are declared here, and src/metal_gpu.mm binds them in that order.
+
 import camera;
 import lights;
 import path;
