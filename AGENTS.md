@@ -4,7 +4,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 
 ## What this is
 
-A small C++17 Monte Carlo path tracer. It renders JSON scene files (see `scenes/`) to a BMP. Triangle meshes and analytic spheres (one BVH over the whole scene, `src/bvh.h`), diffuse, perfect-mirror, glossy (GGX metal) and plastic materials. See `README.md` and the GitHub issues (#3 and #4 were the Phase 1 and Phase 2 trackers and are done; #5-#8 are the later phases). The renderer is moving into Slang (`shaders/`) so that the CPU and the GPU run the same code; the last plain C++ version is the tag `v1.0.0`.
+A small C++17 Monte Carlo path tracer. It renders JSON scene files (see `scenes/`) to a BMP. Triangle meshes and analytic spheres (one BVH over the whole scene, `src/bvh.h`), diffuse, perfect-mirror, glossy (GGX metal) and plastic materials. See `README.md` and the GitHub issues: the phase trackers #3, #4, #5, #7 and #8 are done; #6 (more materials), #50 (correctness leftovers) and #48 (include lint) are open, and #110 collects ideas that are not planned. The renderer is written in Slang (`shaders/`) so that the CPU and the GPU run the same code; the last plain C++ version is the tag `v1.0.0`. It renders on the GPU by default where there is a backend (Metal, macOS only; the CPU elsewhere), and can denoise with Intel Open Image Denoise.
 
 ## Commands
 
@@ -39,7 +39,7 @@ Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.
 ## Workflow (GitHub Flow)
 
 - Never push to `main`. It is protected: PR required, linear history, squash-merge only, and the four CI checks must pass (also for admins). Approvals required: 0.
-- One short-lived branch per change, prefixed `feat/`, `bug/`, `test/` or `chore/`. Small, granular commits. Reference the tracking issue (#3 for Phase 1) in the PR.
+- One short-lived branch per change, prefixed `feat/`, `bug/`, `test/` or `chore/`. Small, granular commits. Reference the issue the change belongs to in the PR (e.g. #6 for materials, #50 for a correctness leftover).
 - Bug fixes: add a failing test first, then the fix.
 - Commits are GPG-signed. If signing times out, ask the user to unlock their key (`! echo test | gpg --clearsign`); do not bypass signing.
 - AI agents end commit messages and PR descriptions with the attribution lines their harness specifies (e.g. a `Co-Authored-By` trailer).

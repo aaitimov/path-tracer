@@ -108,9 +108,13 @@ The teapot scene (`scenes/cornell-teapot.json`, 6320 triangles from `scenes/teap
 - Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness) and plastic (diffuse base under a glossy coat) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
 - Next-event estimation combined with BRDF sampling by multiple importance sampling (power heuristic)
 - Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; the Cornell box scenes and the teapot are files in `scenes/` (image size is a command-line option)
-- Unit tests plus a statistical render regression test; renders with the same seed are reproducible
+- Quasi-Monte Carlo sampling: each pixel's samples come from an Owen-scrambled Sobol sequence, so they spread evenly instead of clumping
+- One renderer for CPU and GPU, written in Slang: both programs render on the GPU with Metal on macOS (`--cpu` opts out), on the CPU elsewhere
+- Optional denoising with Intel Open Image Denoise (`--denoise`), where the build includes it (see [Build](#build))
+- A realtime viewer that refines the image as you orbit, pan and zoom ([docs/viewer.md](docs/viewer.md))
+- Unit tests plus a statistical render regression test, and tests that compare the GPU's images with the CPU's; renders with the same seed are reproducible
 
-Planned work (an acceleration structure, more materials and light transport, a GPU backend, a realtime UI, code cleanup) is tracked in GitHub issues.
+What is left is in the GitHub issues: more materials (glass, smooth normals and others, #6), known correctness leftovers (#50), an include lint (#48), and ideas that are not planned (#110: a GPU backend for Linux and Windows, wavefront path tracing, more viewer features).
 
 ## Conventions
 
@@ -118,7 +122,7 @@ Planned work (an acceleration structure, more materials and light transport, a G
 
 ## How it works, and what to read
 
-[docs/how-it-works.md](docs/how-it-works.md) walks through what happens to one pixel, and how the renderer was reshaped to run the same code on the CPU and the GPU. [docs/techniques.md](docs/techniques.md) lists the techniques used (path tracing, next-event estimation, multiple importance sampling, Russian roulette, GGX microfacets, BVH with the surface area heuristic, ...) and the planned ones (glass, denoising, wavefront path tracing), with where each is in the code and the papers and book chapters to read.
+[docs/how-it-works.md](docs/how-it-works.md) walks through what happens to one pixel, and how the renderer was reshaped to run the same code on the CPU and the GPU. [docs/techniques.md](docs/techniques.md) lists the techniques used (path tracing, next-event estimation, multiple importance sampling, Russian roulette, GGX microfacets, BVH with the surface area heuristic, quasi-Monte Carlo sampling, denoising, ...) and the planned ones (glass and other materials), with where each is in the code and the papers and book chapters to read.
 
 ## Contributing
 

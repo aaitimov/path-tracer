@@ -102,9 +102,9 @@ below, with code. "PBRT" in the lists means this book.
 - **A full artist-friendly model.** Burley's "principled" BSDF bundles diffuse, metal, coat,
   sheen and transmission behind a few sliders. A useful picture of where all of the above ends up.
 
-## Planned: noise and speed (issues #7 and #8)
+## Noise and speed
 
-- **GPU path tracing.** The viewer renders on the GPU with Metal: the same Slang code as the CPU,
+- **GPU path tracing.** Both programs render on the GPU with Metal: the same Slang code as the CPU,
   one path step at a time (`stepPath` in `shaders/path.slang`; the kernel is `shaders/gpu.slang`).
   Two things made it fast. The BVH traversal needs no stack (below), because a stack of nodes
   still to visit did not fit in the GPU's registers and spilling it to memory cost a third of the
@@ -113,11 +113,12 @@ below, with code. "PBRT" in the lists means this book.
   longest path among them. On an M1, a 512x512 pass of the Cornell box takes 22 ms on the GPU
   against 48 ms on all 8 CPU cores. Read: Aila and Laine, "Understanding the Efficiency of Ray
   Traversal on GPUs" (HPG 2009), which also describes regeneration; Laine, Karras, Aila,
-  "Megakernels Considered Harmful: Wavefront Path Tracing on GPUs" (HPG 2013), the next step.
-- **Other light transport algorithms.** Bidirectional path tracing (Lafortune and Willems, 1993;
-  Veach's thesis, chapter 10) and photon mapping (Jensen, "Realistic Image Synthesis Using Photon
-  Mapping", 2001) handle paths that plain path tracing finds only by luck, such as light focused
-  through glass. They sit alongside MLT below.
+  "Megakernels Considered Harmful: Wavefront Path Tracing on GPUs" (HPG 2013), a possible next
+  step (not planned; #110).
+- **Other light transport algorithms** (not in the code, and not planned). Bidirectional path
+  tracing (Lafortune and Willems, 1993; Veach's thesis, chapter 10) and photon mapping (Jensen,
+  "Realistic Image Synthesis Using Photon Mapping", 2001) handle paths that plain path tracing finds
+  only by luck, such as light focused through glass. They sit alongside MLT below.
 
 ## Geometry and speed
 
