@@ -3,11 +3,13 @@
 #include <chrono>
 #include <cmath>
 #include <iomanip>
+#include <memory>
 #include "renderer.h"
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include "cli.h"
+#include "denoiser.h"
 #include "scene_file.h"
 
 int main(int argc, char *argv[])
@@ -29,6 +31,13 @@ int main(int argc, char *argv[])
 			renderer.setSeed(*options.seed);
 		}
 
+		// Before rendering, so that a build without a denoiser says so at once.
+		std::unique_ptr<Denoiser> denoiser;
+		if (options.denoise)
+		{
+			denoiser = std::make_unique<Denoiser>();
+		}
+
 		auto begin = std::chrono::steady_clock::now();
 
 		renderer.render(options.samples);
@@ -43,6 +52,16 @@ int main(int argc, char *argv[])
 			seconds -= minutes * 60.0;
 		}
 		std::cout << std::fixed << std::setprecision(2) << seconds << " seconds." << '\n';
+
+		Image image = renderer.image();
+		if (options.denoise)
+		{
+			begin = std::chrono::steady_clock::now();
+			denoiser->denoise(image, renderer.albedo(), renderer.normal(), image);
+			end = std::chrono::steady_clock::now();
+			std::cout << "Denoising (" << denoiser->device() << ") took "
+					  << std::chrono::duration<double>(end - begin).count() << " seconds." << '\n';
+		}
 		std::cout << "Saving image..." << '\n';
 
 		std::string filename = options.output;
@@ -61,7 +80,7 @@ int main(int argc, char *argv[])
 			filename = buffer;
 		}
 		std::ofstream out(filename, std::ofstream::out | std::ofstream::binary);
-		encodeBmp(renderer.image(), out);
+		encodeBmp(image, out);
 		out.flush();
 		if (!out)
 		{

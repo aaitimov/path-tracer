@@ -1,4 +1,5 @@
 #include "renderer.h"
+#include <algorithm>
 #include <random>
 #include "gpu.h"
 #include "shaders.h"
@@ -42,6 +43,8 @@ std::string Renderer::gpuName() const
 void Renderer::setSeed(std::uint64_t seed)
 {
 	m_seed = seed;
+	m_albedo.reset();
+	m_normal.reset();
 	reset();
 }
 
@@ -88,6 +91,8 @@ void Renderer::reset()
 void Renderer::setCamera(const Camera &camera)
 {
 	m_camera = camera;
+	m_albedo.reset();
+	m_normal.reset();
 	if (camera.width() != m_image->width() || camera.height() != m_image->height())
 	{
 		m_image = std::make_unique<Image>(camera.width(), camera.height());
@@ -108,4 +113,42 @@ Color Renderer::tracePath(const Ray &cameraRay, Rng &rng) const
 const Image &Renderer::image() const
 {
 	return *m_image;
+}
+
+const Image &Renderer::albedo()
+{
+	computeFeatures();
+	return *m_albedo;
+}
+
+const Image &Renderer::normal()
+{
+	computeFeatures();
+	return *m_normal;
+}
+
+void Renderer::computeFeatures()
+{
+	unsigned samples = 1;
+	while (samples * 2 <= std::min(m_samples, kMaxFeatureSamples))
+	{
+		samples *= 2;
+	}
+	if (m_albedo != nullptr && samples == m_featureSamples)
+	{
+		return;
+	}
+	auto albedo = std::make_unique<Image>(m_camera.width(), m_camera.height());
+	auto normal = std::make_unique<Image>(m_camera.width(), m_camera.height());
+	const SceneArrays arrays = m_scene->arrays();
+	albedo->forEach([&](unsigned x, unsigned y) {
+		Color a;
+		Color n;
+		pixelFeaturesInScene(arrays, m_camera, x, y, samples, m_seed, a, n);
+		albedo->set(x, y, a);
+		normal->set(x, y, n);
+	});
+	m_albedo = std::move(albedo);
+	m_normal = std::move(normal);
+	m_featureSamples = samples;
 }

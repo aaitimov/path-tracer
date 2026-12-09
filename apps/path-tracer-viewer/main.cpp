@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -22,6 +23,7 @@
 #include "image.h"
 #include "renderer.h"
 #include "scene_file.h"
+#include "denoiser.h"
 #include "view_controller.h"
 
 namespace
@@ -35,7 +37,8 @@ struct Options
 	unsigned frames = 0; // 0: run until the window is closed
 	std::string screenshot;
 	std::optional<std::uint64_t> seed;
-	bool cpu = false; // render on the CPU even if there is a GPU
+	bool cpu = false;	  // render on the CPU even if there is a GPU
+	bool denoise = false; // start with denoising on (the D key toggles it)
 };
 
 constexpr Uint64 kTitleIntervalMilliseconds = 250;
@@ -158,6 +161,31 @@ int run(const Options &options)
 	const std::string sceneName = std::filesystem::path(options.scene).filename().string();
 	Display display(sdlRenderer);
 
+	// Denoising: the denoised image is remade only when the image has new samples.
+	std::unique_ptr<Denoiser> denoiser;
+	bool denoise = false;
+	Image denoised(1, 1);
+	unsigned denoisedSamples = 0; // of the image `denoised` was made from; 0: none
+	auto setDenoise = [&](bool on) {
+		if (on && denoiser == nullptr)
+		{
+			try
+			{
+				denoiser = std::make_unique<Denoiser>(Denoiser::Quality::Fast);
+			}
+			catch (const std::exception &failure)
+			{
+				std::cerr << "Cannot denoise: " << failure.what() << "\n";
+				return;
+			}
+		}
+		denoise = on;
+		denoisedSamples = 0;
+	};
+	setDenoise(options.denoise);
+	// What the window shows, and what S and --screenshot save.
+	auto shown = [&]() -> const Image & { return denoise ? denoised : renderer.image(); };
+
 	Uint64 lastTitle = 0;
 	double passMilliseconds = 0.0;
 	unsigned frameCount = 0;
@@ -179,10 +207,14 @@ int run(const Options &options)
 			{
 				view.reset(SDL_GetTicks());
 			}
+			else if (event.key.key == SDLK_D && !event.key.repeat)
+			{
+				setDenoise(!denoise);
+			}
 			else if (event.key.key == SDLK_S && !event.key.repeat)
 			{
 				const std::string name = timestampedName();
-				if (saveBmp(renderer.image(), name))
+				if (saveBmp(shown(), name))
 				{
 					std::cout << "saved " << name << "\n";
 				}
@@ -242,6 +274,7 @@ int run(const Options &options)
 		if (frame.restart)
 		{
 			renderer.setCamera(frame.camera);
+			denoisedSamples = 0; // a new image, even if it has as many samples as the last one
 		}
 		if (frame.preview || renderer.samples() < options.maxSamples)
 		{
@@ -258,7 +291,26 @@ int run(const Options &options)
 			passMilliseconds = elapsed.count();
 		}
 
-		if (!display.show(renderer.image()))
+		if (denoise && denoisedSamples != renderer.samples())
+		{
+			try
+			{
+				if (denoised.width() != renderer.image().width() ||
+					denoised.height() != renderer.image().height())
+				{
+					denoised = Image(renderer.image().width(), renderer.image().height());
+				}
+				denoiser->denoise(renderer.image(), renderer.albedo(), renderer.normal(), denoised);
+				denoisedSamples = renderer.samples();
+			}
+			catch (const std::exception &failure)
+			{
+				std::cerr << "Denoising failed, turning it off: " << failure.what() << "\n";
+				setDenoise(false);
+			}
+		}
+
+		if (!display.show(shown()))
 		{
 			std::cerr << "Could not create a texture: " << SDL_GetError() << "\n";
 			exitCode = 1;
@@ -268,10 +320,10 @@ int run(const Options &options)
 		if (SDL_GetTicks() - lastTitle >= kTitleIntervalMilliseconds)
 		{
 			char title[256];
-			std::snprintf(title, sizeof title, "%s - %s - %u spp - %.0f ms per pass - %ux%u%s",
+			std::snprintf(title, sizeof title, "%s - %s - %u spp - %.0f ms per pass - %ux%u%s%s",
 						  sceneName.c_str(), device.c_str(), renderer.samples(), passMilliseconds,
 						  renderer.image().width(), renderer.image().height(),
-						  frame.preview ? " (preview)" : "");
+						  denoise ? " - denoised" : "", frame.preview ? " (preview)" : "");
 			SDL_SetWindowTitle(window, title);
 			lastTitle = SDL_GetTicks();
 		}
@@ -284,7 +336,7 @@ int run(const Options &options)
 
 	if (exitCode == 0 && !options.screenshot.empty())
 	{
-		if (saveBmp(renderer.image(), options.screenshot))
+		if (saveBmp(shown(), options.screenshot))
 		{
 			std::cout << "wrote " << options.screenshot << " (" << renderer.samples() << " spp, "
 					  << renderer.image().width() << "x" << renderer.image().height() << ")\n";
@@ -320,6 +372,8 @@ int main(int argc, char **argv)
 				   "Stop refining at this many samples per pixel (the processor then idles)")
 		->check(CLI::Range(1u, 100000000u));
 	app.add_option("--seed", options.seed, "Random seed (the same seed gives the same image)");
+	app.add_flag("--denoise", options.denoise,
+				 "Start with denoising on (Intel Open Image Denoise; the D key toggles it)");
 	app.add_flag("--cpu", options.cpu,
 				 "Render on the CPU even if there is a GPU (by default the GPU renders where this "
 				 "build has one: Metal, on macOS)");

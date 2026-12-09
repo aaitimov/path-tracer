@@ -335,6 +335,19 @@ Color renderPixelInScene(const SceneArrays &scene, const Camera &camera, unsigne
 									static_cast<std::uint32_t>(seed >> 32)));
 }
 
+void pixelFeaturesInScene(const SceneArrays &scene, const Camera &camera, unsigned x, unsigned y,
+						  unsigned samples, std::uint64_t seed, Color &albedo, Color &normal)
+{
+	SceneView view = viewOf(scene);
+	Float3 a{};
+	Float3 n{};
+	slangPixelFeatures(&view, asShader<CameraData>(camera), x, y, samples,
+					   static_cast<std::uint32_t>(seed), static_cast<std::uint32_t>(seed >> 32), &a,
+					   &n);
+	albedo = toColor(a);
+	normal = toColor(n);
+}
+
 GpuPass gpuPassOf(const SceneArrays &scene)
 {
 	GpuPass result{};

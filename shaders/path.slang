@@ -237,3 +237,58 @@ public float3 renderPixel(SceneView scene, LightsView lights, CameraData camera,
 	}
 	return mean;
 }
+
+// What a denoiser needs besides the noisy image (src/denoiser.h): the colour of the surface a pixel
+// sees (its albedo) and which way that surface faces, both free of noise. Averaged over the first
+// `samples` samples of the pixel, through the same points of the pixel as those samples, so that
+// edges in them line up with edges in the image. Black and zero where the camera sees nothing.
+// Mirrors are followed to the first surface that is not one, whose albedo counts, tinted by the
+// mirrors' colours (as OIDN's manual recommends, so that reflections keep their detail); a light's
+// albedo is 1.
+static const uint kFeatureMirrorBounces = 8u;
+
+public struct PixelFeatures
+{
+	public float3 albedo;
+	public float3 normal;
+}
+
+public PixelFeatures pixelFeatures(SceneView scene, CameraData camera, uint x, uint y, uint samples,
+								   uint seedLow, uint seedHigh)
+{
+	PixelFeatures features;
+	features.albedo = float3(0.0f);
+	features.normal = float3(0.0f);
+	for (uint i = 0u; i < samples; ++i)
+	{
+		Rng rng = makeRng(seedLow, seedHigh, x, y, i);
+		const PathState start = startCameraPath(camera, x, y, rng);
+		float3 origin = start.origin;
+		float3 direction = start.direction;
+		float3 tint = float3(1.0f);
+		for (uint bounce = 0u; bounce < kFeatureMirrorBounces; ++bounce)
+		{
+			const SurfaceHit hit = intersectScene(scene, origin, direction);
+			if (!hit.found)
+			{
+				break;
+			}
+			const MaterialData material = scene.materials[hit.material];
+			if (material.type != kMirror || bounce + 1u == kFeatureMirrorBounces)
+			{
+				features.albedo += tint * (isBlack(hit.emission) ? material.color : float3(1.0f));
+				features.normal += hit.normal;
+				break;
+			}
+			tint *= material.color;
+			origin = origin + direction * hit.t + hit.normal * kSurfaceOffset;
+			direction = reflect(direction, hit.normal);
+		}
+	}
+	if (samples > 0u)
+	{
+		features.albedo /= float(samples);
+		features.normal /= float(samples);
+	}
+	return features;
+}

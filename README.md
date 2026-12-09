@@ -28,6 +28,8 @@ Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/C
 
 The renderer is written in the Slang shading language (`shaders/`), so that the CPU and GPU share it; the build turns it into C++ for the CPU and, on macOS, into Metal source for the GPU, which the program compiles when it starts (the viewer renders on the GPU where it can; no Metal compiler is needed to build). The compiler is a pinned release download (about 60 MB on an Apple Silicon Mac). To use one you already have, pass `-DSLANG_DIR=/path/to/slang`.
 
+Denoising (`--denoise`) uses [Intel Open Image Denoise](https://www.openimagedenoise.org), also a pinned release download (about 50 MB; it runs on the GPU through Metal on Apple Silicon, and on the CPU elsewhere). To use one you already have, pass `-DOIDN_DIR=/path/to/oidn`; `-DPT_DENOISE=OFF` leaves denoising out.
+
 ## Test
 
 ```sh
@@ -67,6 +69,7 @@ There is also an optional realtime viewer, `path-tracer-viewer`, that opens a wi
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
 | `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with the Utah teapot, a glossy one, and a plastic one |
 | `--seed N` | random | Same seed and options give a bit-identical image |
+| `--denoise` | off | Remove the remaining noise before saving, with Intel Open Image Denoise (a neural network); a few samples per pixel then give a clean image |
 
 ## Example renders
 

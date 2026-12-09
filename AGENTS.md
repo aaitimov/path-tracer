@@ -9,7 +9,7 @@ A small C++17 Monte Carlo path tracer. It renders JSON scene files (see `scenes/
 ## Commands
 
 ```sh
-cmake -B build                          # configure (fetches glm, CLI11, nlohmann/json, doctest, SDL3 and the Slang compiler; -DPT_BUILD_VIEWER=OFF skips SDL3)
+cmake -B build                          # configure (fetches glm, CLI11, nlohmann/json, doctest, SDL3, the Slang compiler and Open Image Denoise; -DPT_BUILD_VIEWER=OFF skips SDL3, -DPT_DENOISE=OFF OIDN)
 cmake --build build                     # build
 ctest --test-dir build --output-on-failure   # run tests
 ./build/path-tracer --scene scenes/cornell.json -s 16 -o /tmp/out.bmp   # render; see --help for all options (--seed gives reproducible output)
@@ -26,6 +26,7 @@ Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.
 - `apps/`: one folder per program, each with a `main.cpp` that holds only the program flow: `apps/path-tracer/` (the command-line renderer) and `apps/path-tracer-viewer/` (the SDL3 window; built by default, `-DPT_BUILD_VIEWER=OFF` leaves it out, docs in `docs/viewer.md`).
 - `shaders/`: code shared by CPU and GPU, in Slang (all of the rendering: camera rays, the path tracing loop, light sampling, BRDFs, the ray queries and the random numbers; `Renderer::render` only calls `renderPixel` for every pixel). C++ types the shaders read in place (`Triangle`, `Sphere`, `Material`, `Bvh::Node`, `PointLight`, `Camera`) have the shader structs' layouts, checked in `src/shaders.cpp`; change both together. C++ entry points go in `shaders/cpu.slang`, never in a module (a Metal kernel importing such a module crashes the Slang compiler). The build generates one C++ file from `shaders/cpu.slang` and the modules it imports, into `<build>/generated/`; `src/shaders.cpp` only wraps it. Change that code here, never in the generated file.
 - GPU: `src/gpu.h` is the interface (`Renderer::useGpu`), `src/metal_gpu.mm` the Metal backend (Objective-C++, macOS only; `src/gpu_none.cpp` elsewhere). Its kernel is `shaders/gpu.slang`, which the build turns into Metal source and embeds as a string (`cmake/embed_text.cmake`); Metal compiles it when the program starts; each GPU thread renders several pixels, one path step at a time (`stepPath`), so `shaders/path.slang` keeps the path's state in `PathState`. It binds the scene arrays as structured buffers, in declaration order, and the per-pass data as `GpuPass` (`src/shaders.h`): keep those in step. `tests/gpu_test.cpp` compares GPU and CPU images, and skips where there is no GPU.
+- Denoising: `src/denoiser.h` wraps Intel Open Image Denoise (`src/denoiser.cpp`; `src/denoiser_none.cpp` with `-DPT_DENOISE=OFF`), a prebuilt shared library fetched by CMake. The albedo and normal images it needs come from `pixelFeatures` in `shaders/path.slang` (`Renderer::albedo`, `normal`). On Windows its DLLs are copied next to each program (`pt_copy_oidn_dlls`; new executables need it too).
 - `tests/`: doctest unit tests, linked against `pathtracer_core`.
 - `.github/workflows/ci.yml`: lint, build + test (Ubuntu, macOS), clang-tidy, and an informational Windows build + test (not required). Push once per change where you can, after running the tests, clang-tidy and pre-commit locally.
 

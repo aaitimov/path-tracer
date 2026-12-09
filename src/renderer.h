@@ -19,6 +19,13 @@ private:
 	std::uint64_t m_seed;		// of the random numbers; a random one unless setSeed is called
 	std::unique_ptr<Gpu> m_gpu; // renders instead of the CPU when set (useGpu)
 	std::string m_gpuFailure;	// why the GPU was given up during a render, if it was
+	// For a denoiser: the albedo and normal images, made when asked for (computeFeatures), and from
+	// how many samples' points.
+	std::unique_ptr<Image> m_albedo;
+	std::unique_ptr<Image> m_normal;
+	unsigned m_featureSamples = 0;
+
+	void computeFeatures();
 
 public:
 	Renderer(const Camera &camera, std::unique_ptr<Scene> scene);
@@ -75,4 +82,14 @@ public:
 	Color tracePath(const Ray &ray, Rng &rng) const;
 
 	const Image &image() const;
+
+	/* What a denoiser (src/denoiser.h) needs besides image(): the albedo of the surface each pixel
+	 * sees, and its normal (-1 to 1 per channel), free of noise. Computed on the CPU through the
+	 * points of the pixel the image's first samples went through, so that edges match: as many as
+	 * the image has, rounded down to a power of two (so they are recomputed only at 1, 2, 4, ...
+	 * samples) and at most kMaxFeatureSamples, beyond which edges hardly change. Kept until the
+	 * camera or the seed changes, or the image's samples reach the next power of two. */
+	const Image &albedo();
+	const Image &normal();
+	static constexpr unsigned kMaxFeatureSamples = 16;
 };

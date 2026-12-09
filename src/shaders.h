@@ -81,3 +81,9 @@ void setGpuPass(GpuPass &gpuPass, const Camera &camera, std::uint64_t seed, unsi
  * Rng(seed, x, y, n), counted from 0. */
 Color renderPixelInScene(const SceneArrays &scene, const Camera &camera, unsigned x, unsigned y,
 						 unsigned before, unsigned samples, const Color &mean, std::uint64_t seed);
+
+/* What a denoiser needs of pixel (x, y) besides its colour: the albedo of the surface it sees, and
+ * that surface's normal (as a colour, -1 to 1), each the mean over the pixel's first `samples`
+ * samples (pixelFeatures in shaders/path.slang). */
+void pixelFeaturesInScene(const SceneArrays &scene, const Camera &camera, unsigned x, unsigned y,
+						  unsigned samples, std::uint64_t seed, Color &albedo, Color &normal);

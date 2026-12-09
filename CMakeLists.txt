@@ -20,6 +20,7 @@ option(PT_BUILD_TESTS "Build the unit tests" ON)
 option(PT_CLANG_TIDY "Run clang-tidy on the project sources while building" OFF)
 option(PT_LTO "Link-time optimisation for Release builds (about 5% faster)" ON)
 option(PT_BUILD_VIEWER "Build the realtime viewer (fetches and builds SDL3)" ON)
+option(PT_DENOISE "Denoise with Intel Open Image Denoise (downloads a prebuilt release, about 50 MB)" ON)
 
 # Release uses CMake's default -O3 -DNDEBUG. LTO lets the compiler inline across translation units.
 if(PT_LTO)
@@ -174,9 +175,61 @@ else()
   target_sources(pathtracer_core PRIVATE src/gpu_none.cpp)
 endif()
 
+# Denoising: Intel Open Image Denoise (OIDN), a pretrained neural network, from OIDN_DIR if given and
+# otherwise a pinned prebuilt release. It is a shared library (with its network weights and its CPU
+# and GPU backends as further libraries next to it), so the programs find it through their rpath, and
+# on Windows its DLLs are copied next to them. -DPT_DENOISE=OFF leaves it out (src/denoiser_none.cpp).
+# The prebuilt package is chosen by the machine the programs are built for (CMAKE_SYSTEM_PROCESSOR,
+# or CMAKE_OSX_ARCHITECTURES on macOS); where there is none, denoising is left out with a warning.
+if(PT_DENOISE AND NOT OIDN_DIR)
+  set(PT_OIDN_ARCH ${CMAKE_SYSTEM_PROCESSOR})
+  if(APPLE AND CMAKE_OSX_ARCHITECTURES)
+    set(PT_OIDN_ARCH ${CMAKE_OSX_ARCHITECTURES})
+  endif()
+  if(APPLE AND PT_OIDN_ARCH MATCHES "^(arm64|aarch64)$")
+    set(PT_OIDN_PACKAGE arm64.macos.tar.gz)
+  elseif(APPLE AND PT_OIDN_ARCH STREQUAL "x86_64")
+    set(PT_OIDN_PACKAGE x86_64.macos.tar.gz)
+  elseif(WIN32 AND PT_OIDN_ARCH MATCHES "^(AMD64|x86_64)$")
+    set(PT_OIDN_PACKAGE x64.windows.zip)
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND PT_OIDN_ARCH STREQUAL "x86_64")
+    set(PT_OIDN_PACKAGE x86_64.linux.tar.gz)
+  else()
+    message(WARNING "No prebuilt Open Image Denoise for ${CMAKE_SYSTEM_NAME} on ${PT_OIDN_ARCH}: "
+      "building without denoising (set OIDN_DIR to an install to have it)")
+    set(PT_DENOISE OFF)
+  endif()
+endif()
+if(PT_DENOISE)
+  if(NOT OIDN_DIR)
+    set(PT_OIDN_VERSION 2.5.1)
+    FetchContent_Declare(oidn
+      URL https://github.com/RenderKit/oidn/releases/download/v${PT_OIDN_VERSION}/oidn-${PT_OIDN_VERSION}.${PT_OIDN_PACKAGE}
+    )
+    FetchContent_MakeAvailable(oidn)
+    set(OIDN_DIR ${oidn_SOURCE_DIR})
+  endif()
+  find_package(OpenImageDenoise 2 CONFIG REQUIRED PATHS ${OIDN_DIR} NO_DEFAULT_PATH)
+  target_sources(pathtracer_core PRIVATE src/denoiser.cpp)
+  target_link_libraries(pathtracer_core PUBLIC OpenImageDenoise)
+  file(GLOB PT_OIDN_DLLS ${OIDN_DIR}/bin/*.dll)
+else()
+  target_sources(pathtracer_core PRIVATE src/denoiser_none.cpp)
+endif()
+
+# A Windows program finds DLLs only next to it (or on PATH), and OIDN loads some of its own
+# (its CPU backend, TBB) only when it starts: copy all of them next to the program.
+function(pt_copy_oidn_dlls target)
+  if(PT_OIDN_DLLS)
+    add_custom_command(TARGET ${target} POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PT_OIDN_DLLS} $<TARGET_FILE_DIR:${target}>)
+  endif()
+endfunction()
+
 # The renderer executable. Programs live in apps/, one folder each; the library is in src/.
 add_executable(path-tracer apps/path-tracer/main.cpp)
 target_link_libraries(path-tracer PRIVATE pathtracer_core)
+pt_copy_oidn_dlls(path-tracer)
 
 # The realtime viewer: a window on top of the core library. On by default; -DPT_BUILD_VIEWER=OFF
 # skips it, and with it the SDL3 download and the need for a windowing system. SDL3 is used from
@@ -197,6 +250,7 @@ if(PT_BUILD_VIEWER)
 
   add_executable(path-tracer-viewer apps/path-tracer-viewer/main.cpp)
   target_link_libraries(path-tracer-viewer PRIVATE pathtracer_core SDL3::SDL3)
+  pt_copy_oidn_dlls(path-tracer-viewer)
 endif()
 
 if(PT_BUILD_TESTS)
