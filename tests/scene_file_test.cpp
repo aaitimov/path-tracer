@@ -492,8 +492,10 @@ TEST_CASE("scene file: a missing file is an error that names the path")
 
 TEST_CASE("scene file: the shipped scenes load")
 {
-	for (const char *name : {"cornell", "cornell-mirror-spheres"})
+	for (const char *name : {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot",
+							 "cornell-glossy", "cornell-plastic", "sunlit-room"})
 	{
+		CAPTURE(name);
 		LoadedScene loaded = loadSceneFile(std::string(PT_SCENES_DIR) + "/" + name + ".json");
 		CHECK(loaded.scene->numberOfLights() == 1);
 		// Looking at the middle of the back wall from the camera, something is hit.
