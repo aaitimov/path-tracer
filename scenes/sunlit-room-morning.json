@@ -1,0 +1,26 @@
+{
+  "camera": {"position": [0.9, 1.5, 0.4], "target": [-0.1, 1.0, 4.0], "up": [0, 1, 0], "fov": 60},
+  "materials": {
+    "walls": {"type": "diffuse", "color": [0.8, 0.78, 0.74]},
+    "floor": {"type": "diffuse", "color": [0.45, 0.42, 0.4]},
+    "ceiling": {"type": "diffuse", "color": [0.85, 0.85, 0.85]},
+    "desk": {"type": "diffuse", "color": [0.62, 0.42, 0.24]},
+    "legs": {"type": "diffuse", "color": [0.4, 0.26, 0.15]},
+    "window": {"type": "thin-glass", "color": [0.95, 0.98, 0.96], "ior": 1.5},
+    "grass": {"type": "diffuse", "color": [0.18, 0.32, 0.09]}
+  },
+  "meshes": [
+    {"obj": "sunlit-room.obj", "materials": {"walls": "walls", "floor": "floor", "ceiling": "ceiling", "desk": "desk", "legs": "legs", "window": "window"}},
+    {
+      "material": "grass",
+      "triangles": [
+        [[-500, -0.01, -500], [500, -0.01, -500], [500, -0.01, 500]],
+        [[-500, -0.01, -500], [500, -0.01, 500], [-500, -0.01, 500]]
+      ]
+    }
+  ],
+  "sky": {"horizon": [0.62, 0.68, 0.82], "zenith": [0.15, 0.27, 0.65]},
+  "lights": [
+    {"type": "sun", "direction": [-0.45, 0.42, 1.0], "irradiance": 6, "color": [1.0, 0.85, 0.65]}
+  ]
+}

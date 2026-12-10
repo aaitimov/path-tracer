@@ -6,6 +6,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 #include "renderer.h"
 #include "scene_file.h"
 
@@ -490,10 +491,46 @@ TEST_CASE("scene file: a missing file is an error that names the path")
 	}
 }
 
+TEST_CASE("scene file: the sunlit room's times of day differ only in the sun and the sky")
+{
+	// They are copies of sunlit-room.json with the "sky" line and the sun's line changed; a change
+	// to the room has to go into all three.
+	const auto lines = [](const char *name) {
+		std::ifstream file(std::string(PT_SCENES_DIR) + "/" + name + ".json");
+		std::vector<std::string> result;
+		for (std::string line; std::getline(file, line);)
+		{
+			result.push_back(line);
+		}
+		return result;
+	};
+	const std::vector<std::string> noon = lines("sunlit-room");
+	REQUIRE(noon.size() > 10);
+	for (const char *name : {"sunlit-room-morning", "sunlit-room-sunset"})
+	{
+		CAPTURE(name);
+		const std::vector<std::string> other = lines(name);
+		REQUIRE(other.size() == noon.size());
+		int differing = 0;
+		for (std::size_t i = 0; i < noon.size(); ++i)
+		{
+			if (other[i] != noon[i])
+			{
+				CAPTURE(other[i]);
+				CHECK((other[i].find("\"sky\"") != std::string::npos ||
+					   other[i].find("\"type\": \"sun\"") != std::string::npos));
+				++differing;
+			}
+		}
+		CHECK(differing == 2);
+	}
+}
+
 TEST_CASE("scene file: the shipped scenes load")
 {
-	for (const char *name : {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot",
-							 "cornell-glossy", "cornell-plastic", "sunlit-room"})
+	for (const char *name :
+		 {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot", "cornell-glossy",
+		  "cornell-plastic", "sunlit-room", "sunlit-room-morning", "sunlit-room-sunset"})
 	{
 		CAPTURE(name);
 		LoadedScene loaded = loadSceneFile(std::string(PT_SCENES_DIR) + "/" + name + ".json");
