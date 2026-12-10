@@ -107,6 +107,9 @@ Field field(const json &object, const char *key, const std::string &where)
 	return {member(object, key, where), where + "." + key};
 }
 
+// A Field refers into the object, so the object must outlive it: not a temporary.
+Field field(json &&object, const char *key, const std::string &where) = delete;
+
 float readNumber(const Field &f)
 {
 	return readNumber(f.value, f.where);
@@ -145,14 +148,20 @@ template <typename T> struct Named
 template <typename T, std::size_t N>
 T readName(const Field &f, const std::array<Named<T>, N> &names, const char *what)
 {
-	std::string list;
-	for (std::size_t i = 0; i < N; ++i)
-	{
-		list += std::string(i == 0 ? "" : i + 1 == N ? " or " : ", ") + "\"" + names[i].name + "\"";
-	}
+	const auto list = [&] {
+		std::string result;
+		for (std::size_t i = 0; i < N; ++i)
+		{
+			result += std::string(i == 0	   ? ""
+								  : i + 1 == N ? " or "
+											   : ", ") +
+					  "\"" + names[i].name + "\"";
+		}
+		return result;
+	};
 	if (!f.value.is_string())
 	{
-		fail(f.where, "expected " + list);
+		fail(f.where, "expected " + list());
 	}
 	const std::string name = f.value.get<std::string>();
 	for (const Named<T> &named : names)
@@ -162,7 +171,7 @@ T readName(const Field &f, const std::array<Named<T>, N> &names, const char *wha
 			return named.value;
 		}
 	}
-	fail(f.where, std::string("unknown ") + what + " \"" + name + "\" (use " + list + ")");
+	fail(f.where, std::string("unknown ") + what + " \"" + name + "\" (use " + list() + ")");
 }
 
 using Type = Material::Type;
@@ -455,22 +464,24 @@ void readLight(const json &value, Scene &scene, const std::string &where)
 		{
 			fail(where + ".direction", "must not be zero, and must have a finite length");
 		}
+		const Color color = readColorOr(value, "color", where, white);
 		const float irradiance = readNumber(field(value, "irradiance", where));
 		if (!(irradiance > 0.f))
 		{
 			fail(where + ".irradiance", "must be positive");
 		}
-		scene.addPointLight({towards, irradiance, readColorOr(value, "color", where, white), 1});
+		scene.addPointLight({towards, irradiance, color, 1});
 		return;
 	}
 	checkKeys(value, {"type", "position", "color", "intensity"}, where);
 	const Point3f position = readVec3(field(value, "position", where));
+	const Color color = readColorOr(value, "color", where, white);
 	const float intensity = readNumber(field(value, "intensity", where));
 	if (!(intensity > 0.f))
 	{
 		fail(where + ".intensity", "must be positive");
 	}
-	scene.addPointLight({position, intensity, readColorOr(value, "color", where, white)});
+	scene.addPointLight({position, intensity, color});
 }
 
 LoadedScene build(const json &root, const std::string &source, const std::string &baseDir)
