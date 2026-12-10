@@ -492,8 +492,10 @@ TEST_CASE("scene file: a missing file is an error that names the path")
 
 TEST_CASE("scene file: the shipped scenes load")
 {
-	for (const char *name : {"cornell", "cornell-mirror-spheres"})
+	for (const char *name : {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot",
+							 "cornell-glossy", "cornell-plastic", "sunlit-room"})
 	{
+		CAPTURE(name);
 		LoadedScene loaded = loadSceneFile(std::string(PT_SCENES_DIR) + "/" + name + ".json");
 		CHECK(loaded.scene->numberOfLights() == 1);
 		// Looking at the middle of the back wall from the camera, something is hit.
@@ -507,7 +509,7 @@ TEST_CASE("scene file: in the shipped scenes the camera sees the whole light pan
 	// The light panel spans x 213..343, z 227..332 just below the ceiling (y 548.8). If it lies in
 	// the ceiling plane, rounding decides which of the two a ray hits, and parts of the light show
 	// as ceiling. Aim from the camera at a grid of points on the panel, a little inside its edges.
-	for (const char *name : {"cornell", "cornell-mirror-spheres", "cornell-teapot",
+	for (const char *name : {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot",
 							 "cornell-glossy", "cornell-plastic"})
 	{
 		CAPTURE(name);

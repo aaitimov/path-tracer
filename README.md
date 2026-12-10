@@ -67,7 +67,7 @@ There is also an optional realtime viewer, `path-tracer-viewer`, that opens a wi
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
-| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with the Utah teapot, a glossy one, a plastic one, and a room with a desk lit by the sun through a window (`sunlit-room.json`) |
+| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with a glass sphere, one with the Utah teapot, a glossy one, a plastic one, and a room with a desk lit by the sun through a window (`sunlit-room.json`) |
 | `--seed N` | random | Same seed and options give a bit-identical image on the same device (the GPU's agrees with the CPU's up to float rounding) |
 | `--cpu` | off | Render on the CPU even if there is a GPU. Without it the GPU renders where the build has one (Metal on macOS; on an M1, the teapot scene at 512 x 512 and 1000 samples per pixel took 28.5 s on the GPU and 64 s on all CPU cores), falling back to the CPU, saying why, if it cannot |
 | `--denoise` | off | Remove the remaining noise before saving, with Intel Open Image Denoise (a neural network); a few samples per pixel then give a clean image |
@@ -87,6 +87,12 @@ The same room with the short box replaced by two perfect mirror spheres (`--scen
 | 10 spp | 1000 spp |
 | --- | --- |
 | ![Cornell box with two mirror spheres, 10 samples per pixel](docs/images/cornell-mirror-spheres-10spp.png) | ![Cornell box with two mirror spheres, 1000 samples per pixel](docs/images/cornell-mirror-spheres-1000spp.png) |
+
+The same with the front sphere made of glass (`--scene scenes/cornell-glass.json`, index of refraction 1.5). It shows the room upside down and mirrored, and focuses the ceiling light into a bright spot on the floor inside its shadow (a caustic). Light sampling cannot see through glass, so the caustic is found only by bounces that happen to hit the light through the sphere: it is still grainy at 1000 spp, which took 24 seconds at 512x512 on an M1. With `--denoise`, 128 spp look clean.
+
+| 10 spp | 1000 spp |
+| --- | --- |
+| ![Cornell box with a glass sphere, 10 samples per pixel](docs/images/cornell-glass-10spp.png) | ![Cornell box with a glass sphere, 1000 samples per pixel](docs/images/cornell-glass-1000spp.png) |
 
 A glossy Cornell box (`--scene scenes/cornell-glossy.json`): a gold teapot (roughness 0.2) and two silver spheres, a sharp one (roughness 0.08, right) and a blurred one (roughness 0.4, left). The reflections are of the walls, the light and the other objects. 1000 spp at 512x512 took 1 minute 20 seconds on an M1.
 
@@ -109,7 +115,7 @@ A room lit by the sun through a window with a pane of glass (`--scene scenes/sun
 ## Current state
 
 - Triangle meshes and analytic spheres, in one bounding volume hierarchy over the whole scene (built with the surface area heuristic)
-- Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness), plastic (diffuse base under a glossy coat), glass (refraction with exact Fresnel) and thin glass (a window pane that shadow rays pass through) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
+- Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness), plastic (diffuse base under a glossy coat), glass (refraction with exact Fresnel; `scenes/cornell-glass.json`) and thin glass (a window pane that shadow rays pass through) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
 - Next-event estimation combined with BRDF sampling by multiple importance sampling (power heuristic)
 - Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; the Cornell box scenes and the teapot are files in `scenes/` (image size is a command-line option)
 - Quasi-Monte Carlo sampling: each pixel's samples come from an Owen-scrambled Sobol sequence, so they spread evenly instead of clumping
@@ -118,7 +124,7 @@ A room lit by the sun through a window with a pane of glass (`--scene scenes/sun
 - A realtime viewer that refines the image as you orbit, pan and zoom ([docs/viewer.md](docs/viewer.md))
 - Unit tests plus a statistical render regression test, and tests that compare the GPU's images with the CPU's; renders with the same seed are reproducible
 
-What is left is in the GitHub issues: more materials (glass, smooth normals and others, #6), known correctness leftovers (#50), an include lint (#48), and ideas that are not planned (#110: a GPU backend for Linux and Windows, wavefront path tracing, more viewer features).
+What is left is in the GitHub issues: more materials (smooth normals and others, #6), known correctness leftovers (#50), an include lint (#48), and ideas that are not planned (#110: a GPU backend for Linux and Windows, wavefront path tracing, more viewer features).
 
 ## Conventions
 
@@ -126,7 +132,7 @@ What is left is in the GitHub issues: more materials (glass, smooth normals and 
 
 ## How it works, and what to read
 
-[docs/how-it-works.md](docs/how-it-works.md) walks through what happens to one pixel, and how the renderer was reshaped to run the same code on the CPU and the GPU. [docs/techniques.md](docs/techniques.md) lists the techniques used (path tracing, next-event estimation, multiple importance sampling, Russian roulette, GGX microfacets, BVH with the surface area heuristic, quasi-Monte Carlo sampling, denoising, ...) and the planned ones (glass and other materials), with where each is in the code and the papers and book chapters to read.
+[docs/how-it-works.md](docs/how-it-works.md) walks through what happens to one pixel, and how the renderer was reshaped to run the same code on the CPU and the GPU. [docs/techniques.md](docs/techniques.md) lists the techniques used (path tracing, next-event estimation, multiple importance sampling, Russian roulette, GGX microfacets, BVH with the surface area heuristic, quasi-Monte Carlo sampling, denoising, glass, ...) and the planned ones (smooth normals and other materials), with where each is in the code and the papers and book chapters to read.
 
 ## Contributing
 
