@@ -39,7 +39,7 @@ Material Material::glass(const Color &reflectance, float ior)
 {
 	if (!(ior >= 1.f && ior <= 4.f))
 	{
-		throw std::invalid_argument("Roughness must be in [1, 4]");
+		throw std::invalid_argument("IOR must be in [1, 4]");
 	}
 	return Material(Type::Glass, reflectance, 0.f, ior);
 }
