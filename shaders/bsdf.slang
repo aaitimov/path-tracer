@@ -1,7 +1,7 @@
 // How surfaces scatter light (reflect it, or for glass let it through), per material type, written
-// once in Slang for CPU and GPU. The C++ entry points are in shaders/cpu.slang (src/shaders.cpp wraps them). The interface and its
-// conventions are documented in src/bsdf.h: wo and wi are unit vectors away from the surface, and
-// `normal` is the unit normal on the side the ray arrived from.
+// once in Slang for CPU and GPU. The C++ entry points are in shaders/cpu.slang (src/shaders.cpp
+// wraps them). The interface and its conventions are documented in src/bsdf.h: wo and wi are unit
+// vectors away from the surface, and `normal` is the unit normal on the side the ray arrived from.
 module bsdf;
 
 // Must match Material::Type in src/material.h (checked in src/shaders.cpp).
@@ -235,7 +235,8 @@ float pdfPlastic(float roughness, float3 wi, float3 wo, float3 normal)
 }
 
 // Picks a lobe at random and samples a direction from it. The caller (sampleBsdf) evaluates the
-// BRDF and the pdf of the sum of both lobes there (evalBsdf, pdfBsdf), so the estimate stays unbiased whichever lobe was picked.
+// BRDF and the pdf of the sum of both lobes there (evalBsdf, pdfBsdf), so the estimate stays
+// unbiased whichever lobe was picked.
 float3 samplePlasticDirection(float roughness, float3 wo, float3 normal, float u1, float u2)
 {
     const float choice = plasticGlossyChoice(dot(wo, normal));
