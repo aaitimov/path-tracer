@@ -121,12 +121,9 @@ below, with code. "PBRT" in the lists means this book.
 
 ## Planned: more materials (issue #6)
 
-- **Glass and other dielectrics.** A *transmissive* material: light bends at the surface (Snell's
-  law), and the Fresnel equations decide how much reflects and how much passes through. Needs a
-  BSDF with a transmission lobe, a way to know when a ray is inside the object, and care with the
-  shading normal. Rough glass uses the microfacet model with refraction. Read: PBRT, the sections
-  on specular reflection and transmission, and on the Fresnel equations; Walter et al. 2007 (the
-  GGX paper listed above covers rough refraction).
+- **Rough glass.** Frosted glass: the smooth glass above with a microfacet surface, so refraction
+  is blurred like a glossy reflection. Read: Walter et al. 2007 (the GGX paper listed above covers
+  rough refraction).
 - **Multiple scattering for rough metals.** Gets back the energy that single-scattering GGX loses
   (up to 31% at the roughest setting). Read: Heitz, Hanika, d'Eon, Dachsbacher, "Multiple-Scattering
   Microfacet BSDFs with the Smith Model" (SIGGRAPH 2016); Kulla and Conty (above) for a cheaper
