@@ -128,17 +128,23 @@ Material readSurface(const json &value, const std::string &where)
 	}
 	if (type == "glass")
 	{
-		return Material::glass(color, 1.5f);
+		const float ior = value.contains("ior") ? readNumber(value["ior"], where + ".ior") : 1.5f;
+		return Material::glass(color, ior);
 	}
-	fail(where + ".type", "unknown material type \"" + type +
-							  "\" (use \"diffuse\", \"mirror\", \"glossy\" or \"plastic\")");
+	if (type != "glass" && value.contains("ior"))
+	{
+		fail(where + ".ior", "only a glass material has a IOR");
+	}
+	fail(where + ".type",
+		 "unknown material type \"" + type +
+			 "\" (use \"diffuse\", \"mirror\", \"glossy\", \"plastic\" or \"glass\")");
 }
 
 /* A surface, and the light it gives off if any. */
 Material readMaterial(const json &value, const std::string &where)
 {
 	requireObject(value, where);
-	checkKeys(value, {"type", "color", "roughness", "emission"}, where);
+	checkKeys(value, {"type", "color", "roughness", "emission", "ior"}, where);
 	const Material surface = readSurface(value, where);
 	if (!value.contains("emission"))
 	{
