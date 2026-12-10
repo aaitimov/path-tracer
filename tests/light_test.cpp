@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "brdf.h"
+#include "bsdf.h"
 #include "light.h"
 #include "material.h"
 #include "mis.h"
@@ -304,7 +304,7 @@ namespace
 // The integral of (emission * f * cos) over the directions towards the light, for a point close
 // below a square light, found three ways. Each strategy alone is an unbiased estimate; if the
 // light's pdf for a direction disagreed with how sampleEmission picks it, or the material's pdf
-// with how sampleBrdf picks, the weighted sum would not match them.
+// with how sampleBsdf picks, the weighted sum would not match them.
 void checkStrategiesAgree(const Material &material, const Vec3f &wo, double tolerance)
 {
 	Scene scene;
@@ -316,7 +316,7 @@ void checkStrategiesAgree(const Material &material, const Vec3f &wo, double tole
 	rng::seed(2024);
 	Rng stream(2024, 0, 0, 0);
 	const int samples = 150000;
-	double viaLight = 0.0, viaBrdf = 0.0, viaMis = 0.0;
+	double viaLight = 0.0, viaBsdf = 0.0, viaMis = 0.0;
 	for (int i = 0; i < samples; ++i)
 	{
 		// Strategy 1: sample the light.
@@ -327,43 +327,43 @@ void checkStrategiesAgree(const Material &material, const Vec3f &wo, double tole
 		const float cosLight = dot(lightRay.direction, normal);
 		if (lightPdf > 0.f && cosLight > 0.f && !emission.isBlack())
 		{
-			const float f = evalBrdf(material, lightRay.direction, wo, normal).r;
+			const float f = evalBsdf(material, lightRay.direction, wo, normal).r;
 			const float value = emission.r * f * cosLight / lightPdf;
 			const float weight =
-				powerHeuristic(lightPdf, pdfBrdf(material, lightRay.direction, wo, normal));
+				powerHeuristic(lightPdf, pdfBsdf(material, lightRay.direction, wo, normal));
 			viaLight += value;
 			viaMis += value * weight;
 		}
 
-		// Strategy 2: sample the BRDF and see whether the ray hits the light.
+		// Strategy 2: sample the BSDF and see whether the ray hits the light.
 		const float u1 = rng::nextFloat();
 		const float u2 = rng::nextFloat();
-		const BrdfSample s = sampleBrdf(material, wo, normal, u1, u2, true);
+		const BsdfSample s = sampleBsdf(material, wo, normal, u1, u2, true);
 		const auto hit = scene.intersect(Ray::withUnitDirection(point, s.direction));
 		if (hit.has_value() && !hit->emission.isBlack())
 		{
 			const Point3f hitPoint = point + s.direction * hit->t;
 			const float pdfLight = scene.lightPdfSolidAngle(point, hitPoint, hit->normal);
 			const float value = hit->emission.r * s.f.r * dot(s.direction, normal) / s.pdf;
-			viaBrdf += value;
+			viaBsdf += value;
 			viaMis += value * powerHeuristic(s.pdf, pdfLight);
 		}
 	}
 	viaLight /= samples;
-	viaBrdf /= samples;
+	viaBsdf /= samples;
 	viaMis /= samples;
 	CHECK(viaLight > 0.0);
-	CHECK(viaBrdf == doctest::Approx(viaLight).epsilon(tolerance));
+	CHECK(viaBsdf == doctest::Approx(viaLight).epsilon(tolerance));
 	CHECK(viaMis == doctest::Approx(viaLight).epsilon(tolerance));
 }
 } // namespace
 
-TEST_CASE("mis: light sampling, BRDF sampling and their weighted sum agree, for a diffuse surface")
+TEST_CASE("mis: light sampling, BSDF sampling and their weighted sum agree, for a diffuse surface")
 {
 	checkStrategiesAgree(Material::diffuse(Color(1.f, 1.f, 1.f)), Vec3f(0.f, 1.f, 0.f), 0.02);
 }
 
-TEST_CASE("mis: light sampling, BRDF sampling and their weighted sum agree, for a glossy surface")
+TEST_CASE("mis: light sampling, BSDF sampling and their weighted sum agree, for a glossy surface")
 {
 	// Seen from the side, so the reflection of the light lands near the middle of it.
 	const Vec3f wo = normalize(Vec3f(0.3f, 1.f, 0.1f));

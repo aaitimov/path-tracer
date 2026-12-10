@@ -23,10 +23,10 @@ camera that bounces around the scene until it ends, gathering light on the way. 
      and it must not count twice.
    - **Light sampling** ("next-event estimation"): pick a random point on a light
      (`sampleLight`, `shaders/lights.slang`), shoot a *shadow ray* towards it (`occluded`), and if
-     nothing is in the way, add its light, weighted by the material (`evalBrdf`,
-     `shaders/brdf.slang`) and by MIS. This is what makes the image converge quickly: most light
+     nothing is in the way, add its light, weighted by the material (`evalBsdf`,
+     `shaders/bsdf.slang`) and by MIS. This is what makes the image converge quickly: most light
      comes from here, not from bounces that happen to hit a light.
-   - **Pick the next direction** from the material (`sampleBrdf`): random for a diffuse wall,
+   - **Pick the next direction** from the material (`sampleBsdf`): random for a diffuse wall,
      exactly reflected for a mirror, around the reflection for glossy metal.
    - **Throughput** is what the light found further along this path will be multiplied by: the
      product of the materials' colours so far (divided by the sampling probabilities). Bounces off
@@ -95,7 +95,7 @@ Independent random points clump and leave gaps; with 16 samples in a pixel, one 
 get 7 and another 1. Here sample n takes point n of a *Sobol sequence*, whose first 16 points put one in
 each square of a 4 x 4 grid, its first 64 one in each of an 8 x 8 one, and so on. Each kind of draw
 always takes the same dimension (the point in the pixel 0 and 1, then 8 per bounce: choosing a
-light, the point on it, the BRDF direction, Russian roulette; `bounceDimension` in
+light, the point on it, the BSDF direction, Russian roulette; `bounceDimension` in
 `shaders/path.slang`), so that every one of them is evenly spread over a pixel's samples. To keep
 the result unbiased and pixels independent, the points are *Owen-scrambled*, shuffled at random in a
 way that keeps the even spread, with seeds from the pixel. The scrambling and the Sobol points cost a
@@ -114,7 +114,7 @@ The build turns it into:
 - **Metal** source for the GPU: from `shaders/gpu.slang`, the kernel (below).
 
 So there is one renderer, not a CPU one and a GPU one that could drift apart. The rule that keeps
-this working: shader modules (`brdf`, `scene`, `lights`, `path`, ...) contain only shader code, and
+this working: shader modules (`bsdf`, `scene`, `lights`, `path`, ...) contain only shader code, and
 every C++ entry point lives in `shaders/cpu.slang` (the Slang compiler crashes if a Metal kernel
 imports a module with C++ entry points).
 
@@ -201,7 +201,7 @@ against 48 ms on all CPU cores (the first GPU version: 40 ms).
 | The path loop | `stepPath`, `renderPixel` in `shaders/path.slang` |
 | Hitting things | `intersectTriangle`, `intersectSphere`, `traverse` in `shaders/scene.slang` |
 | Lights | `sampleLight`, `lightPdfSolidAngle` in `shaders/lights.slang` |
-| Materials | `evalBrdf`, `pdfBrdf`, `sampleBrdf` in `shaders/brdf.slang` |
+| Materials | `evalBsdf`, `pdfBsdf`, `sampleBsdf` in `shaders/bsdf.slang` |
 | Random numbers | `shaders/random.slang` |
 | Building the tree | `src/bvh.cpp` |
 | The CPU side | `Renderer::render` in `src/renderer.cpp`, the wrappers in `src/shaders.cpp` |

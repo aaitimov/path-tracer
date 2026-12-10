@@ -4,7 +4,7 @@
 // Russian roulette) and what to read about them are listed in docs/techniques.md.
 module path;
 
-import brdf;
+import bsdf;
 import camera;
 import lights;
 import random;
@@ -26,7 +26,7 @@ static const uint kMaxPathDepth = 1000u;
 // of draw always takes the same dimension, so that a pixel's samples spread evenly in each, and the
 // two numbers of a 2D draw take a pair (2n, 2n + 1), so that they spread evenly over the square.
 // The camera jitter takes 0 and 1; bounce k takes the 8 from 2 + 8k: choosing a light and the
-// triangle on it, the point on the triangle, the BRDF direction, and Russian roulette.
+// triangle on it, the point on the triangle, the BSDF direction, and Russian roulette.
 static const uint kBounceDimensions = 8u;
 uint bounceDimension(uint depth, uint offset)
 {
@@ -34,7 +34,7 @@ uint bounceDimension(uint depth, uint offset)
 }
 
 // Multiple importance sampling: a direction can be found by two strategies, sampling a light and
-// sampling the surface's BRDF. Both contributions are added, each weighted so that the weights of
+// sampling the surface's BSDF. Both contributions are added, each weighted so that the weights of
 // all strategies that could have produced a direction sum to 1. This is the power heuristic with
 // exponent 2 (Veach 1995): the weight of a strategy whose pdf for the direction is `pdf`, when the
 // other strategy's pdf for it is `otherPdf`.
@@ -60,12 +60,12 @@ public struct PathState
 	public float3 direction; // of the next ray, unit length
 	public float3 color;	 // the light gathered so far
 	public float3 throughput; // what the light reaching the next ray's origin is multiplied by
-	// The BRDF sampling pdf of the last bounce direction, for the MIS weight of an emitter it hits.
-	public float previousBrdfPdf;
+	// The BSDF sampling pdf of the last bounce direction, for the MIS weight of an emitter it hits.
+	public float previousBsdfPdf;
 	public uint depth; // bounces so far
 	// Whether the last bounce was a delta (mirror) bounce. Emission that light sampling could not
 	// have found is added in full after such a bounce, and at the camera.
-	public bool specularReflection;
+	public bool specularBounce;
 	// Where light sampling last started: the MIS weight of an emitter a bounce hits uses the
 	// distance from here. It stays put when the path passes straight through a window pane, which
 	// light sampling sees through.
@@ -81,9 +81,9 @@ public PathState startPath(float3 origin, float3 direction)
 	path.direction = direction;
 	path.color = float3(0.0f);
 	path.throughput = float3(1.0f);
-	path.previousBrdfPdf = 0.0f;
+	path.previousBsdfPdf = 0.0f;
 	path.depth = 0u;
-	path.specularReflection = false;
+	path.specularBounce = false;
 	path.lightSamplingOrigin = origin;
 	path.done = false;
 	return path;
@@ -113,7 +113,7 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 
 	if (!isBlack(hit.emission))
 	{
-		if (path.depth == 0u || path.specularReflection)
+		if (path.depth == 0u || path.specularBounce)
 		{
 			path.color = path.color + path.throughput * hit.emission;
 		}
@@ -126,19 +126,19 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 			const float3 hitPoint = path.origin + path.direction * hit.t;
 			const float lightPdf =
 				lightPdfSolidAngle(lights, path.lightSamplingOrigin, hitPoint, hit.normal);
-			const float weight = powerHeuristic(path.previousBrdfPdf, lightPdf);
+			const float weight = powerHeuristic(path.previousBsdfPdf, lightPdf);
 			path.color = path.color + path.throughput * hit.emission * weight;
 		}
 	}
 
 	// For a pass straight through a pane, below: how the light at the next hit would have counted.
-	const bool countedInFull = path.depth == 0u || path.specularReflection;
-	const float previousBrdfPdf = path.previousBrdfPdf;
-	path.specularReflection =
+	const bool countedInFull = path.depth == 0u || path.specularBounce;
+	const float previousBsdfPdf = path.previousBsdfPdf;
+	path.specularBounce =
 		material.type == kMirror || material.type == kGlass || material.type == kThinGlass;
 
 	// Light sampling
-	if (!path.specularReflection && numberOfLights(lights) > 0u)
+	if (!path.specularBounce && numberOfLights(lights) > 0u)
 	{
 		setDimension(rng, bounceDimension(path.depth, 0u));
 		const LightSampleData light = sampleLight(scene, lights, point, rng);
@@ -148,20 +148,20 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 		if (light.pdf > 0.0f && cosSurface > 0.0f && !isBlack(light.emission))
 		{
 			const float3 f =
-				evalBrdf(material.type, material.color, material.roughness, wi, wo, normal) *
+				evalBsdf(material.type, material.color, material.roughness, wi, wo, normal) *
 				cosSurface;
 			// A point light cannot be hit by a bounce, so light sampling is its only strategy.
 			float weight = 1.0f;
 			if (!light.isDelta)
 			{
 				weight = powerHeuristic(light.pdf,
-										pdfBrdf(material.type, material.roughness, wi, wo, normal));
+										pdfBsdf(material.type, material.roughness, wi, wo, normal));
 			}
 			path.color = path.color + path.throughput * light.emission * f * weight / light.pdf;
 		}
 	}
 
-	// BRDF sampling. The mirror has one possible direction and uses no random numbers;
+	// BSDF sampling. The mirror has one possible direction and uses no random numbers;
 	// glass uses one to choose between reflecting and refracting.
 	float u1 = 0.0f;
 	float u2 = 0.0f;
@@ -176,7 +176,7 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	float pdf;
 	bool isDelta;
 	float3 direction;
-	sampleBrdf(material.type, material.color, material.roughness, material.ior, wo, normal,
+	sampleBsdf(material.type, material.color, material.roughness, material.ior, wo, normal,
 			   hit.frontFace, u1, u2, direction, f, pdf, isDelta);
 
 	// A direction through the surface (refraction) starts on the far side of it.
@@ -187,12 +187,12 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	{
 		// Straight through a pane, which light sampling sees through: for the light at the next
 		// hit, as if the pane were not there.
-		path.specularReflection = countedInFull;
-		path.previousBrdfPdf = previousBrdfPdf;
+		path.specularBounce = countedInFull;
+		path.previousBsdfPdf = previousBsdfPdf;
 	}
 	else
 	{
-		path.previousBrdfPdf = pdf;
+		path.previousBsdfPdf = pdf;
 		path.lightSamplingOrigin = point;
 	}
 	path.throughput = path.throughput * f * abs(dot(normal, direction)) / pdf;

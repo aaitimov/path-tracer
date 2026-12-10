@@ -2,13 +2,13 @@
 // it imports (src/shaders.cpp includes it). The functions the C++ code calls are declared here, not
 // in the modules: a Metal kernel that imports a module with such exports crashes the Slang compiler
 // (2026.23.1, "Unknown addressspace").
-import brdf;
+import bsdf;
 import camera;
 import lights;
 import path;
 import random;
 
-// BRDFs (shaders/brdf.slang).
+// BSDFs (shaders/bsdf.slang).
 export __extern_cpp float3 slangCosineWeightedHemisphere(float u1, float u2)
 {
 	return cosineWeightedHemisphere(u1, u2);
@@ -19,24 +19,24 @@ export __extern_cpp float3 slangToWorld(float3 s, float3 normal)
 	return toWorld(s, normal);
 }
 
-export __extern_cpp float3 slangEvalBrdf(uint type, float3 color, float roughness, float3 wi,
+export __extern_cpp float3 slangEvalBsdf(uint type, float3 color, float roughness, float3 wi,
 										 float3 wo, float3 normal)
 {
-	return evalBrdf(type, color, roughness, wi, wo, normal);
+	return evalBsdf(type, color, roughness, wi, wo, normal);
 }
 
-export __extern_cpp float slangPdfBrdf(uint type, float roughness, float3 wi, float3 wo,
+export __extern_cpp float slangPdfBsdf(uint type, float roughness, float3 wi, float3 wo,
 									   float3 normal)
 {
-	return pdfBrdf(type, roughness, wi, wo, normal);
+	return pdfBsdf(type, roughness, wi, wo, normal);
 }
 
-export __extern_cpp void slangSampleBrdf(uint type, float3 color, float roughness, float ior,
+export __extern_cpp void slangSampleBsdf(uint type, float3 color, float roughness, float ior,
 										 float3 wo, float3 normal, bool frontFace, float u1,
 										 float u2, out float3 direction, out float3 f,
 										 out float pdf, out bool isDelta)
 {
-	sampleBrdf(type, color, roughness, ior, wo, normal, frontFace, u1, u2, direction, f, pdf,
+	sampleBsdf(type, color, roughness, ior, wo, normal, frontFace, u1, u2, direction, f, pdf,
 			   isDelta);
 }
 
