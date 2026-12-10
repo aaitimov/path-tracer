@@ -7,6 +7,10 @@ Units are metres, y is up (docs/conventions.md). The room spans x -2..2, y 0..2.
 is a hole in the back wall (z = 4), x -0.8..0.8, y 1..2.2, with a pane of glass in it (one quad, a
 thin-glass material). The desk stands in front of it. Faces are grouped by `usemtl` names (walls,
 floor, ceiling, window, desk, legs), which scenes/sunlit-room.json maps to its materials.
+
+scenes/sunlit-room.json adds the ground outside, 1 cm below the floor. The walls end at y = 0, so the
+floor is what closes the gap between the walls and the ground: keep it covering the whole room, or
+light gets in under the walls.
 """
 
 ROOM = (-2.0, 2.0, 0.0, 2.7, 0.0, 4.0)  # x0, x1, y0, y1, z0, z1
