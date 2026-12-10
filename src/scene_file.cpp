@@ -126,6 +126,10 @@ Material readSurface(const json &value, const std::string &where)
 	{
 		return Material::mirror(color);
 	}
+	if (type == "glass")
+	{
+		return Material::glass(color, 1.5f);
+	}
 	fail(where + ".type", "unknown material type \"" + type +
 							  "\" (use \"diffuse\", \"mirror\", \"glossy\" or \"plastic\")");
 }
