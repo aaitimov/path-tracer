@@ -233,7 +233,7 @@ public float pdfBrdf(uint type, float roughness, float3 wi, float3 wo, float3 no
     return 0.0f;
 }
 
-public void sampleBrdf(uint type, float3 color, float roughness, float ior, float3 wo, float3 normal,
+public void sampleBrdf(uint type, float3 color, float roughness, float ior, float3 wo, float3 normal, bool frontFace,
                        float u1, float u2, out float3 direction, out float3 f, out float pdf,
                        out bool isDelta)
 {
@@ -258,16 +258,9 @@ public void sampleBrdf(uint type, float3 color, float roughness, float ior, floa
 	}
 	if (type == kGlass)
 	{
-		float n1 = 1.f;
-		float n2 = ior;
+		float n1 = frontFace ? 1.f : ior;
+		float n2 = frontFace ? ior : 1.f;
 		float cosThetaI = dot(wo, normal);
-		float3 n = normal;
-		if (cosThetaI < 0.f) {
-			n1 = ior;
-			n2 = 1.f;
-			cosThetaI = dot(wo, -normal);
-			n = -n;
-		}
 		float eta = n1 / n2;
 		float sin2ThetaT = eta * eta * max(0.f, 1.f - cosThetaI * cosThetaI);
 
@@ -282,12 +275,12 @@ public void sampleBrdf(uint type, float3 color, float roughness, float ior, floa
 
 		if (u1 < reflectProb) {
             // mirror reflection
-			direction = normalize(reflect(-wo, n));
-			f = color / max(abs(dot(direction, n)), 1e-6f);
+			direction = normalize(reflect(-wo, normal));
+			f = color / max(abs(dot(direction, normal)), 1e-6f);
 		} else {
 			// refraction
-			direction = refract(-wo, n, eta);
-			f = color / max(abs(dot(direction, -n)), 1e-6f);
+			direction = refract(-wo, normal, eta);
+			f = color / max(abs(dot(direction, -normal)), 1e-6f);
         }
 
 		pdf = 1.0f;

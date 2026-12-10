@@ -54,15 +54,15 @@ bool isDelta(const Material &material)
 }
 
 BrdfSample sampleBrdf(const Material &material, const Vec3f &wo, const Normal3f &normal, float u1,
-					  float u2)
+					  float u2, bool frontFace)
 {
 	Float3 direction;
 	Float3 f;
 	float pdf = 0.f;
 	bool delta = false;
 	slangSampleBrdf(typeOf(material), toSlang(material.color()), material.roughness(),
-					material.ior(), toSlang(wo), toSlang(normal), u1, u2, &direction, &f, &pdf,
-					&delta);
+					material.ior(), toSlang(wo), toSlang(normal), frontFace, u1, u2, &direction, &f,
+					&pdf, &delta);
 	return {toVector(direction), toColor(f), pdf, delta};
 }
 

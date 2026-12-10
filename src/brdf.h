@@ -29,7 +29,7 @@ bool isDelta(const Material &material);
  * `direction` and the normal. For a delta material `f` is colour / |cos| (and the pdf 1), so that
  * this weight comes out as the colour. */
 BrdfSample sampleBrdf(const Material &material, const Vec3f &wo, const Normal3f &normal, float u1,
-					  float u2);
+					  float u2, bool frontFace = true);
 
 /* The BRDF value for light arriving from `wi` and leaving towards `wo`; black for a delta
  * material and for a `wi` below the surface. */
