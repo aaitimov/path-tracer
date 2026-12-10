@@ -208,12 +208,6 @@ float3 samplePlasticDirection(float roughness, float3 wo, float3 normal, float u
     return sampleDiffuseDirection(normal, (u1 - choice) / (1.0f - choice), u2);
 }
 
-// ---- Glass
-float3 sampleGlassDirection(float alpha, float3 wo, float3 normal, float u1, float u2)
-{
-    
-}
-
 // ---- The interface, by material type
 
 public float3 evalBrdf(uint type, float3 color, float roughness, float3 wi, float3 wo,
