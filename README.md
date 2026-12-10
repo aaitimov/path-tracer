@@ -108,7 +108,7 @@ A plastic Cornell box (`--scene scenes/cornell-plastic.json`): a yellow plastic 
 
 The teapot scene (`scenes/cornell-teapot.json`, 6320 triangles from `scenes/teapot.obj`) is the many-triangle test case: 400x400 at 64 samples per pixel takes about 3 seconds on an M1. Before the BVH (testing every ray against every triangle) the same image took 6 minutes 11 seconds, and the two images are byte-identical. `scripts/make_teapot.py` regenerates the mesh from the Newell patch data.
 
-A room lit by the sun through a window with a pane of glass (`--scene scenes/sunlit-room.json -s 256 --denoise`): a desk in front of the window, a patch of sunlight on the floor with the desk's shadow cut out of it, and the rest of the room lit by the sky through the window and by light bouncing off those patches. `scripts/make_sunlit_room.py` generates the room.
+A room lit by the sun through a window with a pane of glass (`--scene scenes/sunlit-room.json -s 256 --denoise`): a desk in front of the window, a patch of sunlight on the floor with the desk's shadow cut out of it, and the rest of the room lit by the sky through the window and by light bouncing off those patches. Outside is a plane of grass, which sends a little green light in. `scripts/make_sunlit_room.py` generates the room.
 
 ![Sunlit room, 256 samples per pixel, denoised](docs/images/sunlit-room.png)
 
