@@ -233,7 +233,7 @@ public float pdfBrdf(uint type, float roughness, float3 wi, float3 wo, float3 no
     return 0.0f;
 }
 
-public void sampleBrdf(uint type, float3 color, float roughness, float3 wo, float3 normal,
+public void sampleBrdf(uint type, float3 color, float roughness, float ior, float3 wo, float3 normal,
                        float u1, float u2, out float3 direction, out float3 f, out float pdf,
                        out bool isDelta)
 {
