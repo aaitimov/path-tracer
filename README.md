@@ -67,7 +67,7 @@ There is also an optional realtime viewer, `path-tracer-viewer`, that opens a wi
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
-| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with the Utah teapot, a glossy one, a plastic one, and a room with a desk lit by the sun through a window (`sunlit-room.json`) |
+| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with a glass sphere, one with the Utah teapot, a glossy one, a plastic one, and a room with a desk lit by the sun through a window (`sunlit-room.json`) |
 | `--seed N` | random | Same seed and options give a bit-identical image on the same device (the GPU's agrees with the CPU's up to float rounding) |
 | `--cpu` | off | Render on the CPU even if there is a GPU. Without it the GPU renders where the build has one (Metal on macOS; on an M1, the teapot scene at 512 x 512 and 1000 samples per pixel took 28.5 s on the GPU and 64 s on all CPU cores), falling back to the CPU, saying why, if it cannot |
 | `--denoise` | off | Remove the remaining noise before saving, with Intel Open Image Denoise (a neural network); a few samples per pixel then give a clean image |
@@ -87,6 +87,12 @@ The same room with the short box replaced by two perfect mirror spheres (`--scen
 | 10 spp | 1000 spp |
 | --- | --- |
 | ![Cornell box with two mirror spheres, 10 samples per pixel](docs/images/cornell-mirror-spheres-10spp.png) | ![Cornell box with two mirror spheres, 1000 samples per pixel](docs/images/cornell-mirror-spheres-1000spp.png) |
+
+The same with the front sphere made of glass (`--scene scenes/cornell-glass.json`, index of refraction 1.5). It shows the room upside down and mirrored, and focuses the ceiling light into a bright spot on the floor inside its shadow (a caustic). Light sampling cannot see through glass, so the caustic is found only by bounces that happen to hit the light through the sphere: it is still grainy at 1000 spp, which took 24 seconds at 512x512 on an M1. With `--denoise`, 128 spp look clean.
+
+| 10 spp | 1000 spp |
+| --- | --- |
+| ![Cornell box with a glass sphere, 10 samples per pixel](docs/images/cornell-glass-10spp.png) | ![Cornell box with a glass sphere, 1000 samples per pixel](docs/images/cornell-glass-1000spp.png) |
 
 A glossy Cornell box (`--scene scenes/cornell-glossy.json`): a gold teapot (roughness 0.2) and two silver spheres, a sharp one (roughness 0.08, right) and a blurred one (roughness 0.4, left). The reflections are of the walls, the light and the other objects. 1000 spp at 512x512 took 1 minute 20 seconds on an M1.
 

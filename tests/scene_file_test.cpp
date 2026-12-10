@@ -507,7 +507,7 @@ TEST_CASE("scene file: in the shipped scenes the camera sees the whole light pan
 	// The light panel spans x 213..343, z 227..332 just below the ceiling (y 548.8). If it lies in
 	// the ceiling plane, rounding decides which of the two a ray hits, and parts of the light show
 	// as ceiling. Aim from the camera at a grid of points on the panel, a little inside its edges.
-	for (const char *name : {"cornell", "cornell-mirror-spheres", "cornell-teapot",
+	for (const char *name : {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot",
 							 "cornell-glossy", "cornell-plastic"})
 	{
 		CAPTURE(name);
