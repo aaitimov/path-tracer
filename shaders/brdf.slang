@@ -208,6 +208,12 @@ float3 samplePlasticDirection(float roughness, float3 wo, float3 normal, float u
     return sampleDiffuseDirection(normal, (u1 - choice) / (1.0f - choice), u2);
 }
 
+// ---- Glass
+float3 sampleGlassDirection(float alpha, float3 wo, float3 normal, float u1, float u2)
+{
+    
+}
+
 // ---- The interface, by material type
 
 public float3 evalBrdf(uint type, float3 color, float roughness, float3 wi, float3 wo,
@@ -255,7 +261,47 @@ public void sampleBrdf(uint type, float3 color, float roughness, float ior, floa
         f = color / kPi;
         pdf = abs(dot(direction, normal)) / kPi;
         return;
+	}
+	if (type == kGlass)
+	{
+		float n1 = 1.f;
+		float n2 = ior;
+		float cosThetaI = dot(wo, normal);
+		float3 n = normal;
+		if (cosThetaI < 0.f) {
+			n1 = ior;
+			n2 = 1.f;
+			cosThetaI = dot(wo, -normal);
+			n = -n;
+		}
+		float eta = n1 / n2;
+		float sin2ThetaT = eta * eta * max(0.f, 1.f - cosThetaI * cosThetaI);
+
+		float reflectProb;
+		if (sin2ThetaT > 1.f) {
+			reflectProb = 1.f;
+		} else {
+			float r0 = (n1 - n2) / (n1 + n2);
+			float f0Scalar = r0 * r0;
+            reflectProb = schlickFresnel(float3(f0Scalar), cosThetaI).x;
+        }
+
+		if (u1 < reflectProb) {
+            // mirror reflection
+			direction = normalize(reflect(-wo, n));
+			f = color / max(abs(dot(direction, n)), 1e-6f);
+		} else {
+			// refraction
+			direction = refract(-wo, n, eta);
+			f = color / max(abs(dot(direction, -n)), 1e-6f);
+        }
+
+		pdf = 1.0f;
+		isDelta = true;
+
+		return;
     }
+
     direction = type == kGlossy ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal, u1, u2)
                                 : samplePlasticDirection(roughness, wo, normal, u1, u2);
     pdf = pdfBrdf(type, roughness, direction, wo, normal);
