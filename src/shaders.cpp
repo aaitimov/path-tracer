@@ -50,7 +50,7 @@ std::uint32_t typeOf(const Material &material)
 
 bool isDelta(const Material &material)
 {
-	return material.type() == Material::Type::Mirror;
+	return material.type() == Material::Type::Mirror || material.type() == Material::Type::Glass;
 }
 
 BrdfSample sampleBrdf(const Material &material, const Vec3f &wo, const Normal3f &normal, float u1,
