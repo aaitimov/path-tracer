@@ -27,9 +27,10 @@ bool isDelta(const Material &material);
 /* Picks a bounce direction. `u1` and `u2` are uniform random numbers in [0, 1); a delta material
  * ignores them. The weight a path tracer needs is f * |cos| / pdf, where cos is the angle between
  * `direction` and the normal. For a delta material `f` is colour / |cos| (and the pdf 1), so that
- * this weight comes out as the colour. */
+ * this weight comes out as the colour. * `frontFace`: the ray arrived from the side the surface
+ * faces (outside, for glass), as SurfaceHit::frontFace. */
 BrdfSample sampleBrdf(const Material &material, const Vec3f &wo, const Normal3f &normal, float u1,
-					  float u2, bool frontFace = true);
+					  float u2, bool frontFace);
 
 /* The BRDF value for light arriving from `wi` and leaving towards `wo`; black for a delta
  * material and for a `wi` below the surface. */

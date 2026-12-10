@@ -778,14 +778,16 @@ TEST_CASE("path: a floor under a uniform sky reflects its albedo times the sky")
 	}
 }
 
-TEST_CASE("path: the sun shines through a window pane, which casts no shadow")
+TEST_CASE("path: the sun shines through a window pane, dimmed by its colour and reflection")
 {
 	// As in the sun test above, with a pane of thin glass between the floor and the sun instead of
-	// the blocker: shadow rays pass through it, so the floor gets the full 1 / pi. (The pane is far
-	// away, so that no bounce off the floor comes back to it by reflecting off the pane.)
+	// the blocker, facing the sun: shadow rays pass through it, so the floor gets 1 / pi times what
+	// the pane lets through: its colour, times the 1 - 2r / (1 + r) it does not reflect head on,
+	// with r = 0.04 for an IOR of 1.5. (The pane is far away, so that no bounce off the floor comes
+	// back to it by reflecting off the pane.)
 	auto scene = std::make_unique<Scene>();
 	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
-	const MaterialId pane = scene->addMaterial(Material::thinGlass(Color(1.f, 1.f, 1.f), 1.5f));
+	const MaterialId pane = scene->addMaterial(Material::thinGlass(Color(0.5f, 1.f, 1.f), 1.5f));
 	scene->addMesh({floorTriangle(grey)});
 	const Vec3f towardsSun = glm::normalize(Vec3f(std::sqrt(3.f), 1.f, 0.f));
 	scene->addPointLight({towardsSun, 4.f, Color(1.f, 1.f, 1.f), 1});
@@ -801,7 +803,9 @@ TEST_CASE("path: the sun shines through a window pane, which casts no shadow")
 		Rng rng(7, i, 0, 0);
 		const Color c =
 			renderer.tracePath(Ray(lit + Vec3f(0.f, 1.f, 0.f), Vec3f(0.f, -1.f, 0.f)), rng);
-		CHECK(c.r == doctest::Approx(1.0 / 3.14159265358979323846).epsilon(1e-3));
+		const double through = 1.0 - 2.0 * 0.04 / 1.04;
+		CHECK(c.r == doctest::Approx(0.5 * through / 3.14159265358979323846).epsilon(1e-3));
+		CHECK(c.g == doctest::Approx(through / 3.14159265358979323846).epsilon(1e-3));
 	}
 }
 
@@ -811,12 +815,12 @@ TEST_CASE("path: a pane that reflects nothing changes nothing, also for lights b
 	// reflects nothing) between them. Light sampling sees through the pane and bounces pass it, so
 	// the two strategies must still be weighted against each other as if it were not there: the
 	// mean must not change (counting the light twice would make it much brighter).
-	const auto meanWith = [](bool withPane) {
+	const auto meanWith = [](bool withPane, const Color &paneColor = Color(1.f, 1.f, 1.f)) {
 		auto scene = std::make_unique<Scene>();
 		const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
 		const MaterialId lamp = scene->addMaterial(
 			Material::diffuse(Color(0.f, 0.f, 0.f)).emitting(Color(4.f, 4.f, 4.f)));
-		const MaterialId pane = scene->addMaterial(Material::thinGlass(Color(1.f, 1.f, 1.f), 1.f));
+		const MaterialId pane = scene->addMaterial(Material::thinGlass(paneColor, 1.f));
 		scene->addMesh({floorTriangle(grey)});
 		// The panel at y = 3, facing down (counter-clockwise seen from below).
 		scene->addMesh({Triangle(Point3f(-3.f, 3.f, 1.f), Point3f(-1.f, 3.f, 1.f),
@@ -843,6 +847,9 @@ TEST_CASE("path: a pane that reflects nothing changes nothing, also for lights b
 	const double without = meanWith(false);
 	REQUIRE(without > 0.01);
 	CHECK(meanWith(true) == doctest::Approx(without).epsilon(0.03));
+	// All the light reaching the floor crosses the pane once, by either strategy: a pane of
+	// colour 0.5 halves it. (Light sampling that ignored the colour would not.)
+	CHECK(meanWith(true, Color(0.5f, 0.5f, 0.5f)) == doctest::Approx(0.5 * without).epsilon(0.03));
 }
 
 TEST_CASE("path: a light behind the surface does not light it, even when nothing is in between")

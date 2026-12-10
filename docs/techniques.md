@@ -91,7 +91,8 @@ below, with code. "PBRT" in the lists means this book.
   (PBRT, ThinDielectricBxDF). Shadow rays pass through panes (`traverse` in
   `shaders/scene.slang`), which is how the sun lights the sunlit room: the sun is a point
   infinitely far away, so no bounce can ever hit it, and a pane that blocks shadow rays would cut
-  it off completely. They pass unattenuated, about 8% too bright for an IOR of 1.5. As light
+  it off completely. A shadow ray is dimmed by what each pane lets through, its colour times
+  1 - its reflectance at that angle: on average, what a bounce straight through it gets. As light
   sampling sees through panes, a bounce that passes straight through one keeps the path's MIS
   state (where light sampling started, and the pdf of the bounce before), so the two strategies
   are still weighted as if the pane were not there.

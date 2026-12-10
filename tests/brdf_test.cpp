@@ -20,7 +20,7 @@ Vec3f mirror(const Vec3f &d, const Vec3f &n)
 BrdfSample sampleFor(const Material &material, const Vec3f &d, const Vec3f &normal, float u1 = 0.3f,
 					 float u2 = 0.6f)
 {
-	return sampleBrdf(material, -d, normal, u1, u2);
+	return sampleBrdf(material, -d, normal, u1, u2, true);
 }
 } // namespace
 
@@ -131,7 +131,7 @@ TEST_CASE("brdf: sampleBrdf, evalBrdf and pdfBrdf agree with each other for diff
 	{
 		const Vec3f normal = normalize(Vec3f(signedUnit(gen), signedUnit(gen), signedUnit(gen)));
 		const Vec3f wo = normal; // the incoming side; diffuse does not depend on it
-		const BrdfSample s = sampleBrdf(material, wo, normal, unit(gen), unit(gen));
+		const BrdfSample s = sampleBrdf(material, wo, normal, unit(gen), unit(gen), true);
 		const Color f = evalBrdf(material, s.direction, wo, normal);
 		CHECK(f.r == doctest::Approx(s.f.r).epsilon(1e-4));
 		CHECK(f.g == doctest::Approx(s.f.g).epsilon(1e-4));
@@ -169,7 +169,7 @@ TEST_CASE("brdf: the average sample weight of a diffuse surface is its colour")
 	const int n = 20000;
 	for (int i = 0; i < n; ++i)
 	{
-		const BrdfSample s = sampleBrdf(material, normal, normal, unit(gen), unit(gen));
+		const BrdfSample s = sampleBrdf(material, normal, normal, unit(gen), unit(gen), true);
 		sum = sum + s.f * (absDot(normal, s.direction) / s.pdf);
 	}
 	CHECK(sum.r / n == doctest::Approx(0.8f).epsilon(1e-3));
@@ -206,7 +206,7 @@ TEST_CASE("glossy: the pdf is a density that matches the sampler")
 		double integral = 0.0;
 		for (int i = 0; i < n; ++i)
 		{
-			const BrdfSample s = sampleBrdf(material, wo, normal, unit(gen), unit(gen));
+			const BrdfSample s = sampleBrdf(material, wo, normal, unit(gen), unit(gen), true);
 			valid += !s.f.isBlack();
 			// A uniformly random direction on the upper hemisphere (density 1 / 2 pi).
 			const float cosT = unit(gen);
@@ -262,7 +262,7 @@ TEST_CASE("glossy: a surface never reflects more light than arrives")
 		const int n = 100000;
 		for (int i = 0; i < n; ++i)
 		{
-			const BrdfSample s = sampleBrdf(material, normal, normal, unit(gen), unit(gen));
+			const BrdfSample s = sampleBrdf(material, normal, normal, unit(gen), unit(gen), true);
 			sum += s.f.r * absDot(normal, s.direction) / s.pdf;
 		}
 		const double albedo = sum / n;
@@ -313,7 +313,7 @@ TEST_CASE("glossy: sampling never gives NaN or an unbounded weight, even at extr
 			{
 				for (float u2 : {0.f, 0.3f, 0.99f})
 				{
-					const BrdfSample s = sampleBrdf(material, wo, normal, u1, u2);
+					const BrdfSample s = sampleBrdf(material, wo, normal, u1, u2, true);
 					CAPTURE(roughness);
 					CAPTURE(u1);
 					CAPTURE(u2);
@@ -383,7 +383,7 @@ TEST_CASE("plastic: the pdf is a density that matches the sampler")
 			double integral = 0.0;
 			for (int i = 0; i < n; ++i)
 			{
-				const BrdfSample s = sampleBrdf(material, wo, normal, unit(gen), unit(gen));
+				const BrdfSample s = sampleBrdf(material, wo, normal, unit(gen), unit(gen), true);
 				valid += !s.f.isBlack();
 				const float cosT = unit(gen);
 				const float sinT = std::sqrt(1.f - cosT * cosT);
@@ -444,7 +444,7 @@ TEST_CASE("plastic: a surface never reflects more light than arrives")
 			const int n = 200000;
 			for (int i = 0; i < n; ++i)
 			{
-				const BrdfSample s = sampleBrdf(material, wo, normal, unit(gen), unit(gen));
+				const BrdfSample s = sampleBrdf(material, wo, normal, unit(gen), unit(gen), true);
 				sum += s.f.g * absDot(normal, s.direction) / s.pdf;
 			}
 			const double albedo = sum / n;
@@ -520,7 +520,7 @@ TEST_CASE("plastic: sampling never gives NaN or an unbounded weight, even at ext
 			{
 				for (float u2 : {0.f, 0.3f, 0.99f})
 				{
-					const BrdfSample s = sampleBrdf(material, wo, normal, u1, u2);
+					const BrdfSample s = sampleBrdf(material, wo, normal, u1, u2, true);
 					CAPTURE(roughness);
 					CAPTURE(u1);
 					CAPTURE(u2);

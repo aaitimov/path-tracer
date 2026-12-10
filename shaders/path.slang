@@ -176,8 +176,8 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	float pdf;
 	bool isDelta;
 	float3 direction;
-	sampleBrdf(material.type, material.color, material.roughness, material.ior, wo, normal, hit.frontFace, u1, u2, direction, f,
-			   pdf, isDelta);
+	sampleBrdf(material.type, material.color, material.roughness, material.ior, wo, normal,
+			   hit.frontFace, u1, u2, direction, f, pdf, isDelta);
 
 	// A direction through the surface (refraction) starts on the far side of it.
 	const bool through = dot(direction, hit.normal) < 0.0f;

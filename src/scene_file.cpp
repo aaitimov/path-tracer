@@ -107,7 +107,9 @@ Material readSurface(const json &value, const std::string &where)
 	}
 	const Color color = readColor(member(value, "color", where), where + ".color");
 	const std::string type = typeValue.get<std::string>();
-	if (value.contains("ior") && type != "glass" && type != "thin-glass")
+	const bool opaque =
+		type == "diffuse" || type == "mirror" || type == "glossy" || type == "plastic";
+	if (value.contains("ior") && opaque)
 	{
 		fail(where + ".ior", "only glass has an index of refraction");
 	}

@@ -67,9 +67,9 @@ public:
 
 	/* A thin pane of glass, such as a window: one surface that stands for both sides of the pane.
 	 * Light passes straight through it (no refraction, as the two sides cancel) or reflects, with
-	 * the reflectance of both sides together. Shadow rays pass through it, so lights behind it,
-	 * including the sun, light the scene; they are not dimmed by the pane's reflection, which for
-	 * an `ior` of 1.5 makes them about 8% too bright. Same arguments as glass(). */
+	 * the reflectance of both sides together. Shadow rays pass through it, dimmed by its colour and
+	 * by the light it reflects, so lights behind it, including the sun, light the scene. Same
+	 * arguments as glass(). */
 	static Material thinGlass(const Color &color, float ior);
 
 	/* The same material, also giving off light of this colour and strength from the side the
