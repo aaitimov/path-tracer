@@ -68,8 +68,28 @@ TEST_CASE("denoise: the albedo and normal images show the surfaces the pixels se
 
 TEST_CASE("denoise: a pixel that sees the sky has albedo 1 and no normal, as a light does")
 {
-	// scenes/sunlit-room.json: the middle of the window, which shows the sky. (Without a sky, a
-	// pixel that sees nothing stays black: the Cornell box corner in the test above.)
+	// Nothing in view but the sky (the only triangle is behind the camera). Without a sky, a pixel
+	// that sees nothing stays black: the Cornell box corner in the test above.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	scene->addMesh({Triangle(Point3f(0.f, 0.f, -2000.f), Point3f(1.f, 0.f, -2000.f),
+							 Point3f(0.f, 1.f, -2000.f), grey)});
+	scene->addPointLight({Point3f(0.f, 0.f, 0.f), 1.f, Color(1.f, 1.f, 1.f)});
+	scene->setSky({Color(0.5f, 0.5f, 0.5f), Color(0.2f, 0.3f, 0.9f)});
+	const unsigned size = 16;
+	Renderer renderer(cornellBoxCamera(size, size), std::move(scene));
+	renderer.setSeed(1);
+	renderer.render(1);
+	const Color albedo = renderer.albedo().at(size / 2, size / 2);
+	CHECK(albedo.r == doctest::Approx(1.f));
+	CHECK(albedo.b == doctest::Approx(1.f));
+	CHECK(renderer.normal().at(size / 2, size / 2).isBlack());
+}
+
+TEST_CASE("denoise: a pixel that sees glass has albedo 1 and the glass's normal")
+{
+	// scenes/sunlit-room.json: the middle of the window, a pane of thin glass facing the camera.
+	// The pane is slightly green; glass gets albedo 1 all the same, as the OIDN manual suggests.
 	LoadedScene loaded = loadSceneByName("sunlit-room");
 	const unsigned size = 64;
 	Renderer renderer(loaded.camera.makeCamera(size, size), std::move(loaded.scene));
@@ -79,7 +99,8 @@ TEST_CASE("denoise: a pixel that sees the sky has albedo 1 and no normal, as a l
 	CHECK(albedo.r == doctest::Approx(1.f));
 	CHECK(albedo.g == doctest::Approx(1.f));
 	CHECK(albedo.b == doctest::Approx(1.f));
-	CHECK(renderer.normal().at(size * 29 / 64, size * 23 / 64).isBlack());
+	// The window is in the wall at z = 4, and the camera looks at it from z < 4.
+	CHECK(renderer.normal().at(size * 29 / 64, size * 23 / 64).b == doctest::Approx(-1.f));
 }
 
 TEST_CASE("denoise: the albedo seen in a mirror is that of the surface it reflects")

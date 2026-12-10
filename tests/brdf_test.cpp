@@ -536,3 +536,105 @@ TEST_CASE("plastic: sampling never gives NaN or an unbounded weight, even at ext
 		}
 	}
 }
+
+namespace
+{
+// A glass sample for light leaving towards `wo`, at a surface whose normal faces `wo`'s side.
+BrdfSample glassSample(const Material &material, const Vec3f &wo, float u1, bool frontFace = true)
+{
+	return sampleBrdf(material, glm::normalize(wo), Vec3f(0.f, 0.f, 1.f), u1, 0.5f, frontFace);
+}
+
+// What sampleBrdf's sample multiplies the path's light by.
+Color weightOf(const BrdfSample &s)
+{
+	return s.f * (std::abs(s.direction.z) / s.pdf);
+}
+} // namespace
+
+TEST_CASE("glass: head on, 4% reflects and the rest goes straight through")
+{
+	// Fresnel at normal incidence for an IOR of 1.5: ((1.5 - 1) / (1.5 + 1))^2 = 0.04.
+	const Material glass = Material::glass(Color(1.f, 0.9f, 0.8f), 1.5f);
+	REQUIRE(isDelta(glass));
+	const BrdfSample through = glassSample(glass, Vec3f(0.f, 0.f, 1.f), 0.05f);
+	CHECK(through.direction.z == doctest::Approx(-1.f));
+	const BrdfSample back = glassSample(glass, Vec3f(0.f, 0.f, 1.f), 0.03f);
+	CHECK(back.direction.z == doctest::Approx(1.f));
+	for (const BrdfSample &s : {through, back})
+	{
+		CHECK(s.isDelta);
+		const Color w = weightOf(s); // the probabilities match the weights: the colour either way
+		CHECK(w.r == doctest::Approx(1.f));
+		CHECK(w.b == doctest::Approx(0.8f));
+	}
+}
+
+TEST_CASE("glass: refraction follows Snell's law, both ways")
+{
+	const Material glass = Material::glass(Color(1.f, 1.f, 1.f), 1.5f);
+	const float sin45 = std::sqrt(0.5f);
+	// Into the glass at 45 degrees: sin t = sin 45 / 1.5. u1 = 0.9 is above the reflectance (5%).
+	const BrdfSample in = glassSample(glass, Vec3f(-sin45, 0.f, sin45), 0.9f, true);
+	CHECK(in.direction.x == doctest::Approx(sin45 / 1.5f));
+	CHECK(in.direction.z < 0.f);
+	// Out of it at 20 degrees: sin t = 1.5 sin 20.
+	const float sin20 = std::sin(20.f * 3.14159265f / 180.f);
+	const BrdfSample out =
+		glassSample(glass, Vec3f(-sin20, 0.f, std::sqrt(1.f - sin20 * sin20)), 0.9f, false);
+	CHECK(out.direction.x == doctest::Approx(1.5f * sin20));
+	CHECK(out.direction.z < 0.f);
+}
+
+TEST_CASE("glass: from inside past the critical angle, all the light reflects")
+{
+	// The critical angle for 1.5 is about 41.8 degrees; at 60 nothing can leave.
+	const Material glass = Material::glass(Color(1.f, 1.f, 1.f), 1.5f);
+	const float sin60 = std::sqrt(3.f) / 2.f;
+	for (const float u1 : {0.f, 0.5f, 0.999f})
+	{
+		const BrdfSample s = glassSample(glass, Vec3f(-sin60, 0.f, 0.5f), u1, false);
+		CHECK(s.direction.x == doctest::Approx(sin60));
+		CHECK(s.direction.z == doctest::Approx(0.5f));
+	}
+}
+
+TEST_CASE("glass: with an IOR of 1 nothing reflects and nothing bends")
+{
+	const Material glass = Material::glass(Color(1.f, 1.f, 1.f), 1.f);
+	const Vec3f wo = glm::normalize(Vec3f(-0.6f, 0.3f, 0.5f));
+	for (const bool frontFace : {true, false})
+	{
+		const BrdfSample s = glassSample(glass, wo, 0.f, frontFace);
+		CHECK(s.direction.x == doctest::Approx(-wo.x));
+		CHECK(s.direction.y == doctest::Approx(-wo.y));
+		CHECK(s.direction.z == doctest::Approx(-wo.z));
+	}
+}
+
+TEST_CASE("thin glass: light passes straight through, or reflects off both sides together")
+{
+	// Head on, each side reflects r = 0.04; with the light bouncing between them the pane reflects
+	// r + (1 - r)^2 r / (1 - r^2) = 2r / (1 + r), about 0.0769.
+	const Material pane = Material::thinGlass(Color(1.f, 1.f, 1.f), 1.5f);
+	REQUIRE(isDelta(pane));
+	CHECK(pane.type() == Material::Type::ThinGlass);
+	CHECK(glassSample(pane, Vec3f(0.f, 0.f, 1.f), 0.075f).direction.z == doctest::Approx(1.f));
+	CHECK(glassSample(pane, Vec3f(0.f, 0.f, 1.f), 0.079f).direction.z == doctest::Approx(-1.f));
+	// At an angle it does not bend, from either side.
+	const Vec3f wo = glm::normalize(Vec3f(-0.6f, 0.3f, 0.5f));
+	for (const bool frontFace : {true, false})
+	{
+		const BrdfSample s = glassSample(pane, wo, 0.9f, frontFace);
+		CHECK(s.direction.x == doctest::Approx(-wo.x));
+		CHECK(s.direction.z == doctest::Approx(-wo.z));
+		CHECK(weightOf(s).g == doctest::Approx(1.f));
+	}
+}
+
+TEST_CASE("glass: the IOR must be in [1, 4]")
+{
+	CHECK_THROWS_AS(Material::glass(Color(1.f, 1.f, 1.f), 0.9f), std::invalid_argument);
+	CHECK_THROWS_AS(Material::thinGlass(Color(1.f, 1.f, 1.f), 4.5f), std::invalid_argument);
+	CHECK(Material::glass(Color(1.f, 1.f, 1.f), 1.33f).ior() == 1.33f);
+}

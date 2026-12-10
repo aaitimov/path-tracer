@@ -10,6 +10,7 @@ public static const uint kMirror = 1u;
 public static const uint kGlossy = 2u;
 public static const uint kPlastic = 3u;
 public static const uint kGlass = 4u;
+public static const uint kThinGlass = 5u; // a window pane: see Material::thinGlass
 
 public static const float kPi = 3.14159265358979323846f;
 static const float kBelowOne = 0.99999994f; // the largest float below 1
@@ -312,6 +313,20 @@ public void sampleBrdf(uint type, float3 color, float roughness, float ior, floa
 
 		return;
     }
+	if (type == kThinGlass)
+	{
+		// Both sides of a pane at once: light reflected inside it bounces back and forth, and
+		// what is not reflected in the end goes straight through (PBRT, ThinDielectricBxDF).
+		const float cosTheta = abs(dot(wo, normal));
+		const float r = fresnelDielectric(cosTheta, 1.0f, ior);
+		const float t = 1.0f - r;
+		const float reflectance = r < 1.0f ? r + t * t * r / (1.0f - r * r) : 1.0f;
+		direction = u1 < reflectance ? normalize(reflect(-wo, normal)) : -wo;
+		f = color / max(cosTheta, 1e-6f);
+		pdf = 1.0f;
+		isDelta = true;
+		return;
+	}
 
     direction = type == kGlossy ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal, u1, u2)
                                 : samplePlasticDirection(roughness, wo, normal, u1, u2);

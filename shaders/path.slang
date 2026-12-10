@@ -66,6 +66,10 @@ public struct PathState
 	// Whether the last bounce was a delta (mirror) bounce. Emission that light sampling could not
 	// have found is added in full after such a bounce, and at the camera.
 	public bool specularReflection;
+	// Where light sampling last started: the MIS weight of an emitter a bounce hits uses the
+	// distance from here. It stays put when the path passes straight through a window pane, which
+	// light sampling sees through.
+	public float3 lightSamplingOrigin;
 	public bool done; // the path has ended; `color` is its estimate
 }
 
@@ -80,6 +84,7 @@ public PathState startPath(float3 origin, float3 direction)
 	path.previousBrdfPdf = 0.0f;
 	path.depth = 0u;
 	path.specularReflection = false;
+	path.lightSamplingOrigin = origin;
 	path.done = false;
 	return path;
 }
@@ -119,13 +124,18 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 			// the ray, i.e. the ray's origin, where light sampling would have started from as well;
 			// for a light's emitting side it is the winding normal.
 			const float3 hitPoint = path.origin + path.direction * hit.t;
-			const float lightPdf = lightPdfSolidAngle(lights, path.origin, hitPoint, hit.normal);
+			const float lightPdf =
+				lightPdfSolidAngle(lights, path.lightSamplingOrigin, hitPoint, hit.normal);
 			const float weight = powerHeuristic(path.previousBrdfPdf, lightPdf);
 			path.color = path.color + path.throughput * hit.emission * weight;
 		}
 	}
 
-	path.specularReflection = material.type == kMirror || material.type == kGlass;
+	// For a pass straight through a pane, below: how the light at the next hit would have counted.
+	const bool countedInFull = path.depth == 0u || path.specularReflection;
+	const float previousBrdfPdf = path.previousBrdfPdf;
+	path.specularReflection =
+		material.type == kMirror || material.type == kGlass || material.type == kThinGlass;
 
 	// Light sampling
 	if (!path.specularReflection && numberOfLights(lights) > 0u)
@@ -169,10 +179,22 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	sampleBrdf(material.type, material.color, material.roughness, material.ior, wo, normal, hit.frontFace, u1, u2, direction, f,
 			   pdf, isDelta);
 
-	float signSide = (dot(direction, hit.normal) < 0.0f) ? -1.0f : 1.0f;
-	path.origin = path.origin + path.direction * hit.t + hit.normal * (signSide * kSurfaceOffset);
+	// A direction through the surface (refraction) starts on the far side of it.
+	const bool through = dot(direction, hit.normal) < 0.0f;
+	path.origin = through ? point - 2.0f * kSurfaceOffset * hit.normal : point;
 	path.direction = direction;
-	path.previousBrdfPdf = pdf;
+	if (through && material.type == kThinGlass)
+	{
+		// Straight through a pane, which light sampling sees through: for the light at the next
+		// hit, as if the pane were not there.
+		path.specularReflection = countedInFull;
+		path.previousBrdfPdf = previousBrdfPdf;
+	}
+	else
+	{
+		path.previousBrdfPdf = pdf;
+		path.lightSamplingOrigin = point;
+	}
 	path.throughput = path.throughput * f * abs(dot(normal, direction)) / pdf;
 
 	// Russian roulette
@@ -285,6 +307,13 @@ public PixelFeatures pixelFeatures(SceneView scene, LightsView lights, CameraDat
 				break;
 			}
 			const MaterialData material = scene.materials[hit.material];
+			if (material.type == kGlass || material.type == kThinGlass)
+			{
+				// Glass, as the OIDN manual suggests: albedo 1, and the normal of its surface.
+				features.albedo += tint;
+				features.normal += hit.normal;
+				break;
+			}
 			if (material.type != kMirror || bounce + 1u == kFeatureMirrorBounces)
 			{
 				features.albedo += tint * (isBlack(hit.emission) ? material.color : float3(1.0f));

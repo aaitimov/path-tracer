@@ -4,9 +4,9 @@
 Usage: scripts/make_sunlit_room.py > scenes/sunlit-room.obj
 
 Units are metres, y is up (docs/conventions.md). The room spans x -2..2, y 0..2.7, z 0..4; the window
-is a hole in the back wall (z = 4), x -0.8..0.8, y 1..2.2, with no glass yet. The desk stands in
-front of it. Faces are grouped by `usemtl` names (walls, floor, ceiling, desk, legs), which
-scenes/sunlit-room.json maps to its materials.
+is a hole in the back wall (z = 4), x -0.8..0.8, y 1..2.2, with a pane of glass in it (one quad, a
+thin-glass material). The desk stands in front of it. Faces are grouped by `usemtl` names (walls,
+floor, ceiling, window, desk, legs), which scenes/sunlit-room.json maps to its materials.
 """
 
 ROOM = (-2.0, 2.0, 0.0, 2.7, 0.0, 4.0)  # x0, x1, y0, y1, z0, z1
@@ -47,6 +47,7 @@ quad("walls", (x0, y0, z1), (wx0, y0, z1), (wx0, y1, z1), (x0, y1, z1))
 quad("walls", (wx1, y0, z1), (x1, y0, z1), (x1, y1, z1), (wx1, y1, z1))
 quad("walls", (wx0, y0, z1), (wx1, y0, z1), (wx1, wy0, z1), (wx0, wy0, z1))
 quad("walls", (wx0, wy1, z1), (wx1, wy1, z1), (wx1, y1, z1), (wx0, y1, z1))
+quad("window", (wx0, wy0, z1), (wx1, wy0, z1), (wx1, wy1, z1), (wx0, wy1, z1))
 
 dx0, dx1, dy0, dy1, dz0, dz1 = DESK_TOP
 box("desk", dx0, dx1, dy0, dy1, dz0, dz1)

@@ -7,6 +7,8 @@
 // float3 is followed by a 4-byte member, so the layout is also what a GPU expects.
 module scene;
 
+import brdf; // the material types
+
 // Rays whose direction makes |cos| below this with the triangle normal are treated as parallel to
 // its plane. Using the cosine (rather than the raw determinant, which scales with the triangle's
 // size) keeps the test scale invariant. Ray directions are always normalised.
@@ -256,7 +258,8 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 			}
 			if (anyHit)
 			{
-				if (t > tMin && t < tMax)
+				// Shadow rays pass through window panes (Material::thinGlass).
+				if (t > tMin && t < tMax && scene.materials[material].type != kThinGlass)
 				{
 					return index;
 				}

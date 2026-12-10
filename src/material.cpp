@@ -35,13 +35,20 @@ Material Material::plastic(const Color &albedo, float roughness)
 	return Material(Type::Plastic, albedo, roughness, 1.f);
 }
 
-Material Material::glass(const Color &reflectance, float ior)
+Material Material::glass(const Color &color, float ior)
 {
 	if (!(ior >= 1.f && ior <= 4.f))
 	{
 		throw std::invalid_argument("IOR must be in [1, 4]");
 	}
-	return Material(Type::Glass, reflectance, 0.f, ior);
+	return Material(Type::Glass, color, 0.f, ior);
+}
+
+Material Material::thinGlass(const Color &color, float ior)
+{
+	Material material = glass(color, ior);
+	material.m_type = Type::ThinGlass;
+	return material;
 }
 
 Material Material::emitting(const Color &emission) const

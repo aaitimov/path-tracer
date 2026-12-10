@@ -95,6 +95,9 @@ Color readColor(const json &value, const std::string &where)
 /* Material names in the file, mapped to ids in the scene's material table. */
 using MaterialTable = std::map<std::string, MaterialId>;
 
+// The index of refraction of glass when a scene file gives none.
+constexpr float kGlassIor = 1.5f;
+
 Material readSurface(const json &value, const std::string &where)
 {
 	const json &typeValue = member(value, "type", where);
@@ -104,6 +107,10 @@ Material readSurface(const json &value, const std::string &where)
 	}
 	const Color color = readColor(member(value, "color", where), where + ".color");
 	const std::string type = typeValue.get<std::string>();
+	if (value.contains("ior") && type != "glass" && type != "thin-glass")
+	{
+		fail(where + ".ior", "only glass has an index of refraction");
+	}
 	if (type == "glossy" || type == "plastic")
 	{
 		const float roughness = readNumber(member(value, "roughness", where), where + ".roughness");
@@ -126,18 +133,20 @@ Material readSurface(const json &value, const std::string &where)
 	{
 		return Material::mirror(color);
 	}
-	if (type == "glass")
+	if (type == "glass" || type == "thin-glass")
 	{
-		const float ior = value.contains("ior") ? readNumber(value["ior"], where + ".ior") : 1.5f;
-		return Material::glass(color, ior);
+		const float ior =
+			value.contains("ior") ? readNumber(value["ior"], where + ".ior") : kGlassIor;
+		if (!(ior >= 1.f && ior <= 4.f))
+		{
+			fail(where + ".ior", "must be in [1, 4]");
+		}
+		return type == "glass" ? Material::glass(color, ior) : Material::thinGlass(color, ior);
 	}
-	if (type != "glass" && value.contains("ior"))
-	{
-		fail(where + ".ior", "only a glass material has a IOR");
-	}
-	fail(where + ".type",
-		 "unknown material type \"" + type +
-			 "\" (use \"diffuse\", \"mirror\", \"glossy\", \"plastic\" or \"glass\")");
+	fail(
+		where + ".type",
+		"unknown material type \"" + type +
+			"\" (use \"diffuse\", \"mirror\", \"glossy\", \"plastic\", \"glass\" or \"thin-glass\")");
 }
 
 /* A surface, and the light it gives off if any. */

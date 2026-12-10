@@ -36,6 +36,15 @@ Vectors and colours are arrays of 3 numbers. Colour components must not be negat
   none; for `glossy` it is the reflectance when looking straight at the surface, and it rises towards 1 at grazing angles; for
   `plastic` it is the colour of the base, and the coat's highlight is white). Examples:
   `{"type": "glossy", "color": [0.9, 0.7, 0.3], "roughness": 0.2}`, `{"type": "plastic", "color": [0.8, 0.1, 0.1], "roughness": 0.15}`.
+  Two more types are clear, like glass, and take an optional `ior` (index of refraction, in [1, 4], default 1.5; 1.33 is water):
+  - `glass`: a solid of glass (or water, or diamond at 2.42). At each surface the light reflects or bends into or out of it, as
+    the Fresnel equations say; spheres and closed meshes work, as the inside and outside must be clear. `color` multiplies the
+    light at every surface it crosses, so `[1, 1, 1]` is clear. Light sampling cannot see through it: lights reach the inside of
+    a glass object, and what is behind it, only through bounces, so its shadow is noisier than other shadows.
+  - `thin-glass`: a pane, such as a window, as one surface: light passes straight through it (the two sides cancel the
+    bending) or reflects off it. Shadow rays pass through it, so the sun lights a room through its window; they are not dimmed by
+    the pane's reflection, which makes the light behind it about 8% too bright.
+  Example: `{"type": "glass", "color": [1, 1, 1], "ior": 1.5}`. `ior` is an error on the other types, and `roughness` on glass.
 - `spheres`: `center`, `radius` (> 0), `material` (a name from `materials`).
 - `meshes`: either `obj` (a path, relative to the scene file) or `triangles` (a list of `[a, b, c]` vertex triples), plus `material`.
   An `obj` mesh may also have `materials`, a map from the material names the OBJ file gives with `usemtl` to scene material names

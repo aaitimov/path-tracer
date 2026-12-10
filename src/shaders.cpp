@@ -19,6 +19,8 @@ static_assert(static_cast<int>(Material::Type::Diffuse) == 0);
 static_assert(static_cast<int>(Material::Type::Mirror) == 1);
 static_assert(static_cast<int>(Material::Type::Glossy) == 2);
 static_assert(static_cast<int>(Material::Type::Plastic) == 3);
+static_assert(static_cast<int>(Material::Type::Glass) == 4);
+static_assert(static_cast<int>(Material::Type::ThinGlass) == 5);
 
 Float3 toSlang(const Vec3f &v)
 {
@@ -50,7 +52,8 @@ std::uint32_t typeOf(const Material &material)
 
 bool isDelta(const Material &material)
 {
-	return material.type() == Material::Type::Mirror || material.type() == Material::Type::Glass;
+	return material.type() == Material::Type::Mirror || material.type() == Material::Type::Glass ||
+		   material.type() == Material::Type::ThinGlass;
 }
 
 BrdfSample sampleBrdf(const Material &material, const Vec3f &wo, const Normal3f &normal, float u1,
