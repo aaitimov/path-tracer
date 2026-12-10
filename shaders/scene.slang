@@ -7,6 +7,8 @@
 // float3 is followed by a 4-byte member, so the layout is also what a GPU expects.
 module scene;
 
+import brdf; // the material types
+
 // Rays whose direction makes |cos| below this with the triangle normal are treated as parallel to
 // its plane. Using the cosine (rather than the raw determinant, which scales with the triangle's
 // size) keeps the test scale invariant. Ray directions are always normalised.
@@ -50,6 +52,7 @@ __extern_cpp public struct MaterialData
 	public uint type;		// see shaders/brdf.slang
 	public float3 emission; // black unless the material emits
 	public float roughness;
+	public float ior;
 }
 
 // The nodes are in depth-first order: an inner node is followed by its left child's subtree, then
@@ -201,11 +204,12 @@ bool emits(SceneView scene, uint material)
 	return emission.x != 0.0f || emission.y != 0.0f || emission.z != 0.0f;
 }
 
-/* Walks the BVH. With anyHit, stops at the first primitive crossed at a distance in (tMin, tMax)
- * and returns its index (or kNoPrimitive); otherwise finds the nearest hit at a distance above 0
- * and returns its index, with the distance in tMax. Of exactly equally distant hits an emitting one
- * wins (a light lying in a ceiling shows), and otherwise the lowest index, triangles before
- * spheres, whatever order the tree visits them in.
+/* Walks the BVH. With anyHit, stops at the first opaque primitive crossed at a distance in (tMin,
+ * tMax) and returns its index (or kNoPrimitive); window panes (Material::thinGlass) it crosses
+ * instead multiply `transmittance` by what they let through. Otherwise finds the nearest hit at a
+ * distance above 0 and returns its index, with the distance in tMax. Of exactly equally distant
+ * hits an emitting one wins (a light lying in a ceiling shows), and otherwise the lowest index,
+ * triangles before spheres, whatever order the tree visits them in.
  *
  * Without a stack: the nodes are in depth-first order, so the next node to visit after one is
  * entered, or after a leaf, is simply the next one, and after one is missed it is the node just
@@ -214,7 +218,7 @@ bool emits(SceneView scene, uint material)
  * visit does not fit in a GPU's registers, and spilling it to memory made the GPU about a third
  * slower (on an M1). On the CPU the two are about as fast. See docs/techniques.md. */
 uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inout float tMax,
-			  bool anyHit)
+			  bool anyHit, inout float3 transmittance)
 {
 	const float3 invDirection = 1.0f / direction;
 	const bool parallel = any(isinf(invDirection));
@@ -235,6 +239,7 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 			const uint index = scene.order[node.offset + i];
 			float t = 0.0f;
 			uint material = 0u;
+			float3 normal = float3(0.0f); // only for window panes, below
 			if (index < scene.triangleCount)
 			{
 				const TriangleData triangle = scene.triangles[index];
@@ -243,6 +248,7 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 					continue;
 				}
 				material = triangle.material;
+				normal = triangle.normal;
 			}
 			else
 			{
@@ -252,10 +258,24 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 					continue;
 				}
 				material = sphere.material;
+				normal = (origin + direction * t - sphere.center) / sphere.radius;
 			}
 			if (anyHit)
 			{
-				if (t > tMin && t < tMax)
+				if (!(t > tMin && t < tMax))
+				{
+					continue;
+				}
+				const MaterialData data = scene.materials[material];
+				if (data.type != kThinGlass)
+				{
+					return index;
+				}
+				// A shadow ray goes through a pane, with what it lets through: its colour times
+				// the light it does not reflect, as for a bounce straight through it.
+				const float cosTheta = abs(dot(normal, direction));
+				transmittance *= data.color * (1.0f - thinGlassReflectance(cosTheta, data.ior));
+				if (!any(transmittance > 0.0f))
 				{
 					return index;
 				}
@@ -314,8 +334,9 @@ public SurfaceHit sphereHit(SphereData sphere, float3 origin, float3 direction, 
 	hit.t = t;
 	hit.material = sphere.material;
 	const float3 normal = (origin + direction * t - sphere.center) / sphere.radius;
-	// Face the incoming ray, as the triangles do (matters for rays that start inside).
-	hit.normal = dot(normal, direction) > 0.0f ? -normal : normal;
+	// frontFace: the ray arrives from outside. The normal faces the incoming ray, as for triangles.
+	hit.frontFace = dot(normal, direction) < 0.0f;
+	hit.normal = hit.frontFace ? normal : -normal;
 	return hit;
 }
 
@@ -323,7 +344,8 @@ public SurfaceHit sphereHit(SphereData sphere, float3 origin, float3 direction, 
 public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 direction)
 {
 	float t = 1.#INF;
-	const uint index = traverse(scene, origin, direction, 0.0f, t, false);
+	float3 unused = float3(1.0f);
+	const uint index = traverse(scene, origin, direction, 0.0f, t, false, unused);
 	if (index == kNoPrimitive)
 	{
 		return noHit();
@@ -345,10 +367,23 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	return hit;
 }
 
-/* Shadow-ray query: true if some surface is crossed at a distance in (tMin, tMax). Stops at the
- * first such crossing instead of looking for the nearest. */
-public bool occluded(SceneView scene, float3 origin, float3 direction, float tMin, float tMax)
+/* Shadow-ray query: what share of the light gets through between the distances tMin and tMax, per
+ * channel. Black if an opaque surface is in the way; otherwise 1, times what each window pane on
+ * the way lets through. Stops at the first opaque surface instead of looking for the nearest. */
+public float3 shadowTransmittance(SceneView scene, float3 origin, float3 direction, float tMin,
+								  float tMax)
 {
 	float limit = tMax;
-	return traverse(scene, origin, direction, tMin, limit, true) != kNoPrimitive;
+	float3 transmittance = float3(1.0f);
+	if (traverse(scene, origin, direction, tMin, limit, true, transmittance) != kNoPrimitive)
+	{
+		return float3(0.0f);
+	}
+	return transmittance;
+}
+
+/* True if an opaque surface is crossed at a distance in (tMin, tMax); window panes are not. */
+public bool occluded(SceneView scene, float3 origin, float3 direction, float tMin, float tMax)
+{
+	return !any(shadowTransmittance(scene, origin, direction, tMin, tMax) > 0.0f);
 }

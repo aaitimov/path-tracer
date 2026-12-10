@@ -778,6 +778,80 @@ TEST_CASE("path: a floor under a uniform sky reflects its albedo times the sky")
 	}
 }
 
+TEST_CASE("path: the sun shines through a window pane, dimmed by its colour and reflection")
+{
+	// As in the sun test above, with a pane of thin glass between the floor and the sun instead of
+	// the blocker, facing the sun: shadow rays pass through it, so the floor gets 1 / pi times what
+	// the pane lets through: its colour, times the 1 - 2r / (1 + r) it does not reflect head on,
+	// with r = 0.04 for an IOR of 1.5. (The pane is far away, so that no bounce off the floor comes
+	// back to it by reflecting off the pane.)
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	const MaterialId pane = scene->addMaterial(Material::thinGlass(Color(0.5f, 1.f, 1.f), 1.5f));
+	scene->addMesh({floorTriangle(grey)});
+	const Vec3f towardsSun = glm::normalize(Vec3f(std::sqrt(3.f), 1.f, 0.f));
+	scene->addPointLight({towardsSun, 4.f, Color(1.f, 1.f, 1.f), 1});
+	const Point3f lit(-6.f, 0.f, 5.f);
+	const Point3f centre = lit + towardsSun * 100.f;
+	const Vec3f u(0.f, 0.f, 1.f);
+	const Vec3f v = glm::cross(towardsSun, u);
+	scene->addMesh({Triangle(centre - u - v, centre + u - v, centre + u + v, pane),
+					Triangle(centre - u - v, centre + u + v, centre - u + v, pane)});
+	const Renderer renderer = pathTracer(std::move(scene));
+	for (unsigned i = 0; i < 16; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		const Color c =
+			renderer.tracePath(Ray(lit + Vec3f(0.f, 1.f, 0.f), Vec3f(0.f, -1.f, 0.f)), rng);
+		const double through = 1.0 - 2.0 * 0.04 / 1.04;
+		CHECK(c.r == doctest::Approx(0.5 * through / 3.14159265358979323846).epsilon(1e-3));
+		CHECK(c.g == doctest::Approx(through / 3.14159265358979323846).epsilon(1e-3));
+	}
+}
+
+TEST_CASE("path: a pane that reflects nothing changes nothing, also for lights behind it")
+{
+	// A floor lit by a ceiling panel, with and without a pane of thin glass with an IOR of 1 (which
+	// reflects nothing) between them. Light sampling sees through the pane and bounces pass it, so
+	// the two strategies must still be weighted against each other as if it were not there: the
+	// mean must not change (counting the light twice would make it much brighter).
+	const auto meanWith = [](bool withPane, const Color &paneColor = Color(1.f, 1.f, 1.f)) {
+		auto scene = std::make_unique<Scene>();
+		const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+		const MaterialId lamp = scene->addMaterial(
+			Material::diffuse(Color(0.f, 0.f, 0.f)).emitting(Color(4.f, 4.f, 4.f)));
+		const MaterialId pane = scene->addMaterial(Material::thinGlass(paneColor, 1.f));
+		scene->addMesh({floorTriangle(grey)});
+		// The panel at y = 3, facing down (counter-clockwise seen from below).
+		scene->addMesh({Triangle(Point3f(-3.f, 3.f, 1.f), Point3f(-1.f, 3.f, 1.f),
+								 Point3f(-1.f, 3.f, 3.f), lamp),
+						Triangle(Point3f(-3.f, 3.f, 1.f), Point3f(-1.f, 3.f, 3.f),
+								 Point3f(-3.f, 3.f, 3.f), lamp)});
+		if (withPane)
+		{
+			// Close to the panel, so that measuring the light's distance from the pane instead of
+			// from the floor would change the weights a lot.
+			scene->addMesh({Triangle(Point3f(-10.f, 2.7f, -10.f), Point3f(-10.f, 2.7f, 10.f),
+									 Point3f(10.f, 2.7f, 10.f), pane)});
+		}
+		const Renderer renderer = pathTracer(std::move(scene));
+		double sum = 0.0;
+		const unsigned n = 20000;
+		for (unsigned i = 0; i < n; ++i)
+		{
+			Rng rng(11, i, 0, 0);
+			sum += renderer.tracePath(Ray(Point3f(-4.f, 1.f, 5.f), Vec3f(0.f, -1.f, 0.f)), rng).r;
+		}
+		return sum / n;
+	};
+	const double without = meanWith(false);
+	REQUIRE(without > 0.01);
+	CHECK(meanWith(true) == doctest::Approx(without).epsilon(0.03));
+	// All the light reaching the floor crosses the pane once, by either strategy: a pane of
+	// colour 0.5 halves it. (Light sampling that ignored the colour would not.)
+	CHECK(meanWith(true, Color(0.5f, 0.5f, 0.5f)) == doctest::Approx(0.5 * without).epsilon(0.03));
+}
+
 TEST_CASE("path: a light behind the surface does not light it, even when nothing is in between")
 {
 	// The point light is a hair below the triangle's plane and beyond its edge, so the shadow ray

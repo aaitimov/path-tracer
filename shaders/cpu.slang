@@ -31,11 +31,13 @@ export __extern_cpp float slangPdfBrdf(uint type, float roughness, float3 wi, fl
 	return pdfBrdf(type, roughness, wi, wo, normal);
 }
 
-export __extern_cpp void slangSampleBrdf(uint type, float3 color, float roughness, float3 wo,
-										 float3 normal, float u1, float u2, out float3 direction,
-										 out float3 f, out float pdf, out bool isDelta)
+export __extern_cpp void slangSampleBrdf(uint type, float3 color, float roughness, float ior,
+										 float3 wo, float3 normal, bool frontFace, float u1,
+										 float u2, out float3 direction, out float3 f,
+										 out float pdf, out bool isDelta)
 {
-	sampleBrdf(type, color, roughness, wo, normal, u1, u2, direction, f, pdf, isDelta);
+	sampleBrdf(type, color, roughness, ior, wo, normal, frontFace, u1, u2, direction, f, pdf,
+			   isDelta);
 }
 
 // Random numbers (shaders/random.slang).

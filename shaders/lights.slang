@@ -112,21 +112,28 @@ public float lightPdfSolidAngle(LightsView lights, float3 from, float3 point, fl
 	return areaPdfSolidAngle(lights, from, point, normal) / float(numberOfLights(lights));
 }
 
-// True if nothing lies between the two points (apart from surfaces within a small margin of
-// either end).
-public bool isPointVisible(SceneView scene, float3 from, float3 point)
+// What share of the light from `point` reaches `from`, per channel: 1 if nothing lies between
+// them (apart from surfaces within a small margin of either end), 0 if something opaque does, and
+// in between for window panes on the way (shadowTransmittance in shaders/scene.slang).
+public float3 pointTransmittance(SceneView scene, float3 from, float3 point)
 {
 	const float3 toPoint = point - from;
 	const float distance = length(toPoint);
 	if (distance <= kShadowEpsilon)
 	{
-		return true;
+		return float3(1.0f);
 	}
 	const float3 magnitude = abs(point);
 	const float size = max(magnitude.x, max(magnitude.y, magnitude.z)) + distance;
 	const float maxT = distance - max(kShadowEpsilon, kShadowRelativeEpsilon * size);
 	// Hits within epsilon of the start are the surface the ray leaves from.
-	return !occluded(scene, from, toPoint / distance, kShadowEpsilon, maxT);
+	return shadowTransmittance(scene, from, toPoint / distance, kShadowEpsilon, maxT);
+}
+
+// True if no opaque surface lies between the two points.
+public bool isPointVisible(SceneView scene, float3 from, float3 point)
+{
+	return any(pointTransmittance(scene, from, point) > 0.0f);
 }
 
 // The emitting triangle that the number `target` in [0, area) falls on: the first whose running
@@ -192,10 +199,8 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 				return sample;
 			}
 			sample.pdf = areaPdfSolidAngle(lights, from, point, triangle.normal) / float(count);
-			if (isPointVisible(scene, from, point))
-			{
-				sample.emission = scene.materials[triangle.material].emission;
-			}
+			sample.emission = scene.materials[triangle.material].emission *
+							  pointTransmittance(scene, from, point);
 			return sample;
 		}
 		--index;
@@ -208,14 +213,14 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 	{
 		// A sun: the same direction and strength everywhere, unless something is in the way.
 		sample.direction = light.position;
-		if (!occluded(scene, from, light.position, kShadowEpsilon, kFarAway))
-		{
-			sample.emission = light.color * light.intensity;
-		}
+		const float3 transmittance =
+			shadowTransmittance(scene, from, light.position, kShadowEpsilon, kFarAway);
+		sample.emission = light.color * light.intensity * transmittance;
 		return sample;
 	}
 	sample.direction = normalize(light.position - from);
-	if (!isPointVisible(scene, from, light.position))
+	const float3 transmittance = pointTransmittance(scene, from, light.position);
+	if (!any(transmittance > 0.0f))
 	{
 		return sample;
 	}
@@ -225,6 +230,6 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 	{
 		return sample; // the shaded point is at the light: the 1/r^2 falloff would be infinite
 	}
-	sample.emission = light.color * light.intensity * kInvPi / (4.0f * r2);
+	sample.emission = light.color * light.intensity * transmittance * kInvPi / (4.0f * r2);
 	return sample;
 }

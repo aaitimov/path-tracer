@@ -38,6 +38,7 @@ TEST_CASE("a ray hits a sphere at the near surface, with the normal facing the r
 	CHECK(hit->normal.y == doctest::Approx(0.f));
 	CHECK(hit->normal.z == doctest::Approx(-1.f));
 	CHECK(hit->material == kMirror);
+	CHECK(hit->frontFace); // from outside
 }
 
 TEST_CASE("an off-centre hit has the radial normal")
@@ -67,6 +68,7 @@ TEST_CASE("a ray starting inside hits the far side, with the normal facing the r
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(1.f));
 	CHECK(dot(hit->normal, Vec3f(0.f, 0.f, 1.f)) < 0.f);
+	CHECK_FALSE(hit->frontFace); // from inside: glass needs this to know it is leaving
 }
 
 TEST_CASE("occluded only counts hits inside the open interval")

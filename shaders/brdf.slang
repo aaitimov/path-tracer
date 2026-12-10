@@ -9,6 +9,8 @@ public static const uint kDiffuse = 0u;
 public static const uint kMirror = 1u;
 public static const uint kGlossy = 2u;
 public static const uint kPlastic = 3u;
+public static const uint kGlass = 4u;
+public static const uint kThinGlass = 5u; // a window pane: see Material::thinGlass
 
 public static const float kPi = 3.14159265358979323846f;
 static const float kBelowOne = 0.99999994f; // the largest float below 1
@@ -82,6 +84,41 @@ float smithG1(float cosV, float alpha)
 {
     const float a2 = alpha * alpha;
     return 2.0f * cosV / (cosV + sqrt(a2 + (1.0f - a2) * cosV * cosV));
+}
+
+// Exact unpolarised dielectric Fresnel reflectance: light arriving at cosine `cosThetaI` to the
+// normal from a medium of index `etaI`, at one of index `etaT`. A negative cosine means it arrives
+// from the other side. 1 past the critical angle (total internal reflection).
+float fresnelDielectric(float cosThetaI, float etaI, float etaT)
+{
+    cosThetaI = clamp(cosThetaI, -1.0f, 1.0f);
+    if (cosThetaI < 0.0f)
+    {
+        const float swap = etaI;
+        etaI = etaT;
+        etaT = swap;
+        cosThetaI = -cosThetaI;
+    }
+    const float sinThetaI = sqrt(max(0.0f, 1.0f - cosThetaI * cosThetaI));
+    const float sinThetaT = etaI / etaT * sinThetaI;
+    if (sinThetaT >= 1.0f)
+        return 1.0f;
+    const float cosThetaT = sqrt(max(0.0f, 1.0f - sinThetaT * sinThetaT));
+    const float rParallel =
+        (etaT * cosThetaI - etaI * cosThetaT) / (etaT * cosThetaI + etaI * cosThetaT);
+    const float rPerpendicular =
+        (etaI * cosThetaI - etaT * cosThetaT) / (etaI * cosThetaI + etaT * cosThetaT);
+    return 0.5f * (rParallel * rParallel + rPerpendicular * rPerpendicular);
+}
+
+// The reflectance of a thin pane of index `ior` (Material::thinGlass), light arriving at cosine
+// `cosTheta`: both sides together, with the light reflected back and forth between them (PBRT,
+// ThinDielectricBxDF). What it does not reflect goes straight through.
+public float thinGlassReflectance(float cosTheta, float ior)
+{
+    const float r = fresnelDielectric(cosTheta, 1.0f, ior);
+    const float t = 1.0f - r;
+    return r < 1.0f ? r + t * t * r / (1.0f - r * r) : 1.0f;
 }
 
 // Fresnel reflectance, Schlick's approximation: `f0` at normal incidence, rising to 1 at grazing.
@@ -232,9 +269,9 @@ public float pdfBrdf(uint type, float roughness, float3 wi, float3 wo, float3 no
     return 0.0f;
 }
 
-public void sampleBrdf(uint type, float3 color, float roughness, float3 wo, float3 normal,
-                       float u1, float u2, out float3 direction, out float3 f, out float pdf,
-                       out bool isDelta)
+public void sampleBrdf(uint type, float3 color, float roughness, float ior, float3 wo,
+                       float3 normal, bool frontFace, float u1, float u2, out float3 direction,
+                       out float3 f, out float pdf, out bool isDelta)
 {
     isDelta = false;
     if (type == kMirror)
@@ -255,6 +292,36 @@ public void sampleBrdf(uint type, float3 color, float roughness, float3 wo, floa
         pdf = abs(dot(direction, normal)) / kPi;
         return;
     }
+    if (type == kGlass)
+    {
+        // Into the glass from outside, or out of it; the normal faces the side `wo` is on.
+        const float n1 = frontFace ? 1.0f : ior;
+        const float n2 = frontFace ? ior : 1.0f;
+        const float reflectance = fresnelDielectric(dot(wo, normal), n1, n2);
+        // Refraction, with the reflectance's probability of reflecting instead. Near the critical
+        // angle rounding can make refract() find total internal reflection (a zero vector) where
+        // the reflectance is just below 1: reflect then too.
+        const float3 refracted = refract(-wo, normal, n1 / n2);
+        const bool reflects = u1 < reflectance || dot(refracted, refracted) < 0.5f;
+        direction = reflects ? normalize(reflect(-wo, normal)) : normalize(refracted);
+        // The weights are the reflectance and 1 - reflectance, the same as the probabilities, so
+        // every sample carries the colour: f * |cos| / pdf = colour, as for the mirror.
+        f = color / max(abs(dot(direction, normal)), 1e-6f);
+        pdf = 1.0f;
+        isDelta = true;
+        return;
+    }
+    if (type == kThinGlass)
+    {
+        const float cosTheta = abs(dot(wo, normal));
+        const bool reflects = u1 < thinGlassReflectance(cosTheta, ior);
+        direction = reflects ? normalize(reflect(-wo, normal)) : -wo;
+        f = color / max(cosTheta, 1e-6f);
+        pdf = 1.0f;
+        isDelta = true;
+        return;
+    }
+
     direction = type == kGlossy ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal, u1, u2)
                                 : samplePlasticDirection(roughness, wo, normal, u1, u2);
     pdf = pdfBrdf(type, roughness, direction, wo, normal);

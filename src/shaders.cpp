@@ -19,6 +19,8 @@ static_assert(static_cast<int>(Material::Type::Diffuse) == 0);
 static_assert(static_cast<int>(Material::Type::Mirror) == 1);
 static_assert(static_cast<int>(Material::Type::Glossy) == 2);
 static_assert(static_cast<int>(Material::Type::Plastic) == 3);
+static_assert(static_cast<int>(Material::Type::Glass) == 4);
+static_assert(static_cast<int>(Material::Type::ThinGlass) == 5);
 
 Float3 toSlang(const Vec3f &v)
 {
@@ -50,18 +52,20 @@ std::uint32_t typeOf(const Material &material)
 
 bool isDelta(const Material &material)
 {
-	return material.type() == Material::Type::Mirror;
+	return material.type() == Material::Type::Mirror || material.type() == Material::Type::Glass ||
+		   material.type() == Material::Type::ThinGlass;
 }
 
 BrdfSample sampleBrdf(const Material &material, const Vec3f &wo, const Normal3f &normal, float u1,
-					  float u2)
+					  float u2, bool frontFace)
 {
 	Float3 direction;
 	Float3 f;
 	float pdf = 0.f;
 	bool delta = false;
-	slangSampleBrdf(typeOf(material), toSlang(material.color()), material.roughness(), toSlang(wo),
-					toSlang(normal), u1, u2, &direction, &f, &pdf, &delta);
+	slangSampleBrdf(typeOf(material), toSlang(material.color()), material.roughness(),
+					material.ior(), toSlang(wo), toSlang(normal), frontFace, u1, u2, &direction, &f,
+					&pdf, &delta);
 	return {toVector(direction), toColor(f), pdf, delta};
 }
 
@@ -135,9 +139,10 @@ struct ShaderLayout
 	static_assert(offsetof(Sphere, m_center) == 0 && offsetof(Sphere, m_radius) == 12);
 	static_assert(offsetof(Sphere, m_material) == 16);
 
-	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 32);
+	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 36);
 	static_assert(offsetof(Material, m_color) == 0 && offsetof(Material, m_type) == 12);
 	static_assert(offsetof(Material, m_emission) == 16 && offsetof(Material, m_roughness) == 28);
+	static_assert(offsetof(Material, m_ior) == 32);
 
 	static_assert(sizeof(PointLight) == sizeof(PointLightData) && sizeof(PointLight) == 32);
 	static_assert(offsetof(PointLight, position) == 0 && offsetof(PointLight, intensity) == 12);

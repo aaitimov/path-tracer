@@ -297,6 +297,46 @@ TEST_CASE("scene file: an area light of the old form says what to write instead"
 				   "a mesh whose material has an \"emission\""));
 }
 
+TEST_CASE("scene file: glass and thin glass, with an index of refraction")
+{
+	LoadedScene loaded = parse(scene(R"("materials": {
+		"a-water": {"type": "glass", "color": [1, 1, 1], "ior": 1.33},
+		"b-plain": {"type": "glass", "color": [1, 1, 1]},
+		"c-pane": {"type": "thin-glass", "color": [1, 1, 1]}},
+		"spheres": [{"center": [0, 0, 0], "radius": 1, "material": "a-water"},
+					{"center": [3, 0, 0], "radius": 1, "material": "b-plain"},
+					{"center": [6, 0, 0], "radius": 1, "material": "c-pane"}])"));
+	const auto &materials = loaded.scene->arrays().materials;
+	REQUIRE(materials.size() == 3); // in the order of their names
+	CHECK(materials[0].type() == Material::Type::Glass);
+	CHECK(materials[0].ior() == doctest::Approx(1.33f));
+	CHECK(materials[1].ior() == 1.5f); // the default
+	CHECK(materials[2].type() == Material::Type::ThinGlass);
+	CHECK(materials[2].ior() == 1.5f);
+
+	const auto material = [](const std::string &body) {
+		return scene(R"("materials": {"m": )" + body + "}");
+	};
+	// Only glass has an IOR, whatever the other type.
+	for (const std::string type : {"diffuse", "mirror"})
+	{
+		const std::string error =
+			errorOf(material(R"({"type": ")" + type + R"(", "color": [1, 1, 1], "ior": 1.3})"));
+		CHECK(mentions(error, "materials.m.ior"));
+	}
+	CHECK(mentions(
+		errorOf(material(R"({"type": "glossy", "color": [1, 1, 1], "roughness": 0.5, "ior": 2})")),
+		"materials.m.ior"));
+	// Out of range: the error says where.
+	const std::string low =
+		errorOf(material(R"({"type": "glass", "color": [1, 1, 1], "ior": 0.5})"));
+	CHECK(mentions(low, "materials.m.ior"));
+	CHECK(mentions(low, "[1, 4]"));
+	CHECK(mentions(errorOf(material(R"({"type": "thin-glass", "color": [1, 1, 1], "ior": 5})")),
+				   "materials.m.ior"));
+	CHECK(mentions(errorOf(material(R"({"type": "glas", "color": [1, 1, 1]})")), "thin-glass"));
+}
+
 TEST_CASE("scene file: a sun has a direction towards it, an irradiance and a colour")
 {
 	LoadedScene loaded = parse(R"({"camera": {"position": [0, 0, -5], "target": [0, 0, 0]},

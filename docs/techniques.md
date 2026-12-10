@@ -73,6 +73,29 @@ below, with code. "PBRT" in the lists means this book.
   Rendering" (1994); Heitz, "Sampling the GGX Distribution of Visible Normals" (JCGT 2018); PBRT,
   the section on microfacet models. For the energy loss: Kulla and Conty, "Revisiting Physically
   Based Shading at Imageworks" (SIGGRAPH course 2017).
+- **Glass (a smooth dielectric).** The `glass` material: at a surface between air and glass,
+  some light reflects and the rest refracts. How much reflects is given by the Fresnel equations
+  for a dielectric (`fresnelDielectric` in `shaders/brdf.slang`, exact, for unpolarised light), and
+  the refracted direction by Snell's law. Going from glass into air past the critical angle (about
+  42 degrees for an IOR of 1.5), nothing can leave and all the light reflects (total internal
+  reflection). The sampler picks reflection with the Fresnel probability F and refraction
+  otherwise; since the weights are F and 1 - F, every sample carries the full colour. Whether the
+  ray enters or leaves the glass comes from the hit (`frontFace`), and a refracted ray starts on
+  the far side of the surface. Light sampling is skipped at glass (it is a delta material), and
+  shadow rays are blocked by it, so caustics, light focused through glass, are found only by
+  bounces that happen to hit the light: they are noisy. Read: PBRT, the sections on specular
+  reflection and transmission and on the dielectric BSDF.
+- **Thin glass (a window pane).** The `thin-glass` material stands for both sides of a pane at
+  once: the bending cancels out, so the light goes straight through, and the light reflected back
+  and forth inside adds up to a reflectance of R + T^2 R / (1 - R^2) for one side's R and T = 1 - R
+  (PBRT, ThinDielectricBxDF). Shadow rays pass through panes (`traverse` in
+  `shaders/scene.slang`), which is how the sun lights the sunlit room: the sun is a point
+  infinitely far away, so no bounce can ever hit it, and a pane that blocks shadow rays would cut
+  it off completely. A shadow ray is dimmed by what each pane lets through, its colour times
+  1 - its reflectance at that angle: on average, what a bounce straight through it gets. As light
+  sampling sees through panes, a bounce that passes straight through one keeps the path's MIS
+  state (where light sampling started, and the pdf of the bounce before), so the two strategies
+  are still weighted as if the pane were not there.
 - **Plastic (a coated diffuse).** The `plastic` material: a coloured diffuse base under a clear
   glossy coat (a billiard ball, a toy). It does not simulate the light bending into the coat,
   scattering off the base and coming out again. The usual shortcut is used instead: the BRDF is

@@ -102,14 +102,14 @@ A plastic Cornell box (`--scene scenes/cornell-plastic.json`): a yellow plastic 
 
 The teapot scene (`scenes/cornell-teapot.json`, 6320 triangles from `scenes/teapot.obj`) is the many-triangle test case: 400x400 at 64 samples per pixel takes about 3 seconds on an M1. Before the BVH (testing every ray against every triangle) the same image took 6 minutes 11 seconds, and the two images are byte-identical. `scripts/make_teapot.py` regenerates the mesh from the Newell patch data.
 
-A room lit by the sun through a window (`--scene scenes/sunlit-room.json -s 256 --denoise`): a desk in front of the window, a patch of sunlight on the floor with the desk's shadow cut out of it, and the rest of the room lit by the sky through the window and by light bouncing off those patches. `scripts/make_sunlit_room.py` generates the room.
+A room lit by the sun through a window with a pane of glass (`--scene scenes/sunlit-room.json -s 256 --denoise`): a desk in front of the window, a patch of sunlight on the floor with the desk's shadow cut out of it, and the rest of the room lit by the sky through the window and by light bouncing off those patches. `scripts/make_sunlit_room.py` generates the room.
 
 ![Sunlit room, 256 samples per pixel, denoised](docs/images/sunlit-room.png)
 
 ## Current state
 
 - Triangle meshes and analytic spheres, in one bounding volume hierarchy over the whole scene (built with the surface area heuristic)
-- Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness) and plastic (diffuse base under a glossy coat) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
+- Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness), plastic (diffuse base under a glossy coat), glass (refraction with exact Fresnel) and thin glass (a window pane that shadow rays pass through) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
 - Next-event estimation combined with BRDF sampling by multiple importance sampling (power heuristic)
 - Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; the Cornell box scenes and the teapot are files in `scenes/` (image size is a command-line option)
 - Quasi-Monte Carlo sampling: each pixel's samples come from an Owen-scrambled Sobol sequence, so they spread evenly instead of clumping
