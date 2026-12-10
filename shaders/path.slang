@@ -125,7 +125,7 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 		}
 	}
 
-	path.specularReflection = material.type == kMirror;
+	path.specularReflection = material.type == kMirror || material.type == kGlass;
 
 	// Light sampling
 	if (!path.specularReflection && numberOfLights(lights) > 0u)
@@ -151,10 +151,11 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 		}
 	}
 
-	// BRDF sampling. A delta lobe has one possible direction and uses no random numbers.
+	// BRDF sampling. The mirror has one possible direction and uses no random numbers;
+	// glass uses one to choose between reflecting and refracting.
 	float u1 = 0.0f;
 	float u2 = 0.0f;
-	if (!path.specularReflection)
+	if (material.type != kMirror)
 	{
 		setDimension(rng, bounceDimension(path.depth, 4u));
 		const float2 u = nextFloat2(rng);
