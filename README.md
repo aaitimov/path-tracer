@@ -112,7 +112,7 @@ A room lit by the sun through a window with a pane of glass (`--scene scenes/sun
 
 ![Sunlit room, 256 samples per pixel, denoised](docs/images/sunlit-room.png)
 
-The same room at three times of day: noon (`sunlit-room.json`), morning (`sunlit-room-morning.json`, a low sun from the side) and sunset (`sunlit-room-sunset.json`, an orange sun near the horizon, lighting only a strip of the desk). Only the sun and the sky differ.
+The same room at three times of day: noon (`sunlit-room.json`), morning (`sunlit-room-morning.json`, a low sun from the side) and sunset (`sunlit-room-sunset.json`, an orange sun as low as the morning one but from the other side, lighting only a strip of the desk). Only the sun and the sky differ.
 
 ![The sunlit room at noon, in the morning and at sunset, 256 samples per pixel, denoised](docs/images/sunlit-room-times.png)
 
