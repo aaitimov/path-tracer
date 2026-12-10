@@ -492,8 +492,9 @@ TEST_CASE("scene file: a missing file is an error that names the path")
 
 TEST_CASE("scene file: the shipped scenes load")
 {
-	for (const char *name : {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot",
-							 "cornell-glossy", "cornell-plastic", "sunlit-room"})
+	for (const char *name :
+		 {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot", "cornell-glossy",
+		  "cornell-plastic", "sunlit-room", "sunlit-room-morning", "sunlit-room-sunset"})
 	{
 		CAPTURE(name);
 		LoadedScene loaded = loadSceneFile(std::string(PT_SCENES_DIR) + "/" + name + ".json");
