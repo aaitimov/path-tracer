@@ -52,19 +52,19 @@ below, with code. "PBRT" in the lists means this book.
 
 - **Lambertian diffuse.** Light scatters equally in all directions; BRDF = colour / pi. Sampled
   with a cosine-weighted hemisphere distribution, which matches the cosine in the rendering
-  equation so those two cancel. `cosineWeightedHemisphere` in `shaders/brdf.slang`.
+  equation so those two cancel. `cosineWeightedHemisphere` in `shaders/bsdf.slang`.
   Read: PBRT, the chapters on reflection models and on sampling (Malley's method for cosine
   sampling).
 - **Perfect mirror.** A *delta* BRDF: only the mirror direction carries light, so it cannot be
-  sampled from a light and has no pdf in the usual sense. `sampleBrdf` in
-  `shaders/brdf.slang`. Read: PBRT, the section on specular reflection.
+  sampled from a light and has no pdf in the usual sense. `sampleBsdf` in
+  `shaders/bsdf.slang`. Read: PBRT, the section on specular reflection.
 - **Microfacet BRDF with GGX.** A rough surface is modelled as many tiny mirror facets. Three
   pieces: the facet normal distribution **D** (GGX, also called Trowbridge-Reitz), the shadowing
   and masking term **G** (Smith), and the **Fresnel** term **F** (Schlick's approximation) for how
   reflectance changes with angle. Roughness controls the blur (the width alpha of D is roughness
   squared). The `glossy` material is a metal: `color` is F at normal incidence. Directions are
   sampled from the distribution of *visible* normals, so the weight of a sample is F * G1(wi),
-  never above 1 (no fireflies at grazing angles). `shaders/brdf.slang`. One known limit: this models
+  never above 1 (no fireflies at grazing angles). `shaders/bsdf.slang`. One known limit: this models
   light bouncing once on a facet, so a very rough surface loses some energy (31% at the roughest
   setting; the exact value 1 - ln 2 is checked in a test), where a real one would scatter it
   between facets. Read: Walter, Marschner, Li, Torrance, "Microfacet Models for Refraction through
@@ -75,7 +75,7 @@ below, with code. "PBRT" in the lists means this book.
   Based Shading at Imageworks" (SIGGRAPH course 2017).
 - **Glass (a smooth dielectric).** The `glass` material: at a surface between air and glass,
   some light reflects and the rest refracts. How much reflects is given by the Fresnel equations
-  for a dielectric (`fresnelDielectric` in `shaders/brdf.slang`, exact, for unpolarised light), and
+  for a dielectric (`fresnelDielectric` in `shaders/bsdf.slang`, exact, for unpolarised light), and
   the refracted direction by Snell's law. Going from glass into air past the critical angle (about
   42 degrees for an IOR of 1.5), nothing can leave and all the light reflects (total internal
   reflection). The sampler picks reflection with the Fresnel probability F and refraction
@@ -105,24 +105,25 @@ below, with code. "PBRT" in the lists means this book.
   and the BRDF is symmetric. The sampler picks one lobe at random (the glossy one with the
   Fresnel share, kept between 25% and 75%) and the pdf is the mix of both. The approximation
   ignores light that bounces between the coat and the base more than once and the colour
-  change from the coat's refraction. `shaders/brdf.slang`. Read: Burley, "Physically Based Shading at
+  change from the coat's refraction. `shaders/bsdf.slang`. Read: Burley, "Physically Based Shading at
   Disney" (SIGGRAPH course 2012); PBRT, the Fresnel section and the layered BSDF section;
   Weidlich and Wilkie, "Arbitrarily Layered Micro-Facet Surfaces" (GRAPHITE 2007) for the
   physically based version.
 - **Why not Phong.** The renderer's very first materials were Phong-style (a diffuse plus specular
   blend). The plain Phong model is not physically based: it is not energy conserving and
   not reciprocal in general (modified variants fix some of this). Microfacet models are built on
-  physical reasoning and avoid these problems. BSDF (BRDF plus transmission, for glass) is a later
-  topic. Read: PBRT, the chapter on reflection models.
+  physical reasoning and avoid these problems. Read: PBRT, the chapter on reflection models.
+- **BRDF and BSDF.** A BRDF (bidirectional reflectance distribution function) says how much light
+  a surface reflects from each incoming direction into each outgoing one. Diffuse, mirror, glossy
+  and plastic only reflect, so theirs are BRDFs. Glass also lets light through, which a BTDF
+  (transmittance) describes; the two together are the BSDF (scattering). The code's interface is
+  the general one: `sampleBsdf`, `evalBsdf` and `pdfBsdf` in `shaders/bsdf.slang`.
 
 ## Planned: more materials (issue #6)
 
-- **Glass and other dielectrics.** A *transmissive* material: light bends at the surface (Snell's
-  law), and the Fresnel equations decide how much reflects and how much passes through. Needs a
-  BSDF with a transmission lobe, a way to know when a ray is inside the object, and care with the
-  shading normal. Rough glass uses the microfacet model with refraction. Read: PBRT, the sections
-  on specular reflection and transmission, and on the Fresnel equations; Walter et al. 2007 (the
-  GGX paper listed above covers rough refraction).
+- **Rough glass.** Frosted glass: the smooth glass above with a microfacet surface, so refraction
+  is blurred like a glossy reflection. Read: Walter et al. 2007 (the GGX paper listed above covers
+  rough refraction).
 - **Multiple scattering for rough metals.** Gets back the energy that single-scattering GGX loses
   (up to 31% at the roughest setting). Read: Heitz, Hanika, d'Eon, Dachsbacher, "Multiple-Scattering
   Microfacet BSDFs with the Smith Model" (SIGGRAPH 2016); Kulla and Conty (above) for a cheaper
@@ -183,7 +184,7 @@ below, with code. "PBRT" in the lists means this book.
 - **Quasi-Monte Carlo sampling.** The random numbers of a pixel's samples are not independent but
   spread evenly: sample n of a pixel takes point n of a Sobol sequence, so the first 2^k samples
   put one value in each of 2^k equal intervals of every dimension, and the 2D draws (the point in
-  the pixel, the point on a light, the BRDF direction) one in each of 2^k equal boxes of the square.
+  the pixel, the point on a light, the BSDF direction) one in each of 2^k equal boxes of the square.
   Each kind of draw has a fixed dimension (`bounceDimension` in `shaders/path.slang`). Dimensions
   come in pairs, each pair its own 2D Sobol sequence with its own random order of the samples
   ("padding"), and every pair is Owen-scrambled with seeds from the pixel, so that pixels and pairs

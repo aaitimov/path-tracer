@@ -1,8 +1,8 @@
-// How surfaces reflect light, per material type, written once in Slang for CPU and GPU. The
-// C++ entry points are in shaders/cpu.slang (src/shaders.cpp wraps them). The interface and its
-// conventions are documented in src/brdf.h: wo and wi are unit vectors away from the surface, and
-// `normal` is the unit normal on the side the ray arrived from.
-module brdf;
+// How surfaces scatter light (reflect it, or for glass let it through), per material type, written
+// once in Slang for CPU and GPU. The C++ entry points are in shaders/cpu.slang (src/shaders.cpp
+// wraps them). The interface and its conventions are documented in src/bsdf.h: wo and wi are unit
+// vectors away from the surface, and `normal` is the unit normal on the side the ray arrived from.
+module bsdf;
 
 // Must match Material::Type in src/material.h (checked in src/shaders.cpp).
 public static const uint kDiffuse = 0u;
@@ -234,8 +234,9 @@ float pdfPlastic(float roughness, float3 wi, float3 wo, float3 normal)
     return choice * pdfGlossy(ggxAlpha(roughness), wi, wo, normal) + (1.0f - choice) * cosI / kPi;
 }
 
-// Picks a lobe at random and samples a direction from it. The caller evaluates the BRDF and the pdf
-// of the sum of both lobes there, so the estimate stays unbiased whichever lobe was picked.
+// Picks a lobe at random and samples a direction from it. The caller (sampleBsdf) evaluates the
+// BRDF and the pdf of the sum of both lobes there (evalBsdf, pdfBsdf), so the estimate stays
+// unbiased whichever lobe was picked.
 float3 samplePlasticDirection(float roughness, float3 wo, float3 normal, float u1, float u2)
 {
     const float choice = plasticGlossyChoice(dot(wo, normal));
@@ -246,7 +247,7 @@ float3 samplePlasticDirection(float roughness, float3 wo, float3 normal, float u
 
 // ---- The interface, by material type
 
-public float3 evalBrdf(uint type, float3 color, float roughness, float3 wi, float3 wo,
+public float3 evalBsdf(uint type, float3 color, float roughness, float3 wi, float3 wo,
                        float3 normal)
 {
     if (type == kDiffuse)
@@ -258,7 +259,7 @@ public float3 evalBrdf(uint type, float3 color, float roughness, float3 wi, floa
     return float3(0.0f); // a mirror: a delta lobe
 }
 
-public float pdfBrdf(uint type, float roughness, float3 wi, float3 wo, float3 normal)
+public float pdfBsdf(uint type, float roughness, float3 wi, float3 wo, float3 normal)
 {
     if (type == kDiffuse)
         return pdfDiffuse(wi, normal);
@@ -269,14 +270,14 @@ public float pdfBrdf(uint type, float roughness, float3 wi, float3 wo, float3 no
     return 0.0f;
 }
 
-public void sampleBrdf(uint type, float3 color, float roughness, float ior, float3 wo,
+public void sampleBsdf(uint type, float3 color, float roughness, float ior, float3 wo,
                        float3 normal, bool frontFace, float u1, float u2, out float3 direction,
                        out float3 f, out float pdf, out bool isDelta)
 {
     isDelta = false;
     if (type == kMirror)
     {
-        // The BRDF of a delta lobe is colour / |cos| so that f * |cos| / pdf is the colour; the
+        // The BSDF of a delta lobe is colour / |cos| so that f * |cos| / pdf is the colour; the
         // cosine is clamped so a grazing hit cannot give an infinite value (its |cos| factor then
         // drives the weight to zero instead of NaN).
         direction = normalize(reflect(-wo, normal));
@@ -324,7 +325,7 @@ public void sampleBrdf(uint type, float3 color, float roughness, float ior, floa
 
     direction = type == kGlossy ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal, u1, u2)
                                 : samplePlasticDirection(roughness, wo, normal, u1, u2);
-    pdf = pdfBrdf(type, roughness, direction, wo, normal);
+    pdf = pdfBsdf(type, roughness, direction, wo, normal);
     if (!(pdf > 0.0f))
     {
         // A reflection that ends up below the surface carries no light: weight 0 (and a pdf of 1
@@ -333,5 +334,5 @@ public void sampleBrdf(uint type, float3 color, float roughness, float ior, floa
         pdf = 1.0f;
         return;
     }
-    f = evalBrdf(type, color, roughness, direction, wo, normal);
+    f = evalBsdf(type, color, roughness, direction, wo, normal);
 }

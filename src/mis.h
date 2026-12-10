@@ -1,7 +1,7 @@
 #pragma once
 
 /* Multiple importance sampling (see docs/techniques.md). A direction can be found by two
- * strategies, sampling a light and sampling the surface's BRDF, and the contributions of both are
+ * strategies, sampling a light and sampling the surface's BSDF, and the contributions of both are
  * added after being weighted so that the weights of all strategies that could have produced a
  * direction sum to 1.
  *

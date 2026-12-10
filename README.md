@@ -116,7 +116,7 @@ A room lit by the sun through a window with a pane of glass (`--scene scenes/sun
 
 - Triangle meshes and analytic spheres, in one bounding volume hierarchy over the whole scene (built with the surface area heuristic)
 - Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness), plastic (diffuse base under a glossy coat), glass (refraction with exact Fresnel; `scenes/cornell-glass.json`) and thin glass (a window pane that shadow rays pass through) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
-- Next-event estimation combined with BRDF sampling by multiple importance sampling (power heuristic)
+- Next-event estimation combined with BSDF sampling by multiple importance sampling (power heuristic)
 - Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; the Cornell box scenes and the teapot are files in `scenes/` (image size is a command-line option)
 - Quasi-Monte Carlo sampling: each pixel's samples come from an Owen-scrambled Sobol sequence, so they spread evenly instead of clumping
 - One renderer for CPU and GPU, written in Slang: both programs render on the GPU with Metal on macOS (`--cpu` opts out), on the CPU elsewhere

@@ -43,14 +43,14 @@ here) comes out mirrored unless one axis is negated.
   ceiling is wound counter-clockwise seen from below. A light wound the other way is dark.
 - Spheres: a ray that starts inside hits the inner surface.
 
-## Directions in the BRDF code
+## Directions in the BSDF code
 
-(`src/brdf.h`, implemented in `shaders/brdf.slang`) All directions are unit vectors **pointing away from the surface**:
+(`src/bsdf.h`, implemented in `shaders/bsdf.slang`) All directions are unit vectors **pointing away from the surface**:
 
 - `wo` is the direction towards where the ray came from (minus the ray direction), `wi` the
   direction towards where the light comes from.
 - `normal` is on the side the ray arrived from, so `dot(wo, normal) > 0`.
-- A BRDF value is per unit solid angle; the pdfs are per unit solid angle too. The weight a path
+- A BSDF value is per unit solid angle; the pdfs are per unit solid angle too. The weight a path
   tracer needs is `f * |cos| / pdf`, with `cos` the angle between `wi` and the normal.
 
 ## Compared with other systems

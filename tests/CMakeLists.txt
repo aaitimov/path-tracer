@@ -2,7 +2,7 @@ include(doctest)
 
 add_executable(unit_tests
   main.cpp
-  brdf_test.cpp
+  bsdf_test.cpp
   bvh_test.cpp
   camera_test.cpp
   image_test.cpp

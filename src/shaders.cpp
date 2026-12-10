@@ -3,7 +3,7 @@
 // can be included in one file only, so every wrapper is here.
 #include <cstddef>
 #include <cstring>
-#include "brdf.h"
+#include "bsdf.h"
 #include "random.h"
 #include "sample.h"
 #include "shaders.h"
@@ -56,28 +56,28 @@ bool isDelta(const Material &material)
 		   material.type() == Material::Type::ThinGlass;
 }
 
-BrdfSample sampleBrdf(const Material &material, const Vec3f &wo, const Normal3f &normal, float u1,
+BsdfSample sampleBsdf(const Material &material, const Vec3f &wo, const Normal3f &normal, float u1,
 					  float u2, bool frontFace)
 {
 	Float3 direction;
 	Float3 f;
 	float pdf = 0.f;
 	bool delta = false;
-	slangSampleBrdf(typeOf(material), toSlang(material.color()), material.roughness(),
+	slangSampleBsdf(typeOf(material), toSlang(material.color()), material.roughness(),
 					material.ior(), toSlang(wo), toSlang(normal), frontFace, u1, u2, &direction, &f,
 					&pdf, &delta);
 	return {toVector(direction), toColor(f), pdf, delta};
 }
 
-Color evalBrdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal)
+Color evalBsdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal)
 {
-	return toColor(slangEvalBrdf(typeOf(material), toSlang(material.color()), material.roughness(),
+	return toColor(slangEvalBsdf(typeOf(material), toSlang(material.color()), material.roughness(),
 								 toSlang(wi), toSlang(wo), toSlang(normal)));
 }
 
-float pdfBrdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal)
+float pdfBsdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal)
 {
-	return slangPdfBrdf(typeOf(material), material.roughness(), toSlang(wi), toSlang(wo),
+	return slangPdfBsdf(typeOf(material), material.roughness(), toSlang(wi), toSlang(wo),
 						toSlang(normal));
 }
 
