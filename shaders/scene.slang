@@ -315,8 +315,9 @@ public SurfaceHit sphereHit(SphereData sphere, float3 origin, float3 direction, 
 	hit.t = t;
 	hit.material = sphere.material;
 	const float3 normal = (origin + direction * t - sphere.center) / sphere.radius;
-	// Face the incoming ray, as the triangles do (matters for rays that start inside).
-	hit.normal = dot(normal, direction) > 0.0f ? -normal : normal;
+	// "frontFace: the ray arrives from outside. The normal faces the incoming ray, as for triangles.
+	hit.frontFace = dot(normal, direction) < 0.0f;
+	hit.normal = hit.frontFace ? normal : -normal;
 	return hit;
 }
 
