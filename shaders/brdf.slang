@@ -9,6 +9,7 @@ public static const uint kDiffuse = 0u;
 public static const uint kMirror = 1u;
 public static const uint kGlossy = 2u;
 public static const uint kPlastic = 3u;
+public static const uint kGlass = 4u;
 
 public static const float kPi = 3.14159265358979323846f;
 static const float kBelowOne = 0.99999994f; // the largest float below 1

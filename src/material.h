@@ -20,7 +20,8 @@ public:
 		Diffuse,
 		Mirror,
 		Glossy,
-		Plastic
+		Plastic,
+		Glass
 	};
 
 private:
@@ -30,8 +31,9 @@ private:
 	Type m_type;
 	Color m_emission; // black unless set with emitting()
 	float m_roughness;
+	float m_ior;
 
-	Material(Type type, const Color &color, float roughness);
+	Material(Type type, const Color &color, float roughness, float ior);
 
 public:
 	/* A perfectly diffuse (Lambertian) surface. `albedo` is the share of the light it reflects,
@@ -55,6 +57,8 @@ public:
 	 * the coat, in (0, 1], as for glossy(). Throws std::invalid_argument otherwise. */
 	static Material plastic(const Color &albedo, float roughness);
 
+	static Material glass(const Color &reflectance, float ior);
+
 	/* The same material, also giving off light of this colour and strength from the side the
 	 * surface's normal faces. A mesh with such a material is an area light. */
 	Material emitting(const Color &emission) const;
@@ -66,6 +70,8 @@ public:
 
 	/* 0 for a type without a roughness. */
 	float roughness() const;
+
+	float ior() const;
 
 	const Color &color() const;
 };

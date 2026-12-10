@@ -1,19 +1,19 @@
 #include "material.h"
 #include <stdexcept>
 
-Material::Material(Type type, const Color &color, float roughness)
-	: m_color(color), m_type(type), m_roughness(roughness)
+Material::Material(Type type, const Color &color, float roughness, float ior)
+	: m_color(color), m_type(type), m_roughness(roughness), m_ior(ior)
 {
 }
 
 Material Material::diffuse(const Color &albedo)
 {
-	return Material(Type::Diffuse, albedo, 0.f);
+	return Material(Type::Diffuse, albedo, 0.f, 1.f);
 }
 
 Material Material::mirror(const Color &reflectance)
 {
-	return Material(Type::Mirror, reflectance, 0.f);
+	return Material(Type::Mirror, reflectance, 0.f, 1.f);
 }
 
 Material Material::glossy(const Color &reflectance, float roughness)
@@ -23,7 +23,7 @@ Material Material::glossy(const Color &reflectance, float roughness)
 	{
 		throw std::invalid_argument("Roughness must be in (0, 1]; use a mirror for none");
 	}
-	return Material(Type::Glossy, reflectance, roughness);
+	return Material(Type::Glossy, reflectance, roughness, 1.f);
 }
 
 Material Material::plastic(const Color &albedo, float roughness)
@@ -32,7 +32,16 @@ Material Material::plastic(const Color &albedo, float roughness)
 	{
 		throw std::invalid_argument("Roughness must be in (0, 1]");
 	}
-	return Material(Type::Plastic, albedo, roughness);
+	return Material(Type::Plastic, albedo, roughness, 1.f);
+}
+
+Material Material::glass(const Color &reflectance, float ior)
+{
+	if (!(ior >= 1.f && ior <= 4.f))
+	{
+		throw std::invalid_argument("Roughness must be in [1, 4]");
+	}
+	return Material(Type::Glass, reflectance, 0.f, ior);
 }
 
 Material Material::emitting(const Color &emission) const
@@ -55,6 +64,11 @@ Material::Type Material::type() const
 float Material::roughness() const
 {
 	return m_roughness;
+}
+
+float Material::ior() const
+{
+	return m_ior;
 }
 
 const Color &Material::color() const

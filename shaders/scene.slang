@@ -50,6 +50,7 @@ __extern_cpp public struct MaterialData
 	public uint type;		// see shaders/brdf.slang
 	public float3 emission; // black unless the material emits
 	public float roughness;
+	public float ior;
 }
 
 // The nodes are in depth-first order: an inner node is followed by its left child's subtree, then
