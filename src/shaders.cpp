@@ -138,6 +138,7 @@ struct ShaderLayout
 	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 36);
 	static_assert(offsetof(Material, m_color) == 0 && offsetof(Material, m_type) == 12);
 	static_assert(offsetof(Material, m_emission) == 16 && offsetof(Material, m_roughness) == 28);
+	static_assert(offsetof(Material, m_ior) == 32);
 
 	static_assert(sizeof(PointLight) == sizeof(PointLightData) && sizeof(PointLight) == 32);
 	static_assert(offsetof(PointLight, position) == 0 && offsetof(PointLight, intensity) == 12);
