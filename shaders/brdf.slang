@@ -85,6 +85,38 @@ float smithG1(float cosV, float alpha)
     return 2.0f * cosV / (cosV + sqrt(a2 + (1.0f - a2) * cosV * cosV));
 }
 
+// Exact unpolarized dielectric Fresnel reflectance for cosine on incidence side `cosThetaI`,
+// entering IOR `etaI`, and transmitted IOR `etaT`.
+float fresnelDielectric(float cosThetaI, float etaI, float etaT)
+{
+	cosThetaI = clamp(cosThetaI, -1.0f, 1.0f);
+
+	// If entering from the back side, swap IORs and make cosThetaI positive
+	if (cosThetaI < 0.0f)
+	{
+		float tmp = etaI;
+		etaI = etaT;
+		etaT = tmp;
+		cosThetaI = -cosThetaI;
+	}
+
+	float sinThetaI = sqrt(max(0.0f, 1.0f - cosThetaI * cosThetaI));
+	float sinThetaT = (etaI / etaT) * sinThetaI;
+
+	// Total internal reflection
+	if (sinThetaT >= 1.0f)
+		return 1.0f;
+
+	float cosThetaT = sqrt(max(0.0f, 1.0f - sinThetaT * sinThetaT));
+
+	float rParl = ((etaT * cosThetaI) - (etaI * cosThetaT)) /
+                  ((etaT * cosThetaI) + (etaI * cosThetaT));
+	float rPerp = ((etaI * cosThetaI) - (etaT * cosThetaT)) /
+                  ((etaI * cosThetaI) + (etaT * cosThetaT));
+
+	return 0.5f * (rParl * rParl + rPerp * rPerp);
+}
+
 // Fresnel reflectance, Schlick's approximation: `f0` at normal incidence, rising to 1 at grazing.
 float3 schlickFresnel(float3 f0, float cosTheta)
 {
@@ -262,16 +294,8 @@ public void sampleBrdf(uint type, float3 color, float roughness, float ior, floa
 		float n2 = frontFace ? ior : 1.f;
 		float cosThetaI = dot(wo, normal);
 		float eta = n1 / n2;
-		float sin2ThetaT = eta * eta * max(0.f, 1.f - cosThetaI * cosThetaI);
 
-		float reflectProb;
-		if (sin2ThetaT > 1.f) {
-			reflectProb = 1.f;
-		} else {
-			float r0 = (n1 - n2) / (n1 + n2);
-			float f0Scalar = r0 * r0;
-            reflectProb = schlickFresnel(float3(f0Scalar), cosThetaI).x;
-        }
+        float reflectProb = fresnelDielectric(cosThetaI, n1, n2);
 
 		if (u1 < reflectProb) {
             // mirror reflection

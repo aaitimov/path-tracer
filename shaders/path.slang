@@ -168,7 +168,9 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	float3 direction;
 	sampleBrdf(material.type, material.color, material.roughness, material.ior, wo, normal, hit.frontFace, u1, u2, direction, f,
 			   pdf, isDelta);
-	path.origin = point;
+
+	float signSide = (dot(direction, hit.normal) < 0.0f) ? -1.0f : 1.0f;
+	path.origin = path.origin + path.direction * hit.t + hit.normal * (signSide * kSurfaceOffset);
 	path.direction = direction;
 	path.previousBrdfPdf = pdf;
 	path.throughput = path.throughput * f * abs(dot(normal, direction)) / pdf;
