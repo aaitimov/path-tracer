@@ -1,5 +1,7 @@
 #include "scene_file.h"
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -92,6 +94,94 @@ Color readColor(const json &value, const std::string &where)
 	return Color(v.x, v.y, v.z);
 }
 
+/* A member of an object, with its place in the file for error messages ("...: lights[0].color").
+ * The key is written once, so the two cannot disagree. */
+struct Field
+{
+	const json &value;
+	std::string where;
+};
+
+Field field(const json &object, const char *key, const std::string &where)
+{
+	return {member(object, key, where), where + "." + key};
+}
+
+// A Field refers into the object, so the object must outlive it: not a temporary.
+Field field(json &&object, const char *key, const std::string &where) = delete;
+
+float readNumber(const Field &f)
+{
+	return readNumber(f.value, f.where);
+}
+
+Vec3f readVec3(const Field &f)
+{
+	return readVec3(f.value, f.where);
+}
+
+Color readColor(const Field &f)
+{
+	return readColor(f.value, f.where);
+}
+
+/* An optional member: `fallback` if the object does not have it. */
+float readNumberOr(const json &object, const char *key, const std::string &where, float fallback)
+{
+	return object.contains(key) ? readNumber(field(object, key, where)) : fallback;
+}
+
+Color readColorOr(const json &object, const char *key, const std::string &where,
+				  const Color &fallback)
+{
+	return object.contains(key) ? readColor(field(object, key, where)) : fallback;
+}
+
+/* A name from a fixed list (a material or light type), as `T`. The error for any other name lists
+ * the names there are. */
+template <typename T> struct Named
+{
+	const char *name;
+	T value;
+};
+
+template <typename T, std::size_t N>
+T readName(const Field &f, const std::array<Named<T>, N> &names, const char *what)
+{
+	const auto list = [&] {
+		std::string result;
+		for (std::size_t i = 0; i < N; ++i)
+		{
+			result += std::string(i == 0	   ? ""
+								  : i + 1 == N ? " or "
+											   : ", ") +
+					  "\"" + names[i].name + "\"";
+		}
+		return result;
+	};
+	if (!f.value.is_string())
+	{
+		fail(f.where, "expected " + list());
+	}
+	const std::string name = f.value.get<std::string>();
+	for (const Named<T> &named : names)
+	{
+		if (name == named.name)
+		{
+			return named.value;
+		}
+	}
+	fail(f.where, std::string("unknown ") + what + " \"" + name + "\" (use " + list() + ")");
+}
+
+using Type = Material::Type;
+constexpr std::array<Named<Type>, 6> kMaterialTypes{{{"diffuse", Type::Diffuse},
+													 {"mirror", Type::Mirror},
+													 {"glossy", Type::Glossy},
+													 {"plastic", Type::Plastic},
+													 {"glass", Type::Glass},
+													 {"thin-glass", Type::ThinGlass}}};
+
 /* Material names in the file, mapped to ids in the scene's material table. */
 using MaterialTable = std::map<std::string, MaterialId>;
 
@@ -100,55 +190,52 @@ constexpr float kGlassIor = 1.5f;
 
 Material readSurface(const json &value, const std::string &where)
 {
-	const json &typeValue = member(value, "type", where);
-	if (!typeValue.is_string())
+	const Type type = readName(field(value, "type", where), kMaterialTypes, "material type");
+	const Color color = readColor(field(value, "color", where));
+	const bool hasRoughness = type == Type::Glossy || type == Type::Plastic;
+	const bool hasIor = type == Type::Glass || type == Type::ThinGlass;
+	if (value.contains("roughness") && !hasRoughness)
 	{
-		fail(where + ".type", "expected a string");
+		fail(where + ".roughness", "only a glossy or plastic material has a roughness");
 	}
-	const Color color = readColor(member(value, "color", where), where + ".color");
-	const std::string type = typeValue.get<std::string>();
-	const bool opaque =
-		type == "diffuse" || type == "mirror" || type == "glossy" || type == "plastic";
-	if (value.contains("ior") && opaque)
+	if (value.contains("ior") && !hasIor)
 	{
 		fail(where + ".ior", "only glass has an index of refraction");
 	}
-	if (type == "glossy" || type == "plastic")
+	float roughness = 0.f;
+	if (hasRoughness)
 	{
-		const float roughness = readNumber(member(value, "roughness", where), where + ".roughness");
+		roughness = readNumber(field(value, "roughness", where));
 		if (!(roughness > 0.f && roughness <= 1.f))
 		{
 			fail(where + ".roughness", "must be in (0, 1]; use a mirror for none");
 		}
-		return type == "glossy" ? Material::glossy(color, roughness)
-								: Material::plastic(color, roughness);
 	}
-	if (value.contains("roughness"))
+	float ior = kGlassIor;
+	if (hasIor)
 	{
-		fail(where + ".roughness", "only a glossy or plastic material has a roughness");
-	}
-	if (type == "diffuse")
-	{
-		return Material::diffuse(color);
-	}
-	if (type == "mirror")
-	{
-		return Material::mirror(color);
-	}
-	if (type == "glass" || type == "thin-glass")
-	{
-		const float ior =
-			value.contains("ior") ? readNumber(value["ior"], where + ".ior") : kGlassIor;
+		ior = readNumberOr(value, "ior", where, kGlassIor);
 		if (!(ior >= 1.f && ior <= 4.f))
 		{
 			fail(where + ".ior", "must be in [1, 4]");
 		}
-		return type == "glass" ? Material::glass(color, ior) : Material::thinGlass(color, ior);
 	}
-	fail(
-		where + ".type",
-		"unknown material type \"" + type +
-			"\" (use \"diffuse\", \"mirror\", \"glossy\", \"plastic\", \"glass\" or \"thin-glass\")");
+	switch (type)
+	{
+	case Type::Diffuse:
+		return Material::diffuse(color);
+	case Type::Mirror:
+		return Material::mirror(color);
+	case Type::Glossy:
+		return Material::glossy(color, roughness);
+	case Type::Plastic:
+		return Material::plastic(color, roughness);
+	case Type::Glass:
+		return Material::glass(color, ior);
+	case Type::ThinGlass:
+		return Material::thinGlass(color, ior);
+	}
+	fail(where + ".type", "unhandled material type"); // not reached: the switch covers them all
 }
 
 /* A surface, and the light it gives off if any. */
@@ -161,7 +248,7 @@ Material readMaterial(const json &value, const std::string &where)
 	{
 		return surface;
 	}
-	return surface.emitting(readColor(value["emission"], where + ".emission"));
+	return surface.emitting(readColor(field(value, "emission", where)));
 }
 
 MaterialId lookUpMaterial(const json &name, const MaterialTable &materials,
@@ -179,15 +266,20 @@ MaterialId lookUpMaterial(const json &name, const MaterialTable &materials,
 	return it->second;
 }
 
-/* A uniform scale, or one factor per axis. */
-Vec3f readScale(const json &value, const std::string &where)
+MaterialId lookUpMaterial(const Field &f, const MaterialTable &materials)
 {
-	if (value.is_number())
+	return lookUpMaterial(f.value, materials, f.where);
+}
+
+/* A uniform scale, or one factor per axis. */
+Vec3f readScale(const Field &f)
+{
+	if (f.value.is_number())
 	{
-		const float s = readNumber(value, where);
+		const float s = readNumber(f);
 		return Vec3f(s, s, s);
 	}
-	return readVec3(value, where);
+	return readVec3(f);
 }
 
 /*
@@ -205,7 +297,7 @@ std::vector<Triangle> readMesh(const json &value, const MaterialTable &materials
 	std::optional<MaterialId> defaultMaterial;
 	if (value.contains("material"))
 	{
-		defaultMaterial = lookUpMaterial(value["material"], materials, where + ".material");
+		defaultMaterial = lookUpMaterial(field(value, "material", where), materials);
 	}
 	std::map<std::string, MaterialId> objMaterials; // OBJ material name to scene material
 	if (value.contains("materials"))
@@ -222,11 +314,10 @@ std::vector<Triangle> readMesh(const json &value, const MaterialTable &materials
 															where + ".materials." + item.key()));
 		}
 	}
-	const Vec3f scale = value.contains("scale") ? readScale(value["scale"], where + ".scale")
-												: Vec3f(1.f, 1.f, 1.f);
-	const Vec3f translate = value.contains("translate")
-								? readVec3(value["translate"], where + ".translate")
-								: Vec3f(0.f, 0.f, 0.f);
+	const Vec3f scale =
+		value.contains("scale") ? readScale(field(value, "scale", where)) : Vec3f(1.f, 1.f, 1.f);
+	const Vec3f translate = value.contains("translate") ? readVec3(field(value, "translate", where))
+														: Vec3f(0.f, 0.f, 0.f);
 	const auto transform = [&](const Point3f &p) { return p * scale + translate; };
 
 	if (value.contains("obj") == value.contains("triangles"))
@@ -297,7 +388,7 @@ std::vector<Triangle> readMesh(const json &value, const MaterialTable &materials
 		const MaterialId material =
 			defaultMaterial.has_value()
 				? *defaultMaterial
-				: lookUpMaterial(member(value, "material", where), materials, where + ".material");
+				: lookUpMaterial(field(value, "material", where), materials);
 		const json &triangles = value["triangles"];
 		if (!triangles.is_array())
 		{
@@ -328,15 +419,15 @@ void readCamera(const json &value, CameraSettings &camera, const std::string &wh
 {
 	requireObject(value, where);
 	checkKeys(value, {"position", "target", "up", "fov"}, where);
-	camera.position = readVec3(member(value, "position", where), where + ".position");
-	camera.target = readVec3(member(value, "target", where), where + ".target");
+	camera.position = readVec3(field(value, "position", where));
+	camera.target = readVec3(field(value, "target", where));
 	if (value.contains("up"))
 	{
-		camera.up = readVec3(value["up"], where + ".up");
+		camera.up = readVec3(field(value, "up", where));
 	}
 	if (value.contains("fov"))
 	{
-		camera.fov = readNumber(value["fov"], where + ".fov");
+		camera.fov = readNumber(field(value, "fov", where));
 	}
 	if (!(camera.fov > 0.f && camera.fov < 180.f))
 	{
@@ -347,32 +438,34 @@ void readCamera(const json &value, CameraSettings &camera, const std::string &wh
 }
 
 /* Lights without a surface. An area light is a mesh whose material has an "emission". */
+enum class LightType : std::uint8_t
+{
+	Point,
+	Sun
+};
+
+constexpr std::array<Named<LightType>, 2> kLightTypes{
+	{{"point", LightType::Point}, {"sun", LightType::Sun}}};
+
 void readLight(const json &value, Scene &scene, const std::string &where)
 {
 	requireObject(value, where);
-	const json &typeValue = member(value, "type", where);
-	if (!typeValue.is_string())
+	const Field typeField = field(value, "type", where);
+	if (typeField.value == "area")
 	{
-		fail(where + ".type", "expected \"point\" or \"sun\"");
+		fail(typeField.where, "an area light is now a mesh whose material has an \"emission\"");
 	}
-	const std::string type = typeValue.get<std::string>();
-	if (type == "area")
-	{
-		fail(where + ".type", "an area light is now a mesh whose material has an \"emission\"");
-	}
-	if (type == "sun")
+	const Color white(1.f, 1.f, 1.f);
+	if (readName(typeField, kLightTypes, "light type") == LightType::Sun)
 	{
 		checkKeys(value, {"type", "direction", "color", "irradiance"}, where);
-		const Vec3f direction = readVec3(member(value, "direction", where), where + ".direction");
-		const Vec3f towards = glm::normalize(direction);
+		const Vec3f towards = glm::normalize(readVec3(field(value, "direction", where)));
 		if (!(lengthSquared(towards) > 0.5f)) // zero, or so long that its length overflows
 		{
 			fail(where + ".direction", "must not be zero, and must have a finite length");
 		}
-		const Color color = value.contains("color") ? readColor(value["color"], where + ".color")
-													: Color(1.f, 1.f, 1.f);
-		const float irradiance =
-			readNumber(member(value, "irradiance", where), where + ".irradiance");
+		const Color color = readColorOr(value, "color", where, white);
+		const float irradiance = readNumber(field(value, "irradiance", where));
 		if (!(irradiance > 0.f))
 		{
 			fail(where + ".irradiance", "must be positive");
@@ -380,16 +473,10 @@ void readLight(const json &value, Scene &scene, const std::string &where)
 		scene.addPointLight({towards, irradiance, color, 1});
 		return;
 	}
-	if (type != "point")
-	{
-		fail(where + ".type",
-			 "unknown light type \"" + type + "\" (expected \"point\" or \"sun\")");
-	}
 	checkKeys(value, {"type", "position", "color", "intensity"}, where);
-	const Point3f position = readVec3(member(value, "position", where), where + ".position");
-	const Color color = value.contains("color") ? readColor(value["color"], where + ".color")
-												: Color(1.f, 1.f, 1.f);
-	const float intensity = readNumber(member(value, "intensity", where), where + ".intensity");
+	const Point3f position = readVec3(field(value, "position", where));
+	const Color color = readColorOr(value, "color", where, white);
+	const float intensity = readNumber(field(value, "intensity", where));
 	if (!(intensity > 0.f))
 	{
 		fail(where + ".intensity", "must be positive");
@@ -437,10 +524,9 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 		const std::string where = source + ": spheres[" + std::to_string(i) + "]";
 		requireObject(spheres[i], where);
 		checkKeys(spheres[i], {"center", "radius", "material"}, where);
-		const Point3f center = readVec3(member(spheres[i], "center", where), where + ".center");
-		const float radius = readNumber(member(spheres[i], "radius", where), where + ".radius");
-		const MaterialId material =
-			lookUpMaterial(member(spheres[i], "material", where), materials, where + ".material");
+		const Point3f center = readVec3(field(spheres[i], "center", where));
+		const float radius = readNumber(field(spheres[i], "radius", where));
+		const MaterialId material = lookUpMaterial(field(spheres[i], "material", where), materials);
 		try
 		{
 			loaded.scene->addSphere(Sphere(center, radius, material));
@@ -469,8 +555,8 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 		const json &sky = root["sky"];
 		requireObject(sky, where);
 		checkKeys(sky, {"horizon", "zenith"}, where);
-		loaded.scene->setSky({readColor(member(sky, "horizon", where), where + ".horizon"),
-							  readColor(member(sky, "zenith", where), where + ".zenith")});
+		loaded.scene->setSky(
+			{readColor(field(sky, "horizon", where)), readColor(field(sky, "zenith", where))});
 	}
 	if (loaded.scene->numberOfLights() == 0)
 	{
