@@ -23,6 +23,7 @@ StructuredBuffer<BvhNode> nodes;
 StructuredBuffer<uint> areaTriangles;
 StructuredBuffer<float> cumulativeArea;
 StructuredBuffer<PointLightData> pointLights;
+StructuredBuffer<float> environment;
 
 // The image as 3 floats per pixel, row by row: the running mean, read and written. (C++'s Color
 // is 3 floats; src/shaders.cpp checks that.)
@@ -44,6 +45,10 @@ struct Pass
 	uint threads;  // started for the band; thread i renders pixels i, i + threads, ...
 	float skyHorizon[3];
 	float skyZenith[3];
+	uint environmentWidth;
+	uint environmentHeight;
+	float environmentIntensity;
+	float environmentRotation;
 }
 // One element, laid out as GpuPass in src/shaders.h.
 StructuredBuffer<Pass> passes;
@@ -95,6 +100,11 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	lights.area = pass.lightArea;
 	lights.skyHorizon = float3(pass.skyHorizon[0], pass.skyHorizon[1], pass.skyHorizon[2]);
 	lights.skyZenith = float3(pass.skyZenith[0], pass.skyZenith[1], pass.skyZenith[2]);
+	lights.environment = environment;
+	lights.environmentWidth = pass.environmentWidth;
+	lights.environmentHeight = pass.environmentHeight;
+	lights.environmentIntensity = pass.environmentIntensity;
+	lights.environmentRotation = pass.environmentRotation;
 
 	uint x = pixel % width;
 	uint y = pixel / width;

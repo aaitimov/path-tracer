@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "cli.h"
 #include "image.h"
 #include "renderer.h"
 #include "scene_file.h"
@@ -38,6 +39,7 @@ struct Options
 	std::optional<std::uint64_t> seed;
 	bool cpu = false;	  // render on the CPU even if there is a GPU
 	bool denoise = false; // start with denoising on (the D key toggles it)
+	EnvironmentOptions environment;
 };
 
 constexpr Uint64 kTitleIntervalMilliseconds = 250;
@@ -121,6 +123,7 @@ public:
 int run(const Options &options)
 {
 	LoadedScene loaded = loadSceneFile(options.scene);
+	applyEnvironmentOptions(*loaded.scene, options.environment);
 	ViewController view(loaded.camera, options.width, options.height);
 	Renderer renderer(view.frame(0).camera, std::move(loaded.scene));
 	if (options.seed.has_value())
@@ -392,6 +395,7 @@ int main(int argc, char **argv)
 				   "Run this many passes and exit instead of waiting for the window to close "
 				   "(for tests; use with --screenshot)");
 	app.add_option("--screenshot", options.screenshot, "Write the final image to this BMP file");
+	addEnvironmentOptions(app, options.environment);
 	CLI11_PARSE(app, argc, argv);
 
 	try

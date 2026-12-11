@@ -34,6 +34,7 @@ enum Slot : NSUInteger
 	kAreaTriangles,
 	kCumulativeArea,
 	kPointLights,
+	kEnvironment,
 	kImage,
 	kPass,
 	kSlots
@@ -104,6 +105,7 @@ public:
 		m_buffers[kAreaTriangles] = buffer(scene.areaLights.triangles());
 		m_buffers[kCumulativeArea] = buffer(scene.areaLights.cumulativeArea());
 		m_buffers[kPointLights] = buffer(scene.pointLights);
+		m_buffers[kEnvironment] = buffer(scene.environment.texels);
 		m_buffers[kImage] = nil; // sized on the first render
 		m_buffers[kPass] = nil;	 // as many bands as the first render needs
 		if (m_queue == nil)

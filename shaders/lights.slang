@@ -6,6 +6,7 @@
 // src/shaders.cpp checks when it compiles.
 module lights;
 
+import bsdf;
 import random;
 import scene;
 
@@ -45,13 +46,70 @@ __extern_cpp public struct LightsView
 	// The sky: the light arriving along rays that hit nothing. Black for no sky.
 	public float3 skyHorizon; // looking level
 	public float3 skyZenith;  // looking straight up
+	// An environment map, which replaces the sky above if it has texels: an equirectangular
+	// (latitude-longitude) image, 3 floats (linear RGB) per texel, row by row from the top
+	// (straight up) to the bottom (straight down). Its middle column is in the direction -z, and
+	// columns to the right of it turn to the right (+x), as seen from inside; `rotation` (radians)
+	// turns the map about the vertical axis, to the left. Laid out as Environment in
+	// src/environment.h.
+	public StructuredBuffer<float> environment;
+	public uint environmentWidth;
+	public uint environmentHeight;
+	public float environmentIntensity;
+	public float environmentRotation;
 }
 
-// The light arriving from the sky along `direction` (unit length): the horizon's colour at and
-// below the horizon, blending linearly with the height of the direction into the zenith's colour
-// straight up. Light sampling does not aim at the sky; only rays that leave the scene find it.
+// The environment map's texel in column x (wrapped around) and row y (clamped), scaled by its
+// intensity.
+float3 environmentTexel(LightsView lights, int x, int y)
+{
+	const int width = int(lights.environmentWidth);
+	const int column = ((x % width) + width) % width;
+	const int row = clamp(y, 0, int(lights.environmentHeight) - 1);
+	const uint i = 3u * (uint(row) * lights.environmentWidth + uint(column));
+	return float3(lights.environment[i], lights.environment[i + 1u], lights.environment[i + 2u]);
+}
+
+// Where `direction` (unit length) falls in the environment map, in [0, 1) x [0, 1]: u across (the
+// longitude), v down (the angle from straight up).
+public float2 environmentUv(LightsView lights, float3 direction)
+{
+	const float longitude = atan2(direction.x, -direction.z) + lights.environmentRotation;
+	const float u = 0.5f + longitude / (2.0f * kPi);
+	const float v = acos(clamp(direction.y, -1.0f, 1.0f)) / kPi;
+	return float2(u - floor(u), v);
+}
+
+// The environment map's light along `direction` (unit length), blending the 4 nearest texels
+// (bilinear).
+float3 environmentRadiance(LightsView lights, float3 direction)
+{
+	const float2 uv = environmentUv(lights, direction);
+	const float x = uv.x * float(lights.environmentWidth) - 0.5f;
+	const float y = uv.y * float(lights.environmentHeight) - 0.5f;
+	const float x0 = floor(x);
+	const float y0 = floor(y);
+	const float fx = x - x0;
+	const float fy = y - y0;
+	const int ix = int(x0);
+	const int iy = int(y0);
+	const float3 top =
+		lerp(environmentTexel(lights, ix, iy), environmentTexel(lights, ix + 1, iy), fx);
+	const float3 bottom =
+		lerp(environmentTexel(lights, ix, iy + 1), environmentTexel(lights, ix + 1, iy + 1), fx);
+	return lerp(top, bottom, fy) * lights.environmentIntensity;
+}
+
+// The light arriving from the sky along `direction` (unit length): the environment map's, if there
+// is one, and otherwise the gradient's, the horizon's colour at and below the horizon, blending
+// linearly with the height of the direction into the zenith's colour straight up. Light sampling
+// does not aim at the sky; only rays that leave the scene find it.
 public float3 skyRadiance(LightsView lights, float3 direction)
 {
+	if (lights.environmentWidth > 0u)
+	{
+		return environmentRadiance(lights, direction);
+	}
 	return lerp(lights.skyHorizon, lights.skyZenith, saturate(direction.y));
 }
 

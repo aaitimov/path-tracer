@@ -112,12 +112,22 @@ SceneArrays Scene::arrays() const
 {
 	updateBvh();
 	return {m_triangles, m_shading,	   m_materials,	  m_textures, m_texels,
-			m_bvh,		 m_areaLights, m_pointLights, m_sky};
+			m_bvh,		 m_areaLights, m_pointLights, m_sky,	  m_environment};
 }
 
 void Scene::setSky(const Sky &sky)
 {
 	m_sky = sky;
+}
+
+void Scene::setEnvironment(Environment environment)
+{
+	m_environment = std::move(environment);
+}
+
+const Environment &Scene::environment() const
+{
+	return m_environment;
 }
 
 std::optional<Intersection> Scene::intersect(const Ray &r) const

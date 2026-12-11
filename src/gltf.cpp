@@ -106,9 +106,10 @@ public:
 			fail(m_source, "the scene has no triangles");
 		}
 		readSky(scene->extras.data);
+		readEnvironment(scene->extras.data);
 	}
 
-	/* Whether the scene's extras give a sky (readSky). */
+	/* Whether the scene's extras give a sky or an environment map (readSky, readEnvironment). */
 	bool haveSky() const
 	{
 		return m_haveSky;
@@ -550,6 +551,49 @@ private:
 						 static_cast<float>(rgb[2]));
 		};
 		m_scene.setSky({colorOf(horizon, "horizon"), colorOf(zenith, "zenith")});
+		m_haveSky = true;
+	}
+
+	/* Also in the scene's extras: {"environment": {"image": "sky.hdr", "intensity": 1,
+	 * "rotation": 0}}, an environment map (Environment), which replaces the sky. The image's path
+	 * is relative to the glTF file; intensity (default 1, >= 0) scales it, and rotation (degrees,
+	 * default 0) turns it about the vertical axis. */
+	void readEnvironment(const char *extras)
+	{
+		if (!extrasHas(extras, {"environment"}))
+		{
+			return;
+		}
+		const std::optional<std::string> image = extrasString(extras, {"environment", "image"});
+		if (!image || image->empty())
+		{
+			fail(m_source, "the environment needs an image: the path of a .hdr file, relative to "
+						   "the glTF file (extras.environment.image)");
+		}
+		Environment environment =
+			Environment::load((m_dir / std::filesystem::u8path(*image)).u8string());
+		const auto number = [&](const char *key, double fallback) {
+			if (!extrasHas(extras, {"environment", key}))
+			{
+				return fallback;
+			}
+			const std::optional<double> value = extrasNumber(extras, {"environment", key});
+			if (!value || !std::isfinite(*value))
+			{
+				fail(m_source, std::string("the environment's ") + key +
+								   " must be a number (extras.environment." + key + ")");
+			}
+			return *value;
+		};
+		const double intensity = number("intensity", 1.0);
+		if (!(intensity >= 0.0 && intensity <= 1e6))
+		{
+			fail(m_source, "the environment's intensity must be in [0, 1e6] "
+						   "(extras.environment.intensity)");
+		}
+		environment.intensity = static_cast<float>(intensity);
+		environment.rotation = static_cast<float>(number("rotation", 0.0));
+		m_scene.setEnvironment(std::move(environment));
 		m_haveSky = true;
 	}
 

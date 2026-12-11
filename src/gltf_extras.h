@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -9,6 +10,13 @@
  * 0.5, 0.7 and 1. Empty if `json` is null or not JSON, if there is no such array, or if one of its
  * elements is not a JSON number. */
 std::vector<double> extrasNumbers(const char *json, const std::vector<std::string> &path);
+
+/* The number at `path`; unset if there is none or the value is not a JSON number. */
+std::optional<double> extrasNumber(const char *json, const std::vector<std::string> &path);
+
+/* The string at `path`, as written between its quotes; unset if there is none, the value is not a
+ * string, or it has an escape (a backslash), which this reader does not decode. */
+std::optional<std::string> extrasString(const char *json, const std::vector<std::string> &path);
 
 /* Whether there is any value at `path` in the JSON object `json`. */
 bool extrasHas(const char *json, const std::vector<std::string> &path);

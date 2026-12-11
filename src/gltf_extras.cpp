@@ -87,6 +87,38 @@ std::vector<double> extrasNumbers(const char *json, const std::vector<std::strin
 	return numbers;
 }
 
+std::optional<double> extrasNumber(const char *json, const std::vector<std::string> &path)
+{
+	const std::vector<JsonToken> tokens = jsonTokens(json);
+	const std::size_t at = find(json, tokens, path);
+	if (at >= tokens.size() || tokens[at].type != JsonToken::Type::Primitive)
+	{
+		return std::nullopt;
+	}
+	const std::string text(json + tokens[at].start, tokens[at].end - tokens[at].start);
+	if (!isJsonNumber(text))
+	{
+		return std::nullopt;
+	}
+	return std::strtod(text.c_str(), nullptr);
+}
+
+std::optional<std::string> extrasString(const char *json, const std::vector<std::string> &path)
+{
+	const std::vector<JsonToken> tokens = jsonTokens(json);
+	const std::size_t at = find(json, tokens, path);
+	if (at >= tokens.size() || tokens[at].type != JsonToken::Type::String)
+	{
+		return std::nullopt;
+	}
+	std::string text(json + tokens[at].start, tokens[at].end - tokens[at].start);
+	if (text.find('\\') != std::string::npos)
+	{
+		return std::nullopt;
+	}
+	return text;
+}
+
 bool extrasHas(const char *json, const std::vector<std::string> &path)
 {
 	const std::vector<JsonToken> tokens = jsonTokens(json);

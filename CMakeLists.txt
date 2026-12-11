@@ -72,6 +72,7 @@ add_library(pathtracer_core STATIC
   src/renderer.cpp
   src/sample.cpp
   src/scene.cpp
+  src/environment.cpp
   src/scene_file.cpp
   src/shaders.cpp
   src/texture.cpp

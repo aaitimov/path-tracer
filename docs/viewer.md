@@ -53,6 +53,7 @@ The window can be resized; the image is rendered at the window's size.
 | `--max-samples N` | 1024, 128 when denoising | Stop refining at this many samples per pixel; the processor then idles. A denoised image hardly changes after about a hundred |
 | `--seed N` | random | Same seed and same inputs give the same image on the same device (the GPU's agrees with the CPU's only up to float rounding; `--cpu` for the CPU's) |
 | `--denoise` | off | Start with denoising on (the `D` key toggles it) |
+| `--environment PATH`, `--environment-intensity X`, `--environment-rotation DEG` | the scene's | Light the scene with an environment map (a Radiance `.hdr` image), as in the command-line renderer ([README](../README.md#run)) |
 | `--cpu` | off | Render on the CPU even if there is a GPU. Without it the GPU renders where this build has one (Metal, macOS only so far), and the viewer falls back to the CPU, saying why, if there is none or it fails later |
 | `--frames N`, `--screenshot PATH` | off | Run N passes, write the image to a BMP and exit (for tests; see below) |
 

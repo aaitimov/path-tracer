@@ -3,6 +3,12 @@
 #include <iosfwd>
 #include <optional>
 #include <string>
+#include "environment.h"
+
+namespace CLI
+{
+class App;
+}
 
 /* Options of a render, filled in from the command line. */
 struct RenderOptions
@@ -15,7 +21,12 @@ struct RenderOptions
 	std::optional<std::uint64_t> seed; /* unset: seeded from std::random_device */
 	bool denoise = false;			   /* denoise the image before saving it (src/denoiser.h) */
 	bool cpu = false;				   /* render on the CPU even if there is a GPU */
+	EnvironmentOptions environment;	   /* replace the scene's environment map */
 };
+
+/* Adds --environment, --environment-intensity and --environment-rotation to `app` (both programs
+ * have them). */
+void addEnvironmentOptions(CLI::App &app, EnvironmentOptions &options);
 
 /*
  * Parses argv into `options`. Returns nullopt when the render should go ahead. Otherwise the

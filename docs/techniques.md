@@ -29,12 +29,16 @@ below, with code. "PBRT" in the lists means this book.
   shadow ray towards it, with no end. `sampleLight` in `shaders/lights.slang`;
   `scenes/sunlit-room.gltf`. The real sun is a small disc (half a degree), which softens shadows a
   little; this one is a point. Read: PBRT, the section on distant lights.
-- **Sky.** The light from every direction that hits nothing: here a gradient from a horizon colour
-  to a zenith colour (`skyRadiance` in `shaders/lights.slang`). It is not sampled as a light: only
-  bounces that leave the scene find it, so their contribution counts in full. That is fine under an
-  open sky but noisy indoors, where the sky is a small window. Sampling the sky (aiming at it,
-  through the window, and weighting with MIS) fixes that; image skies (HDRIs) need it too. Read:
-  PBRT, the section on infinite area lights.
+- **Sky and environment map.** The light from every direction that hits nothing: a gradient from a
+  horizon colour to a zenith colour, or an environment map, a photograph of real surroundings in
+  high dynamic range (an "HDRI"), stored as an equirectangular (latitude-longitude) image and read
+  with bilinear filtering (`skyRadiance` in `shaders/lights.slang`). Neither is sampled as a light
+  yet: only bounces that leave the scene find it, so their contribution counts in full. That is
+  fine for a soft, even sky, but noisy for a small bright spot in an environment map (the sun in a
+  photo, a studio's softbox) and indoors, where the sky is a small window. Sampling it (picking
+  directions in proportion to the map's brightness, and weighting with MIS) fixes that. Read:
+  PBRT, the section on infinite area lights; Reinhard et al., "High Dynamic Range Imaging" for the
+  format; Ward's Radiance HDR (RGBE) format.
 - **Multiple importance sampling (MIS).** A light can be found two ways: by sampling a point on it
   (next-event estimation) or by a bounce that happens to hit it. Each way is good where the other
   is bad (a small light is found reliably by sampling it, a glossy surface sends its bounces in
