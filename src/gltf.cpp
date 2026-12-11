@@ -76,15 +76,16 @@ class Loader
 	std::map<const cgltf_image *, TextureId> m_textures;
 	bool m_haveCamera = false;
 	bool m_haveSky = false;
+	const bool m_skipEnvironmentImage; // another environment map replaces the file's
 	CameraSettings m_camera;
 	Point3f m_min{std::numeric_limits<float>::infinity()};
 	Point3f m_max{-std::numeric_limits<float>::infinity()};
 	std::size_t m_triangleCount = 0;
 
 public:
-	Loader(std::string source, const cgltf_data &data, Scene &scene)
+	Loader(std::string source, const cgltf_data &data, Scene &scene, bool skipEnvironmentImage)
 		: m_source(std::move(source)), m_dir(std::filesystem::u8path(m_source).parent_path()),
-		  m_data(data), m_scene(scene)
+		  m_data(data), m_scene(scene), m_skipEnvironmentImage(skipEnvironmentImage)
 	{
 	}
 
@@ -106,9 +107,10 @@ public:
 			fail(m_source, "the scene has no triangles");
 		}
 		readSky(scene->extras.data);
+		readEnvironment(scene->extras.data);
 	}
 
-	/* Whether the scene's extras give a sky (readSky). */
+	/* Whether the scene's extras give a sky or an environment map (readSky, readEnvironment). */
 	bool haveSky() const
 	{
 		return m_haveSky;
@@ -553,6 +555,59 @@ private:
 		m_haveSky = true;
 	}
 
+	/* Also in the scene's extras: {"environment": {"image": "sky.hdr", "intensity": 1,
+	 * "rotation": 0}}, an environment map (Environment), which replaces the sky. The image's path
+	 * is relative to the glTF file; intensity (default 1, in [0, 1e6]) scales it, and rotation
+	 * (degrees, default 0, in [-1e6, 1e6]) turns it about the vertical axis. With
+	 * m_skipEnvironmentImage only the intensity and rotation are read. */
+	void readEnvironment(const char *extras)
+	{
+		if (!extrasHas(extras, {"environment"}))
+		{
+			return;
+		}
+		const std::optional<std::string> image = extrasString(extras, {"environment", "image"});
+		if (!image || image->empty())
+		{
+			fail(m_source, "the environment needs an image: the path of a .hdr file, relative to "
+						   "the glTF file (extras.environment.image)");
+		}
+		Environment environment;
+		if (!m_skipEnvironmentImage)
+		{
+			environment = Environment::load((m_dir / std::filesystem::u8path(*image)).u8string());
+		}
+		const auto number = [&](const char *key, double fallback) {
+			if (!extrasHas(extras, {"environment", key}))
+			{
+				return fallback;
+			}
+			const std::optional<double> value = extrasNumber(extras, {"environment", key});
+			if (!value || !std::isfinite(*value))
+			{
+				fail(m_source, std::string("the environment's ") + key +
+								   " must be a number (extras.environment." + key + ")");
+			}
+			return *value;
+		};
+		const double intensity = number("intensity", 1.0);
+		if (!(intensity >= 0.0 && intensity <= 1e6))
+		{
+			fail(m_source, "the environment's intensity must be in [0, 1e6] "
+						   "(extras.environment.intensity)");
+		}
+		const double rotation = number("rotation", 0.0);
+		if (!(std::abs(rotation) <= 1e6))
+		{
+			fail(m_source, "the environment's rotation must be in [-1e6, 1e6] degrees "
+						   "(extras.environment.rotation)");
+		}
+		environment.intensity = static_cast<float>(intensity);
+		environment.rotation = static_cast<float>(rotation);
+		m_scene.setEnvironment(std::move(environment));
+		m_haveSky = true;
+	}
+
 	/* The point the viewer orbits around can be in the camera node's extras, as
 	 * {"target": [x, y, z]} in world space: how far ahead of the camera it is counts, so that the
 	 * node's rotation alone sets the view; without it, or behind the camera, one unit ahead. */
@@ -648,7 +703,7 @@ bool litByItself(const Scene &scene)
 }
 } // namespace
 
-LoadedScene loadGltfFile(const std::string &path)
+LoadedScene loadGltfFile(const std::string &path, bool skipEnvironmentImage)
 {
 	cgltf_options options{};
 	Data data;
@@ -685,7 +740,7 @@ LoadedScene loadGltfFile(const std::string &path)
 
 	LoadedScene loaded;
 	loaded.scene = std::make_unique<Scene>();
-	Loader loader(path, *data.data, *loaded.scene);
+	Loader loader(path, *data.data, *loaded.scene, skipEnvironmentImage);
 	try
 	{
 		loader.loadScene();

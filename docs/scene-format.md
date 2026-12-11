@@ -87,3 +87,12 @@ area shows whatever colour it stores. They repeat outside [0, 1].
   `{"sky": {"horizon": [r, g, b], "zenith": [r, g, b]}}`: looking level (and below the horizon) the `horizon` colour, blending
   linearly with the height of the direction into `zenith` straight up (each colour three numbers in [0, 1e6]). A file that gives a sky gets that one and never the studio sky; a black one is no sky. Other
   renderers ignore it.
+- **Environment map**: also in the scene's `extras`, an image of the surroundings that lights the scene and replaces the sky:
+  `{"environment": {"image": "sky.hdr", "intensity": 1, "rotation": 0}}`. The image is a Radiance HDR (`.hdr`) file, the
+  format HDRI sites such as [Poly Haven](https://polyhaven.com/hdris) offer, with its path relative to the glTF file. It is
+  equirectangular (latitude-longitude): the top row is straight up, the bottom straight down, the middle column in the
+  direction -z (ahead of a camera that has not been turned), and the columns to its right turn to the right. `intensity`
+  (default 1, in [0, 1e6]) scales it, and `rotation` (degrees, default 0, in [-1e6, 1e6]) turns it to the left about the vertical
+  axis. A file with an environment map never gets the studio sky. The command line's `--environment`,
+  `--environment-intensity` and `--environment-rotation` replace these; with `--environment`, the file's own image is not
+  read (it may be missing), but its intensity and rotation still apply unless the command line gives others.

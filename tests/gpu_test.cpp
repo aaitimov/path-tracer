@@ -211,6 +211,54 @@ TEST_CASE("gpu: standard materials with metallic-roughness textures render as on
 	CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
 }
 
+TEST_CASE("gpu: an environment map lights a scene as on the CPU")
+{
+	// A metal ball and a matt one on a floor, under a 16 x 8 map of random colours (some bright),
+	// turned and scaled: the map is seen directly, in the metal and in the light on the floor.
+	const auto make = [] {
+		auto scene = std::make_unique<Scene>();
+		const MaterialId floor = scene->addMaterial(Material::diffuse(Color(0.6f, 0.6f, 0.6f)));
+		const MaterialId metal =
+			scene->addMaterial(Material::standard(Color(0.9f, 0.8f, 0.6f), 1.f, 0.2f));
+		const MaterialId matt = scene->addMaterial(Material::diffuse(Color(0.3f, 0.5f, 0.8f)));
+		scene->addMesh({Triangle(Point3f(-50.f, 0.f, -50.f), Point3f(-50.f, 0.f, 50.f),
+								 Point3f(50.f, 0.f, 50.f), floor),
+						Triangle(Point3f(-50.f, 0.f, -50.f), Point3f(50.f, 0.f, 50.f),
+								 Point3f(50.f, 0.f, -50.f), floor)});
+		addSmoothSphere(*scene, Point3f(-1.2f, 1.f, 0.f), 1.f, metal);
+		addSmoothSphere(*scene, Point3f(1.2f, 1.f, 0.f), 1.f, matt);
+		Environment map;
+		map.width = 16;
+		map.height = 8;
+		std::uint32_t state = 12345u;
+		for (unsigned i = 0; i < 3 * 16 * 8; ++i)
+		{
+			state = state * 1664525u + 1013904223u;
+			map.texels.push_back(static_cast<float>(state >> 8) / 16777216.f *
+								 (i % 23 == 0 ? 20.f : 1.f));
+		}
+		map.intensity = 1.5f;
+		map.rotation = 40.f;
+		scene->setEnvironment(map);
+		Renderer result(
+			Camera(Vec3f(0.f, 2.f, 6.f), Vec3f(0.f, 0.8f, 0.f), Vec3f(0.f, 1.f, 0.f), 50.0, 48, 48),
+			std::move(scene));
+		result.setSeed(5);
+		return result;
+	};
+	Renderer cpu = make();
+	Renderer gpu = make();
+	if (!haveGpu(gpu))
+	{
+		return;
+	}
+	cpu.render(8);
+	gpu.render(8);
+	checkAgreement(cpu, gpu);
+	CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
+	CHECK(sum(cpu.image()) > 0.0);
+}
+
 TEST_CASE("gpu: reset and a new camera size start again, as on the CPU")
 {
 	Renderer cpu = renderer("cornell", 32, 3);

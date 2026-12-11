@@ -7,6 +7,21 @@ constexpr unsigned kMaxSamples = 1000000;
 constexpr unsigned kMaxDimension = 16384;
 } // namespace
 
+void addEnvironmentOptions(CLI::App &app, EnvironmentOptions &options)
+{
+	app.add_option("--environment", options.path,
+				   "Light the scene with this environment map: an equirectangular Radiance HDR "
+				   "(.hdr) image of the surroundings, as HDRI sites offer (replaces the scene's "
+				   "sky)")
+		->check(CLI::ExistingFile);
+	app.add_option("--environment-intensity", options.intensity,
+				   "Scale the environment map's light (default: the scene file's, or 1)")
+		->check(CLI::NonNegativeNumber);
+	app.add_option("--environment-rotation", options.rotation,
+				   "Turn the environment map about the vertical axis by this many degrees, to the "
+				   "left (default: the scene file's, or 0)");
+}
+
 std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOptions &options,
 									std::ostream &out, std::ostream &err)
 {
@@ -40,6 +55,7 @@ std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOpt
 	app.add_flag("--cpu", options.cpu,
 				 "Render on the CPU even if there is a GPU (by default the GPU renders where the "
 				 "build has one: Metal on macOS)");
+	addEnvironmentOptions(app, options.environment);
 
 	try
 	{

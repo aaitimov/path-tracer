@@ -71,6 +71,8 @@ There is also an optional realtime viewer, `path-tracer-viewer`, that opens a wi
 | `--seed N` | random | Same seed and options give a bit-identical image on the same device (the GPU's agrees with the CPU's up to float rounding) |
 | `--cpu` | off | Render on the CPU even if there is a GPU. Without it the GPU renders where the build has one (Metal on macOS; on an M1, the teapot scene at 512 x 512 and 1000 samples per pixel took 28.5 s on the GPU and 64 s on all CPU cores), falling back to the CPU, saying why, if it cannot |
 | `--denoise` | off | Remove the remaining noise before saving, with Intel Open Image Denoise (a neural network); a few samples per pixel then give a clean image |
+| `--environment PATH` | the scene's | Light the scene with an environment map, an equirectangular Radiance HDR (`.hdr`) image of the surroundings such as [Poly Haven](https://polyhaven.com/hdris)'s; it replaces the scene's sky ([details](docs/scene-format.md)) |
+| `--environment-intensity X`, `--environment-rotation DEG` | the scene's, or 1 and 0 | Scale the environment map's light; turn it to the left about the vertical axis |
 
 ## Example renders
 
@@ -121,6 +123,7 @@ The same room at three times of day: noon (`sunlit-room.gltf`), morning (`sunlit
 - Triangle meshes, in one bounding volume hierarchy over the whole scene (built with the surface area heuristic)
 - Three materials. Opaque surfaces are all glTF's metallic-roughness material: a blend, by metalness, of a metal (a GGX microfacet reflection tinted by the base colour) and a dielectric (a diffuse base under a clear coat), with a roughness, all three of which a texture can vary across the surface, and glTF's specular weight, which at 0 removes the coat and leaves a matt (Lambertian) surface. There are no perfect mirrors: roughness 0 is a very sharp reflection (`scenes/cornell-mirror-spheres.gltf`). Clear ones are glass (refraction with exact Fresnel; `scenes/cornell-glass.gltf`) and thin glass (a window pane that shadow rays pass through)
 - Next-event estimation combined with BSDF sampling by multiple importance sampling (power heuristic)
+- A gradient sky, or an environment map (an HDRI, from a Radiance `.hdr` file) that lights the scene
 - Image textures for a material's colour, its metalness and roughness, its emission, and normal maps (PNG, JPEG and others), placed by the mesh's texture coordinates; smooth shading with vertex normals
 - glTF 2.0 import (`.gltf`, `.glb`): meshes, materials (glTF's metallic-roughness with `KHR_materials_specular`'s factor, and transmission as glass), base colour, metallic-roughness, normal and emissive textures, cameras and lights
 - Scenes are glTF 2.0 files ([what is read](docs/scene-format.md)); the Cornell box scenes and the sunlit room in `scenes/` are written by scripts (image size is a command-line option)

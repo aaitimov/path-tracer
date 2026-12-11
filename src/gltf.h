@@ -12,9 +12,11 @@
  * glows all over), the sky is a uniform white.
  *
  * Throws std::runtime_error with a message naming `path` on any problem: a file that cannot be
- * read or is not glTF, missing buffers or images, no triangles.
+ * read or is not glTF, missing buffers or images, no triangles. With skipEnvironmentImage, the
+ * environment map's image in the scene's extras is not read (another replaces it), only its
+ * intensity and rotation.
  */
-LoadedScene loadGltfFile(const std::string &path);
+LoadedScene loadGltfFile(const std::string &path, bool skipEnvironmentImage = false);
 
 /* The number of bytes base64 text decodes to, with or without its '=' padding. (Exposed for
  * testing.) */

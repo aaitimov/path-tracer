@@ -9,6 +9,7 @@
 #include "random.h"
 #include "sample.h"
 #include "shaders.h"
+#include <cmath>
 
 #include "shaders_cpu.inc" // generated from shaders/cpu.slang
 
@@ -187,7 +188,7 @@ struct ShaderLayout
 	static_assert(offsetof(Bvh::Node, boxMin) == 0 && offsetof(Bvh::Node, offset) == 12);
 	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, count) == 28);
 
-	static_assert(sizeof(GpuPass) == 132 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
+	static_assert(sizeof(GpuPass) == 148 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
 
 	static void copyCamera(const Camera &camera, std::uint32_t (&out)[16])
 	{
@@ -236,6 +237,12 @@ SceneView viewOf(const SceneArrays &scene)
 	return view;
 }
 
+float environmentRotationRadians(const Environment &environment)
+{
+	// Reduced to a turn first, so that a large rotation keeps its precision.
+	return std::fmod(environment.rotation, 360.f) * 3.14159265358979323846f / 180.f;
+}
+
 LightsView lightsOf(const SceneArrays &scene)
 {
 	LightsView view;
@@ -247,6 +254,11 @@ LightsView lightsOf(const SceneArrays &scene)
 	view.area_0 = scene.areaLights.area();
 	view.skyHorizon_0 = toSlang(scene.sky.horizon);
 	view.skyZenith_0 = toSlang(scene.sky.zenith);
+	view.environment_0 = bufferOf<float>(scene.environment.texels);
+	view.environmentWidth_0 = scene.environment.width;
+	view.environmentHeight_0 = scene.environment.height;
+	view.environmentIntensity_0 = scene.environment.intensity;
+	view.environmentRotation_0 = environmentRotationRadians(scene.environment);
 	return view;
 }
 
@@ -418,6 +430,10 @@ GpuPass gpuPassOf(const SceneArrays &scene)
 	result.skyZenith[0] = zenith.r;
 	result.skyZenith[1] = zenith.g;
 	result.skyZenith[2] = zenith.b;
+	result.environmentWidth = scene.environment.width;
+	result.environmentHeight = scene.environment.height;
+	result.environmentIntensity = scene.environment.intensity;
+	result.environmentRotation = environmentRotationRadians(scene.environment);
 	return result;
 }
 

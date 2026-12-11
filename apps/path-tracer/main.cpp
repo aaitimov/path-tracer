@@ -23,7 +23,7 @@ int main(int argc, char *argv[])
 			return *exitCode;
 		}
 
-		LoadedScene loaded = loadSceneFile(options.scene);
+		LoadedScene loaded = loadSceneFile(options.scene, options.environment);
 		Renderer renderer(loaded.camera.makeCamera(options.width, options.height),
 						  std::move(loaded.scene));
 		if (options.seed.has_value())

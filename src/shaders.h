@@ -4,6 +4,7 @@
 #include <vector>
 #include "bvh.h"
 #include "camera.h"
+#include "environment.h"
 #include "color.h"
 #include "light.h"
 #include "random.h"
@@ -24,6 +25,7 @@ struct SceneArrays
 	const AreaLights &areaLights;
 	const std::vector<PointLight> &pointLights;
 	const Sky &sky;
+	const Environment &environment; // replaces the sky if not empty
 };
 
 /* The colour of texture `texture` at texture coordinates `uv`, as linear colour (bilinear; see
@@ -77,6 +79,10 @@ struct GpuPass
 	std::uint32_t threads;	// started for the band; thread i renders pixels i, i + threads, ...
 	float skyHorizon[3];
 	float skyZenith[3];
+	std::uint32_t environmentWidth; // 0: no environment map
+	std::uint32_t environmentHeight;
+	float environmentIntensity;
+	float environmentRotation; // radians
 };
 
 /* A GpuPass with the sizes of the scene's arrays filled in and the rest zero. */

@@ -17,6 +17,7 @@
 #include "image.h"
 #include "scene_file.h"
 #include "shaders.h"
+#include "test_hdr.h"
 
 namespace
 {
@@ -612,6 +613,69 @@ TEST_CASE("gltf extras: arrays of numbers by their path of keys")
 	const std::string deep = R"({"a": )" + std::string(depth, '[') + std::string(depth, ']') +
 							 R"(, "b": {"c": "d"}, "target": [4]})";
 	CHECK(extrasNumbers(deep.c_str(), {"target"}) == std::vector<double>{4.0});
+}
+
+TEST_CASE("gltf: an environment map from extras, relative to the file, with intensity and rotation")
+{
+	Square square;
+	const std::string scene0 = R"("scenes": [{"nodes": [0]}])";
+	const auto withExtras = [&](const std::string &extras) {
+		std::string json = square.json();
+		json.replace(json.find(scene0), scene0.size(),
+					 R"("scenes": [{"nodes": [0], "extras": )" + extras + "}]");
+		return json;
+	};
+	TempDir dir("environment");
+	std::filesystem::create_directories(dir.path / "maps");
+	dir.write("maps/sky.hdr", hdrFile(2, 1, {1, 1, 1, 2, 2, 2}));
+
+	const LoadedScene loaded = loadSceneFile(dir.write(
+		"scene.gltf",
+		withExtras(
+			R"({"environment": {"image": "maps/sky.hdr", "intensity": 2.5, "rotation": -30}})")));
+	const Environment &map = loaded.scene->environment();
+	CHECK(map.width == 2);
+	CHECK(map.height == 1);
+	CHECK(map.intensity == 2.5f);
+	CHECK(map.rotation == -30.f);
+	// The map lights the model: no studio sky is added.
+	CHECK(loaded.scene->arrays().sky.horizon.r == 0.f);
+
+	// Intensity and rotation are optional.
+	const LoadedScene plain = loadSceneFile(
+		dir.write("plain.gltf", withExtras(R"({"environment": {"image": "maps/sky.hdr"}})")));
+	CHECK(plain.scene->environment().intensity == 1.f);
+	CHECK(plain.scene->environment().rotation == 0.f);
+
+	// The command line's map replaces the file's, whose image is then not read (here it is
+	// missing); the file's intensity and rotation stay unless the command line gives others.
+	const std::string missing = dir.write(
+		"missing.gltf",
+		withExtras(R"({"environment": {"image": "gone.hdr", "intensity": 4, "rotation": 10}})"));
+	CHECK(mentions(errorOf(missing), "gone.hdr"));
+	const LoadedScene replaced =
+		loadSceneFile(missing, {(dir.path / "maps/sky.hdr").string(), std::nullopt, std::nullopt});
+	CHECK(replaced.scene->environment().width == 2);
+	CHECK(replaced.scene->environment().intensity == 4.f);
+	CHECK(replaced.scene->environment().rotation == 10.f);
+	const LoadedScene brighter =
+		loadSceneFile(missing, {(dir.path / "maps/sky.hdr").string(), 0.5f, std::nullopt});
+	CHECK(brighter.scene->environment().intensity == 0.5f);
+	CHECK(brighter.scene->environment().rotation == 10.f);
+
+	// Errors name what is wrong: no image, a missing file, a bad intensity or rotation.
+	for (const auto &[extras, expected] :
+		 {std::pair<const char *, const char *>{R"({"environment": {}})", "extras.environment"},
+		  {R"({"environment": {"image": "nope.hdr"}})", "nope.hdr"},
+		  {R"({"environment": {"image": "maps/sky.hdr", "intensity": -1}})", "intensity"},
+		  {R"({"environment": {"image": "maps/sky.hdr", "intensity": "a lot"}})", "intensity"},
+		  {R"({"environment": {"image": "maps/sky.hdr", "rotation": [90]}})", "rotation"},
+		  // Finite, but no float: it would turn every sky-lit pixel NaN.
+		  {R"({"environment": {"image": "maps/sky.hdr", "rotation": 1e300}})", "rotation"}})
+	{
+		CAPTURE(extras);
+		CHECK(mentions(errorOf(dir.write("bad.gltf", withExtras(extras))), expected));
+	}
 }
 
 TEST_CASE("gltf: a sky and a camera target from extras")

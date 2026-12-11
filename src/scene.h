@@ -6,6 +6,7 @@
 #include <optional>
 #include <vector>
 #include "bvh.h"
+#include "environment.h"
 #include "geometry.h"
 #include "random.h" // Rng
 #include "objects.h"
@@ -27,6 +28,7 @@ private:
 	std::vector<PointLight> m_pointLights;
 	mutable AreaLights m_areaLights; // the triangles whose material emits
 	Sky m_sky;						 // black: no sky
+	Environment m_environment;		 // replaces the sky if not empty
 
 	// Built by the first query after something was added. Queries run on many threads at once, so
 	// the build is guarded; adding while querying is not allowed.
@@ -67,6 +69,20 @@ public:
 	/* The light arriving along rays that hit nothing. It lights the scene too, but is not a light
 	 * for numberOfLights and sampleLight: only rays that leave the scene find it. */
 	void setSky(const Sky &sky);
+
+	/* An environment map, which replaces the sky (setSky) for rays that hit nothing; an empty one
+	 * leaves the sky. Like the sky, not a light for numberOfLights and sampleLight. Throws
+	 * std::invalid_argument if its texels are not width x height x 3, if one size is 0 and the
+	 * other not, if it has more than 2^32 - 1 texel values, or for an intensity or rotation that
+	 * setEnvironmentIntensity or setEnvironmentRotation would reject. */
+	void setEnvironment(Environment environment);
+
+	/* The environment map's intensity, in [0, 1e6], and rotation, in degrees in [-1e6, 1e6]
+	 * (without copying its texels). Throw std::invalid_argument outside those. */
+	void setEnvironmentIntensity(float intensity);
+	void setEnvironmentRotation(float degrees);
+
+	const Environment &environment() const;
 
 	std::optional<Intersection> intersect(const Ray &r) const;
 

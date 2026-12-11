@@ -8,6 +8,7 @@ add_executable(unit_tests
   image_test.cpp
   cli_test.cpp
   denoise_test.cpp
+  environment_test.cpp
   gltf_test.cpp
   gpu_test.cpp
   light_test.cpp
