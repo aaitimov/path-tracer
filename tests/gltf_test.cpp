@@ -10,6 +10,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 #include "gltf.h"
 #include "gltf_extras.h"
@@ -587,6 +588,21 @@ TEST_CASE("gltf extras: arrays of numbers by their path of keys")
 	CHECK(extrasNumbers("{not json", {"sky"}).empty());
 	CHECK(extrasNumbers(nullptr, {"sky"}).empty());
 	CHECK(extrasNumbers(R"({"e": []})", {"e"}).empty());
+	// JSON's numbers only: not hexadecimal, a leading zero or a bare dot.
+	CHECK(extrasNumbers(R"({"e": [-0.5e3, 0, 1E+2]})", {"e"}) ==
+		  std::vector<double>{-500.0, 0.0, 100.0});
+	CHECK(extrasNumbers(R"({"e": [0x10]})", {"e"}).empty());
+	CHECK(extrasNumbers(R"({"e": [00.5]})", {"e"}).empty());
+	CHECK(extrasNumbers(R"({"e": [.5]})", {"e"}).empty());
+	CHECK(extrasHas(json, {"sky", "x"}));
+	CHECK_FALSE(extrasHas(json, {"sky", "zenith"}));
+	// Values before the wanted key, nested, are skipped whole. (Skipping does not recurse into
+	// them, but a test cannot show that: nesting deep enough to overflow a stack takes jsmn, and
+	// cgltf reading the whole file, quadratic time.)
+	const int depth = 2000;
+	const std::string deep = R"({"a": )" + std::string(depth, '[') + std::string(depth, ']') +
+							 R"(, "b": {"c": "d"}, "target": [4]})";
+	CHECK(extrasNumbers(deep.c_str(), {"target"}) == std::vector<double>{4.0});
 }
 
 TEST_CASE("gltf: a sky and a camera target from extras")
@@ -617,6 +633,36 @@ TEST_CASE("gltf: a sky and a camera target from extras")
 		black.find(scene0), scene0.size(),
 		R"("scenes": [{"nodes": [0], "extras": {"sky": {"horizon": [0, 0, 0], "zenith": [0, 0, 0]}}}])");
 	CHECK(loadSceneFile(dir.write("black.gltf", black)).scene->arrays().sky.horizon.r == 0.f);
+
+	// A malformed sky is an error, not ignored: colours as strings, or misspelled keys.
+	for (const char *sky : {R"({"horizon": "blue", "zenith": [0, 0, 1]})",
+							R"({"horizn": [0, 0, 1], "zenit": [0, 0, 1]})"})
+	{
+		CAPTURE(sky);
+		std::string bad = square.json();
+		bad.replace(bad.find(scene0), scene0.size(),
+					std::string(R"("scenes": [{"nodes": [0], "extras": {"sky": )") + sky + "}}]");
+		CHECK(mentions(errorOf(dir.write("bad.gltf", bad)), "extras.sky"));
+	}
+
+	// The target only says how far ahead the orbit point is: the node's rotation keeps the view.
+	// Off the view's axis, it is moved onto it; behind the camera, it is one unit ahead.
+	for (const auto &[target, expectedZ] :
+		 {std::pair<const char *, float>{"[3, 0, 1]", 1.f}, {"[0, 0, 10]", 4.f}})
+	{
+		CAPTURE(target);
+		Square aside = square;
+		aside.nodes =
+			std::string(
+				R"([{"mesh": 0}, {"camera": 0, "translation": [0, 0, 5], "extras": {"target": )") +
+			target + "}}]";
+		std::string asideJson = aside.json();
+		asideJson.replace(asideJson.find(scene0), scene0.size(),
+						  R"("scenes": [{"nodes": [0, 1]}])");
+		const LoadedScene asideLoaded = loadSceneFile(dir.write("aside.gltf", asideJson));
+		CHECK(asideLoaded.camera.target.x == doctest::Approx(0.f));
+		CHECK(asideLoaded.camera.target.z == doctest::Approx(expectedZ));
+	}
 
 	// A sky that is not three numbers is an error that says where.
 	std::string broken = square.json();

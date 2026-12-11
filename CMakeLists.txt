@@ -73,6 +73,7 @@ add_library(pathtracer_core STATIC
   src/cli.cpp
   src/color.cpp
   src/gltf.cpp
+  src/gltf_extras.cpp
   src/image.cpp
   src/light.cpp
   src/material.cpp

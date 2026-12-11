@@ -535,12 +535,12 @@ private:
 	 * "zenith": [r, g, b]}}, the gradient sky (Scene::setSky). Black is no sky. */
 	void readSky(const char *extras)
 	{
-		const std::vector<double> horizon = extrasNumbers(extras, {"sky", "horizon"});
-		const std::vector<double> zenith = extrasNumbers(extras, {"sky", "zenith"});
-		if (horizon.empty() && zenith.empty())
+		if (!extrasHas(extras, {"sky"}))
 		{
 			return;
 		}
+		const std::vector<double> horizon = extrasNumbers(extras, {"sky", "horizon"});
+		const std::vector<double> zenith = extrasNumbers(extras, {"sky", "zenith"});
 		const auto colorOf = [this](const std::vector<double> &rgb, const char *name) {
 			if (rgb.size() != 3 || !std::all_of(rgb.begin(), rgb.end(), [](double c) {
 					return std::isfinite(c) && c >= 0.0 && c <= 1e6;
@@ -556,8 +556,9 @@ private:
 		m_haveSky = true;
 	}
 
-	/* The camera's target (what the viewer orbits around) is in the camera node's extras, as
-	 * {"target": [x, y, z]} in world space; without it, one unit ahead. */
+	/* The point the viewer orbits around can be in the camera node's extras, as
+	 * {"target": [x, y, z]} in world space: how far ahead of the camera it is counts, so that the
+	 * node's rotation alone sets the view; without it, or behind the camera, one unit ahead. */
 	void setCamera(const cgltf_camera &camera, const glm::mat4 &world, const char *extras)
 	{
 		if (camera.type != cgltf_camera_type_perspective)
@@ -581,9 +582,11 @@ private:
 		{
 			const Point3f t(static_cast<float>(target[0]), static_cast<float>(target[1]),
 							static_cast<float>(target[2]));
-			if (glm::length(t - position) > 0.f)
+			const Vec3f ahead = glm::normalize(forward);
+			const float distance = glm::dot(t - position, ahead);
+			if (distance > 0.f && std::isfinite(distance))
 			{
-				m_camera.target = t;
+				m_camera.target = position + ahead * distance;
 			}
 		}
 		m_camera.up = glm::normalize(up);
