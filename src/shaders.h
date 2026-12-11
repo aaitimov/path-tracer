@@ -17,7 +17,6 @@ struct SceneArrays
 {
 	const std::vector<Triangle> &triangles;
 	const std::vector<TriangleShading> &shading; // one per triangle
-	const std::vector<Sphere> &spheres;
 	const std::vector<Material> &materials;
 	const std::vector<TextureData> &textures;
 	const std::vector<std::uint32_t> &texels; // of all textures (TextureData::offset)
@@ -69,7 +68,6 @@ struct GpuPass
 	std::uint32_t seedHigh;
 	std::uint32_t before;
 	std::uint32_t samples;
-	std::uint32_t triangleCount;
 	std::uint32_t nodeCount;
 	std::uint32_t areaTriangleCount;
 	std::uint32_t pointLightCount;

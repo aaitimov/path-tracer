@@ -163,10 +163,6 @@ struct ShaderLayout
 	static_assert(offsetof(TriangleShading, m_normalC) == 32 &&
 				  offsetof(TriangleShading, m_uvB) == 48 && offsetof(TriangleShading, m_uvC) == 56);
 
-	static_assert(sizeof(Sphere) == sizeof(SphereData) && sizeof(Sphere) == 32);
-	static_assert(offsetof(Sphere, m_center) == 0 && offsetof(Sphere, m_radius) == 12);
-	static_assert(offsetof(Sphere, m_material) == 16);
-
 	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 64);
 	static_assert(offsetof(Material, m_emissiveMap) == 56);
 	static_assert(offsetof(Material, m_metallic) == 40 &&
@@ -196,7 +192,7 @@ struct ShaderLayout
 	static_assert(offsetof(Bvh::Node, boxMin) == 0 && offsetof(Bvh::Node, offset) == 12);
 	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, count) == 28);
 
-	static_assert(sizeof(GpuPass) == 136 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
+	static_assert(sizeof(GpuPass) == 132 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
 
 	static void copyCamera(const Camera &camera, std::uint32_t (&out)[16])
 	{
@@ -236,14 +232,12 @@ SceneView viewOf(const SceneArrays &scene)
 	SceneView view;
 	view.triangles_0 = bufferOf<TriangleData>(scene.triangles);
 	view.shading_0 = bufferOf<TriangleShadingData>(scene.shading);
-	view.spheres_0 = bufferOf<SphereData>(scene.spheres);
 	view.materials_0 = bufferOf<MaterialData>(scene.materials);
 	view.textures_0 = bufferOf<TextureData_0>(scene.textures);
 	view.texels_0 = bufferOf<std::uint32_t>(scene.texels);
 	view.srgbToLinear_0 = bufferOf<float>(srgbToLinearTable());
 	view.nodes_0 = bufferOf<BvhNode>(scene.bvh.nodes());
 	view.order_0 = bufferOf<std::uint32_t>(scene.bvh.order());
-	view.triangleCount_0 = static_cast<std::uint32_t>(scene.triangles.size());
 	view.nodeCount_0 = static_cast<std::uint32_t>(scene.bvh.nodes().size());
 	return view;
 }
@@ -281,18 +275,6 @@ std::optional<Intersection> Triangle::intersect(const Ray &ray) const
 {
 	return toIntersection(slangHitTriangle(asShader<TriangleData>(*this), toSlang(ray.origin),
 										   toSlang(ray.direction)));
-}
-
-std::optional<Intersection> Sphere::intersect(const Ray &ray) const
-{
-	return toIntersection(
-		slangHitSphere(asShader<SphereData>(*this), toSlang(ray.origin), toSlang(ray.direction)));
-}
-
-bool Sphere::occluded(const Ray &ray, float tMin, float tMax) const
-{
-	return slangSphereOccludes(asShader<SphereData>(*this), toSlang(ray.origin),
-							   toSlang(ray.direction), tMin, tMax);
 }
 
 std::optional<Intersection> intersectScene(const SceneArrays &scene, const Ray &ray)
@@ -430,7 +412,6 @@ GpuPass gpuPassOf(const SceneArrays &scene)
 	GpuPass result{};
 	const SceneView view = viewOf(scene);
 	const LightsView lights = lightsOf(scene);
-	result.triangleCount = view.triangleCount_0;
 	result.nodeCount = view.nodeCount_0;
 	result.areaTriangleCount = lights.areaTriangleCount_0;
 	result.pointLightCount = lights.pointLightCount_0;

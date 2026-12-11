@@ -59,14 +59,14 @@ In `v1.0.0` a scene was a list of objects: `TriangleMesh`es, each with its own B
 `Light` objects with virtual functions (`AreaLight`, `PointLight`), each knowing its own shape. A
 GPU cannot follow C++ pointers or call virtual functions.
 
-Now the scene is a handful of arrays (`SceneArrays`, `src/shaders.h`):
+Now the scene is a handful of arrays (`SceneArrays`, `src/shaders.h`). (Analytic spheres were an array
+of their own until #133; since scenes became glTF, which has only meshes, spheres are meshes too.)
 
 | Array | Holds |
 |---|---|
 | `triangles` | every triangle of every mesh, 64 bytes each: a corner, two edges, the normal and a material index |
-| `spheres` | centre, radius, material index |
 | `materials` | type (diffuse, mirror, glossy, plastic, standard, glass, thin glass), colour, roughness, metalness, IOR, emission, textures |
-| `bvh.nodes()`, `bvh.order()` | one BVH over all triangles and spheres together |
+| `bvh.nodes()`, `bvh.order()` | one BVH over all the triangles |
 | `areaLights` | indices of the emitting triangles and their running total of area, to pick one by area |
 | `pointLights` | position, intensity, colour |
 
@@ -199,7 +199,7 @@ against 48 ms on all CPU cores (the first GPU version: 40 ms).
 | To understand | Read |
 |---|---|
 | The path loop | `stepPath`, `renderPixel` in `shaders/path.slang` |
-| Hitting things | `intersectTriangle`, `intersectSphere`, `traverse` in `shaders/scene.slang` |
+| Hitting things | `intersectTriangle`, `traverse` in `shaders/scene.slang` |
 | Lights | `sampleLight`, `lightPdfSolidAngle` in `shaders/lights.slang` |
 | Materials | `evalBsdf`, `pdfBsdf`, `sampleBsdf` in `shaders/bsdf.slang` |
 | Random numbers | `shaders/random.slang` |

@@ -36,14 +36,12 @@ TEST_CASE("material registry: a hit carries the id of the surface it hit")
 	CHECK(scene.material(hit->material).color().g == 1.f);
 }
 
-TEST_CASE("material registry: a mesh or sphere that uses a missing material is rejected")
+TEST_CASE("material registry: a mesh that uses a missing material is rejected")
 {
 	Scene scene;
 	scene.addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f))); // only id 0 exists
 	CHECK_NOTHROW(scene.addMesh(triangleWithMaterial(0)));
 	CHECK_THROWS_AS(scene.addMesh(triangleWithMaterial(1)), std::invalid_argument);
-	CHECK_NOTHROW(scene.addSphere(Sphere(Vec3f(0.f, 0.f, 5.f), 1.f, 0)));
-	CHECK_THROWS_AS(scene.addSphere(Sphere(Vec3f(0.f, 0.f, 5.f), 1.f, 1)), std::invalid_argument);
 }
 
 TEST_CASE("material registry: a rejected mesh adds none of its triangles")

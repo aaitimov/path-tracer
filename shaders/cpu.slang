@@ -79,23 +79,6 @@ export __extern_cpp SurfaceHit slangHitTriangle(TriangleData triangle, float3 or
 															 : noHit();
 }
 
-export __extern_cpp SurfaceHit slangHitSphere(SphereData sphere, float3 origin, float3 direction)
-{
-	float t;
-	if (!intersectSphere(sphere, origin, direction, 0.0f, t))
-	{
-		return noHit();
-	}
-	return sphereHit(sphere, origin, direction, t);
-}
-
-export __extern_cpp bool slangSphereOccludes(SphereData sphere, float3 origin, float3 direction,
-											  float tMin, float tMax)
-{
-	float t;
-	return intersectSphere(sphere, origin, direction, tMin, t) && t < tMax;
-}
-
 export __extern_cpp SurfaceHit slangIntersectScene(SceneView scene, float3 origin, float3 direction)
 {
 	return intersectScene(scene, origin, direction);

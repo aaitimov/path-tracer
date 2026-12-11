@@ -223,16 +223,14 @@ TEST_CASE("bvh: the tree has fewer than two nodes per primitive")
 	CHECK(bvh.nodeCount() > 1);
 }
 
-TEST_CASE("bvh: several meshes and spheres in one tree match a loop over all of them")
+TEST_CASE("bvh: several meshes in one tree match a loop over all of them")
 {
 	std::mt19937 gen(31);
 	std::uniform_real_distribution<float> position(0.f, 100.f);
-	std::uniform_real_distribution<float> radius(0.5f, 6.f);
 	std::uniform_real_distribution<float> offset(-8.f, 8.f);
 	Scene scene;
 	addMaterials(scene, 1);
 	std::vector<Triangle> triangles;
-	std::vector<Sphere> spheres;
 	for (int mesh = 0; mesh < 5; ++mesh)
 	{
 		std::vector<Triangle> builder;
@@ -245,48 +243,28 @@ TEST_CASE("bvh: several meshes and spheres in one tree match a loop over all of 
 			triangles.emplace_back(a, b, c, 0);
 		}
 		scene.addMesh(builder);
-		for (int i = 0; i < 8; ++i)
-		{
-			spheres.emplace_back(Point3f(position(gen), position(gen), position(gen)), radius(gen),
-								 0);
-			scene.addSphere(spheres.back());
-		}
 	}
 
-	int sphereHits = 0;
+	int hits = 0;
 	for (int i = 0; i < 4000; ++i)
 	{
 		const Ray ray = randomRay(gen);
-		auto expected = bruteForce(triangles, ray);
-		bool sphereFirst = false;
-		for (const Sphere &sphere : spheres)
-		{
-			const auto hit = sphere.intersect(ray);
-			if (hit.has_value() && (!expected.has_value() || hit->t < expected->t))
-			{
-				expected.emplace(hit.value());
-				sphereFirst = true;
-			}
-		}
+		const auto expected = bruteForce(triangles, ray);
 		const auto actual = scene.intersect(ray);
 		REQUIRE(actual.has_value() == expected.has_value());
 		if (expected.has_value())
 		{
-			sphereHits += sphereFirst;
+			++hits;
 			CHECK(actual->t == expected->t);
 			CHECK(actual->normal == expected->normal);
 		}
 
 		const float tMax = 40.f;
-		bool blocked = bruteForceOccluded(triangles, ray, 1e-3f, tMax);
-		for (const Sphere &sphere : spheres)
-		{
-			blocked = blocked || sphere.occluded(ray, 1e-3f, tMax);
-		}
+		const bool blocked = bruteForceOccluded(triangles, ray, 1e-3f, tMax);
 		const Point3f target = ray.origin + ray.direction * (tMax + 1e-3f);
 		CHECK(scene.isPointVisible(ray.origin, target) == !blocked);
 	}
-	CHECK(sphereHits > 50);
+	CHECK(hits > 50);
 }
 
 TEST_CASE("bvh: something added after a query is found by the next one")
@@ -304,9 +282,6 @@ TEST_CASE("bvh: something added after a query is found by the next one")
 	scene.addMesh(near);
 	CHECK(scene.intersect(ray)->material == 1);
 	CHECK_FALSE(scene.isPointVisible(Point3f(0, 0, 0), Point3f(0, 0, 7)));
-
-	scene.addSphere(Sphere(Point3f(0, 0, 2), 0.5f, 0));
-	CHECK(scene.intersect(ray)->t == doctest::Approx(1.5f));
 }
 
 TEST_CASE("bvh: the first queries may come from many threads at once")

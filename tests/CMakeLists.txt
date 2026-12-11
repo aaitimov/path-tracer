@@ -17,7 +17,6 @@ add_executable(unit_tests
   orbit_camera_test.cpp
   render_test.cpp
   scenes_test.cpp
-  sphere_test.cpp
   texture_test.cpp
   sample_test.cpp
   test_random.cpp

@@ -9,6 +9,7 @@
 
 #include "gpu.h"
 #include "renderer.h"
+#include "test_meshes.h"
 #include "test_scenes.h"
 #include "texture.h"
 
@@ -134,89 +135,6 @@ TEST_CASE("gpu: every scene renders as on the CPU, up to float rounding")
 		checkAgreement(cpu, gpu);
 		CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
 	}
-}
-
-namespace
-{
-// A sphere of triangles (an octahedron, each face split into 4^levels) with smooth normals: the
-// direction from the centre at each vertex. Leaning normals across each face, so every hit reads
-// and interpolates the shading data.
-void addSmoothSphere(Scene &scene, const Point3f &centre, float radius, MaterialId material)
-{
-	std::vector<std::array<Vec3f, 3>> faces;
-	const Vec3f x(1.f, 0.f, 0.f), y(0.f, 1.f, 0.f), z(0.f, 0.f, 1.f);
-	for (const Vec3f &sx : {x, -x})
-	{
-		for (const Vec3f &sy : {y, -y})
-		{
-			for (const Vec3f &sz : {z, -z})
-			{
-				// Counter-clockwise seen from outside.
-				const bool flip = (sx.x * sy.y * sz.z) < 0.f;
-				faces.push_back(flip ? std::array<Vec3f, 3>{sx, sz, sy}
-									 : std::array<Vec3f, 3>{sx, sy, sz});
-			}
-		}
-	}
-	for (int level = 0; level < 3; ++level)
-	{
-		std::vector<std::array<Vec3f, 3>> finer;
-		for (const auto &[a, b, c] : faces)
-		{
-			const Vec3f ab = glm::normalize(a + b), bc = glm::normalize(b + c),
-						ca = glm::normalize(c + a);
-			finer.push_back({a, ab, ca});
-			finer.push_back({ab, b, bc});
-			finer.push_back({ca, bc, c});
-			finer.push_back({ab, bc, ca});
-		}
-		faces = finer;
-	}
-	std::vector<Triangle> triangles;
-	std::vector<TriangleShading> shading;
-	for (const auto &[a, b, c] : faces)
-	{
-		triangles.emplace_back(centre + radius * a, centre + radius * b, centre + radius * c,
-							   material);
-		shading.emplace_back(
-			std::array<Normal3f, 3>{a, b, c},
-			std::array<TexCoord, 3>{TexCoord(0.f), TexCoord(1.f, 0.f), TexCoord(0.f, 1.f)});
-	}
-	scene.addMesh(triangles, shading);
-}
-} // namespace
-
-TEST_CASE("gpu: analytic spheres render as on the CPU")
-{
-	// No scene file makes analytic spheres (glTF has only meshes), so add them in code: the
-	// Cornell box with a mirror, a glass, a metal and a plastic sphere, the mirror where the old
-	// mirror-spheres scene had it (seen near its silhouette, tests/sphere_test.cpp).
-	const auto make = [] {
-		LoadedScene loaded = loadSceneByName("cornell");
-		Scene &scene = *loaded.scene;
-		const MaterialId mirror = scene.addMaterial(Material::mirror(Color(1.f, 1.f, 1.f)));
-		const MaterialId glass = scene.addMaterial(Material::glass(Color(1.f, 1.f, 1.f), 1.5f));
-		const MaterialId metal = scene.addMaterial(Material::glossy(Color(0.9f, 0.7f, 0.3f), 0.2f));
-		const MaterialId plastic =
-			scene.addMaterial(Material::plastic(Color(0.2f, 0.3f, 0.8f), 0.1f));
-		scene.addSphere(Sphere(Point3f(240.f, 55.f, 225.f), 55.f, mirror));
-		scene.addSphere(Sphere(Point3f(400.f, 100.f, 300.f), 90.f, glass));
-		scene.addSphere(Sphere(Point3f(140.f, 200.f, 380.f), 60.f, metal));
-		scene.addSphere(Sphere(Point3f(380.f, 330.f, 200.f), 50.f, plastic));
-		Renderer result(loaded.camera.makeCamera(64, 64), std::move(loaded.scene));
-		result.setSeed(13);
-		return result;
-	};
-	Renderer cpu = make();
-	Renderer gpu = make();
-	if (!haveGpu(gpu))
-	{
-		return;
-	}
-	cpu.render(8);
-	gpu.render(8);
-	checkAgreement(cpu, gpu);
-	CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
 }
 
 TEST_CASE("gpu: smooth-shaded meshes render as on the CPU")

@@ -83,28 +83,3 @@ TexCoord TriangleShading::uv(int vertex) const
 {
 	return vertex == 0 ? TexCoord(m_uA, m_vA) : vertex == 1 ? m_uvB : m_uvC;
 }
-
-Sphere::Sphere(const Point3f &center, float radius, MaterialId material)
-	: m_center(center), m_radius(radius), m_material(material)
-{
-	if (!(radius > 0.f) || !std::isfinite(radius))
-	{
-		throw std::invalid_argument("A sphere needs a positive, finite radius");
-	}
-}
-
-Aabb Sphere::bounds() const
-{
-	const Vec3f magnitude = glm::abs(m_center);
-	const float farthest = std::max(magnitude.x, std::max(magnitude.y, magnitude.z));
-	const float padding = 1e-4f * (m_radius + farthest);
-	Aabb box;
-	box.grow(m_center - Vec3f(m_radius + padding));
-	box.grow(m_center + Vec3f(m_radius + padding));
-	return box;
-}
-
-MaterialId Sphere::material() const
-{
-	return m_material;
-}

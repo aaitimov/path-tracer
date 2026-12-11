@@ -26,7 +26,6 @@ enum Slot : NSUInteger
 {
 	kTriangles,
 	kShading,
-	kSpheres,
 	kMaterials,
 	kTextures,
 	kTexels,
@@ -71,7 +70,7 @@ private:
 	// A buffer holding a copy of `bytes` bytes at `data`, or zeros if `data` is null.
 	id<MTLBuffer> buffer(const void *data, std::size_t bytes)
 	{
-		// Metal has no empty buffers; a scene without spheres still binds one.
+		// Metal has no empty buffers; a scene without, say, textures still binds one.
 		const std::size_t length = std::max<std::size_t>(bytes, 16);
 		id<MTLBuffer> result = [m_device newBufferWithLength:length
 													 options:MTLResourceStorageModeShared];
@@ -98,7 +97,6 @@ public:
 	{
 		m_buffers[kTriangles] = buffer(scene.triangles);
 		m_buffers[kShading] = buffer(scene.shading);
-		m_buffers[kSpheres] = buffer(scene.spheres);
 		m_buffers[kMaterials] = buffer(scene.materials);
 		m_buffers[kTextures] = buffer(scene.textures);
 		m_buffers[kTexels] = buffer(scene.texels);

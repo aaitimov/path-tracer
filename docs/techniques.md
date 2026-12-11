@@ -212,7 +212,7 @@ below, with code. "PBRT" in the lists means this book.
 
   Read: PBRT, the chapter on textures (texture coordinates, filtering, and why sRGB has to be
   decoded); the sRGB curve is IEC 61966-2-1.
-- **Bounding volume hierarchy (BVH).** One tree over all the triangles and spheres of a scene
+- **Bounding volume hierarchy (BVH).** One tree over all the triangles of a scene
   (`Scene` in `src/scene.cpp`). Primitives are grouped in a tree of bounding boxes so that a ray
   skips whole groups it misses. It turned the 6320-triangle teapot from 6 minutes to 3 seconds.
   Built in `src/bvh.cpp`, walked in `shaders/scene.slang`. Read: PBRT, the chapter on primitives

@@ -60,20 +60,6 @@ void Scene::addMesh(const std::vector<Triangle> &mesh, const std::vector<Triangl
 	m_bvhStale = true;
 }
 
-void Scene::addSphere(const Sphere &sphere)
-{
-	if (sphere.material() >= m_materials.size())
-	{
-		throw std::invalid_argument("A sphere uses a material that is not in the scene");
-	}
-	if (!m_materials[sphere.material()].emission().isBlack())
-	{
-		throw std::invalid_argument("An emitting sphere is not supported yet; use a mesh");
-	}
-	m_spheres.push_back(sphere);
-	m_bvhStale = true;
-}
-
 void Scene::addPointLight(const PointLight &light)
 {
 	m_pointLights.push_back(light);
@@ -96,14 +82,10 @@ void Scene::updateBvh() const
 		return; // another thread built it while this one waited
 	}
 	std::vector<Aabb> bounds;
-	bounds.reserve(m_triangles.size() + m_spheres.size());
+	bounds.reserve(m_triangles.size());
 	for (const Triangle &triangle : m_triangles)
 	{
 		bounds.push_back(triangle.bounds());
-	}
-	for (const Sphere &sphere : m_spheres)
-	{
-		bounds.push_back(sphere.bounds());
 	}
 	m_bvh = Bvh(bounds);
 	m_bvhStale.store(false, std::memory_order_release);
@@ -112,8 +94,8 @@ void Scene::updateBvh() const
 SceneArrays Scene::arrays() const
 {
 	updateBvh();
-	return {m_triangles, m_shading, m_spheres,	  m_materials,	 m_textures,
-			m_texels,	 m_bvh,		m_areaLights, m_pointLights, m_sky};
+	return {m_triangles, m_shading,	   m_materials,	  m_textures, m_texels,
+			m_bvh,		 m_areaLights, m_pointLights, m_sky};
 }
 
 void Scene::setSky(const Sky &sky)
