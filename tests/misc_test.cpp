@@ -44,11 +44,11 @@ TEST_CASE("color clamp and isBlack")
 TEST_CASE("materials know their type and colour")
 {
 	const Material diffuse = Material::diffuse(Color(0.25f, 0.5f, 0.75f));
-	CHECK(diffuse.type() == Material::Type::Diffuse);
+	CHECK(diffuse.type() == Material::Type::Standard);
 	CHECK(diffuse.color().g == doctest::Approx(0.5f));
-	const Material mirror = Material::mirror(Color(0.9f, 0.9f, 0.9f));
-	CHECK(mirror.type() == Material::Type::Mirror);
-	CHECK(mirror.color().r == doctest::Approx(0.9f));
+	const Material glass = Material::glass(Color(0.9f, 0.9f, 0.9f), 1.5f);
+	CHECK(glass.type() == Material::Type::Glass);
+	CHECK(glass.color().r == doctest::Approx(0.9f));
 }
 
 TEST_CASE("seeding makes the random sequence repeatable")

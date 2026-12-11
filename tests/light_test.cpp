@@ -367,8 +367,8 @@ TEST_CASE("mis: light sampling, BSDF sampling and their weighted sum agree, for 
 {
 	// Seen from the side, so the reflection of the light lands near the middle of it.
 	const Vec3f wo = normalize(Vec3f(0.3f, 1.f, 0.1f));
-	checkStrategiesAgree(Material::glossy(Color(1.f, 1.f, 1.f), 0.5f), wo, 0.03);
-	checkStrategiesAgree(Material::glossy(Color(0.9f, 0.6f, 0.3f), 0.8f), wo, 0.03);
+	checkStrategiesAgree(Material::standard(Color(1.f, 1.f, 1.f), 1.f, 0.5f), wo, 0.03);
+	checkStrategiesAgree(Material::standard(Color(0.9f, 0.6f, 0.3f), 1.f, 0.8f), wo, 0.03);
 }
 
 TEST_CASE("an emitting surface blocks light from other lights")

@@ -18,11 +18,11 @@ struct BsdfSample
 	Vec3f direction; // wi: the bounce direction, unit length
 	Color f;		 // the BSDF value for (direction, wo); see isDelta
 	float pdf;		 // the probability density of picking `direction` (per unit solid angle)
-	bool isDelta;	 // a mirror or glass: a few possible directions, so evalBsdf and pdfBsdf are 0
+	bool isDelta;	 // glass: a few possible directions, so evalBsdf and pdfBsdf are 0
 };
 
-/* True for materials whose BSDF is a delta function (a mirror, glass, thin glass): only the mirror
- * and refracted directions carry light, so a light cannot be sampled for them. */
+/* True for materials whose BSDF is a delta function (glass, thin glass): only the mirror and
+ * refracted directions carry light, so a light cannot be sampled for them. */
 bool isDelta(const Material &material);
 
 /* Picks a bounce direction. `u1` and `u2` are uniform random numbers in [0, 1); a delta material

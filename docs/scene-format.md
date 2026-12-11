@@ -16,12 +16,16 @@ are a unit icosphere placed by their nodes.
 
 What a glTF material becomes (the table under *Materials* below):
 
-- `diffuse`: matt, scatters light equally in all directions; its colour is the share of light it reflects.
-- `mirror`: a perfect mirror.
-- `glossy`: a rough metal, a blurred reflection tinted by its colour (the reflectance looking straight at it, rising towards
-  1 at grazing angles), with a roughness in (0, 1]: small is sharp, 1 very blurred. glTF's roughness, on the same scale.
-- `plastic`: a diffuse base of its colour under a clear coat (4% reflection head-on) with a roughness.
-- `standard`: glTF's metallic-roughness material, a blend of the two above by metalness.
+- `standard`: glTF's metallic-roughness material, for every opaque surface. A blend, by `metallic` in [0, 1], of
+  - a metal: a reflection tinted by the base colour (the reflectance looking straight at it, rising towards 1 at grazing
+    angles), blurred by the roughness;
+  - a dielectric: a diffuse base of the base colour under a clear coat (4% reflection head-on, more at grazing angles), the
+    coat blurred by the same roughness. `KHR_materials_specular`'s factor scales the coat: at 0 there is none, and the
+    surface is matt, scattering light equally in all directions (Lambertian), as the Cornell walls are.
+
+  Roughness is in [0, 1], glTF's own scale: small is sharp, 1 very blurred. There are no perfect mirrors: at roughness 0
+  the reflection is as sharp as the model allows (a microfacet width of 0.001), within about a hundredth of a radian of the
+  mirror direction. The path tracer does not sample lights at such a mirror-smooth metal, only bounces off it.
 - `glass`: a solid of glass (or water, or diamond), with an index of refraction (1.5; 1.33 is water). At each surface the light
   reflects or bends into or out of it, as the Fresnel equations say; the inside and outside must be clear, so a glass object
   should be a closed mesh. Its colour multiplies the light at every surface it crosses. Light sampling cannot see through it:
@@ -50,16 +54,15 @@ area shows whatever colour it stores. They repeat outside [0, 1].
   skipped. Sparse accessors and quantized data (`KHR_mesh_quantization`) are read. A file that requires an extension this
   reader lacks, such as Draco or meshopt mesh compression or WebP and KTX2 images, is an error that names it. Skins, morph
   targets and animations are ignored (a skinned model renders in its bind pose).
-- **Materials**: glTF's metallic-roughness material is a material type of its own here, `standard`: a blend, by `metallic`, of `glossy` (a metal tinted by the base colour) and `plastic` (a diffuse base under a
-  4% coat), both of the material's roughness. A metallic-roughness texture varies both across the surface, point by point
-  (blue is metalness, green roughness, multiplied by the factors). Some glTF materials map onto other types:
+- **Materials**: glTF's metallic-roughness material is `standard` (above). A metallic-roughness texture varies metalness and
+  roughness across the surface, point by point (blue is metalness, green roughness, multiplied by the factors).
+  `KHR_materials_specular`'s factor is the coat's weight; its colour and textures are not read. Some glTF materials map
+  onto the other types:
 
   | glTF | Here |
   |---|---|
   | transmission (`KHR_materials_transmission`) with a volume (`KHR_materials_volume`, thickness > 0) | `glass`, with `KHR_materials_ior` (default 1.5) |
   | transmission without a volume (glTF's thin-walled case) | `thin-glass` |
-  | metallic 1 and roughness 0, without a metallic-roughness texture | `mirror` (exact, rather than a very narrow lobe) |
-  | metallic 0 with `KHR_materials_specular` factor 0, and no metallic-roughness texture | `diffuse` (otherwise the extension is ignored: the dielectric part keeps its 4% coat) |
   | older `KHR_materials_pbrSpecularGlossiness` | `standard` with metallic 0, the diffuse colour (and texture) and a roughness of 1 - glossiness |
   | no material | glTF's default: `standard`, white, metallic 1, roughness 1 |
 

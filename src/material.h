@@ -8,24 +8,20 @@ using MaterialId = std::uint32_t;
 
 /* How a surface reflects light.
  *
- * A surface is of one type. Diffuse scatters light equally in all directions (matt paint, chalk).
- * Mirror reflects it in the one mirror direction. Glossy is a rough metal: a blurred reflection
- * (brushed metal, a polished but not perfect surface). Plastic is a diffuse base under a glossy
- * coat (a billiard ball, a toy). Standard is glTF's metallic-roughness material, which covers
- * both and anything between them, with its values possibly varying across the surface. */
+ * A surface is of one type. Standard is glTF's metallic-roughness material, for every opaque
+ * surface: a metal (a reflection, blurred by roughness: brushed or polished metal), a dielectric (a
+ * diffuse base under a clear coat: paint, plastic; without the coat, matt chalk) or anything
+ * between them, with its values possibly varying across the surface. Glass and thin glass let
+ * light through. */
 class Material
 {
 public:
 	// NOLINTNEXTLINE(performance-enum-size): the shaders read it as a 32-bit uint (MaterialData).
 	enum class Type : std::uint32_t
 	{
-		Diffuse,
-		Mirror,
-		Glossy,
-		Plastic,
+		Standard,
 		Glass,
-		ThinGlass,
-		Standard
+		ThinGlass
 	};
 
 private:
@@ -42,37 +38,26 @@ private:
 	TextureId m_normalMap = kNoTexture;
 	float m_normalScale = 1.f;
 	TextureId m_emissiveMap = kNoTexture;
-	std::uint32_t m_pad = 0;
+	float m_specular = 1.f;
 
 	Material(Type type, const Color &color, float roughness, float ior);
 
 public:
-	/* A perfectly diffuse (Lambertian) surface. `albedo` is the share of the light it reflects,
-	 * per colour channel. */
-	static Material diffuse(const Color &albedo);
-
-	/* A perfect mirror. `reflectance` is the share of the light it reflects, per colour channel
-	 * (1 is an ideal mirror). */
-	static Material mirror(const Color &reflectance);
-
-	/* A rough metal (microfacet model with the GGX distribution, see docs/techniques.md).
-	 * `reflectance` is the share of the light reflected when looking straight at the surface, per
-	 * colour channel; it rises towards 1 at grazing angles (Fresnel). `roughness` is in (0, 1]:
-	 * small is a sharp reflection, 1 is very blurred. Throws std::invalid_argument otherwise;
-	 * use mirror() for a perfect mirror. */
-	static Material glossy(const Color &reflectance, float roughness);
-
-	/* A coated diffuse surface: a diffuse base of colour `albedo` under a clear glossy coat that
-	 * reflects 4% of the light when looking straight at it and more at grazing angles (an index of
-	 * refraction of 1.5). The coat's highlight is white, not tinted by `albedo`. `roughness` is of
-	 * the coat, in (0, 1], as for glossy(). Throws std::invalid_argument otherwise. */
-	static Material plastic(const Color &albedo, float roughness);
-
-	/* glTF's metallic-roughness material: a blend, by `metallic` in [0, 1], of glossy (a metal
-	 * whose reflection is tinted by `baseColor`) and plastic (a diffuse base of `baseColor` under a
-	 * clear coat), both of this `roughness` in [0, 1]. Throws std::invalid_argument outside those
-	 * ranges. */
+	/* glTF's metallic-roughness material, the one material for opaque surfaces: a blend, by
+	 * `metallic` in [0, 1], of
+	 * - a metal: a microfacet reflection (GGX, see docs/techniques.md) tinted by `baseColor`, the
+	 *   share of the light it reflects looking straight at it, rising towards 1 at grazing angles;
+	 * - a dielectric: a diffuse base of colour `baseColor` under a clear coat that reflects 4% of
+	 *   the light looking straight at it and more at grazing angles, with a white highlight;
+	 * both of this `roughness` in [0, 1]: small is a sharp reflection, 1 very blurred. Roughness 0
+	 * is as sharp as the GGX lobe gets (ggxAlpha in shaders/bsdf.slang), not a perfect mirror.
+	 * Throws std::invalid_argument outside those ranges. */
 	static Material standard(const Color &baseColor, float metallic, float roughness);
+
+	/* A matt surface: standard(albedo, 0, 1) without the coat (withSpecular(0)), which reflects
+	 * light equally in all directions (Lambertian). `albedo` is the share it reflects, per
+	 * channel. */
+	static Material diffuse(const Color &albedo);
 
 	/* Smooth glass, or any clear dielectric: at each surface the light either reflects or refracts,
 	 * with the Fresnel reflectance of index of refraction `ior` in [1, 4] (1.5 for glass, 1.33 for
@@ -110,6 +95,14 @@ public:
 
 	/* 0 for a type other than standard. */
 	float metallic() const;
+
+	/* The same standard material with its coat scaled by `specular` in [0, 1], as glTF's
+	 * KHR_materials_specular factor: 0 removes it, leaving a diffuse base (the metal is
+	 * unaffected). Throws std::invalid_argument outside [0, 1] or for another type. */
+	Material withSpecular(float specular) const;
+
+	/* 1 unless set with withSpecular. */
+	float specular() const;
 
 	/* The same material with a normal map, as glTF's normalTexture: a tangent-space normal per
 	 * point that tilts the shading normal of a mesh with texture coordinates (normalMapped in

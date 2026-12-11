@@ -485,18 +485,15 @@ private:
 			material = solid ? Material::glass(base, ior) : Material::thinGlass(base, ior);
 			textured = false;
 		}
-		else if (m.has_specular != 0 && m.specular.specular_factor <= 0.f && metallic == 0.f &&
-				 valuesImage == nullptr)
-		{
-			material = Material::diffuse(base); // a dielectric without its specular reflection
-		}
-		else if (metallic == 1.f && roughness == 0.f && valuesImage == nullptr)
-		{
-			material = Material::mirror(base); // exact, rather than a very narrow lobe
-		}
 		else
 		{
 			material = Material::standard(base, metallic, roughness);
+			if (m.has_specular != 0)
+			{
+				// KHR_materials_specular's factor scales the dielectric's coat (0: none, a matt
+				// surface). Its colour and textures are not read.
+				material = material.withSpecular(std::clamp(m.specular.specular_factor, 0.f, 1.f));
+			}
 			if (valuesImage != nullptr)
 			{
 				material = material.withMetallicRoughness(textureOf(*valuesImage));

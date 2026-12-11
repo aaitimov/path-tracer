@@ -7,37 +7,9 @@ Material::Material(Type type, const Color &color, float roughness, float ior)
 {
 }
 
-Material Material::diffuse(const Color &albedo)
-{
-	return Material(Type::Diffuse, albedo, 0.f, 1.f);
-}
-
-Material Material::mirror(const Color &reflectance)
-{
-	return Material(Type::Mirror, reflectance, 0.f, 1.f);
-}
-
-Material Material::glossy(const Color &reflectance, float roughness)
-{
-	// Written so that NaN is rejected too.
-	if (!(roughness > 0.f && roughness <= 1.f))
-	{
-		throw std::invalid_argument("Roughness must be in (0, 1]; use a mirror for none");
-	}
-	return Material(Type::Glossy, reflectance, roughness, 1.f);
-}
-
-Material Material::plastic(const Color &albedo, float roughness)
-{
-	if (!(roughness > 0.f && roughness <= 1.f))
-	{
-		throw std::invalid_argument("Roughness must be in (0, 1]");
-	}
-	return Material(Type::Plastic, albedo, roughness, 1.f);
-}
-
 Material Material::standard(const Color &baseColor, float metallic, float roughness)
 {
+	// Written so that NaN is rejected too.
 	if (!(metallic >= 0.f && metallic <= 1.f))
 	{
 		throw std::invalid_argument("Metallic must be in [0, 1]");
@@ -49,6 +21,11 @@ Material Material::standard(const Color &baseColor, float metallic, float roughn
 	Material material(Type::Standard, baseColor, roughness, 1.f);
 	material.m_metallic = metallic;
 	return material;
+}
+
+Material Material::diffuse(const Color &albedo)
+{
+	return standard(albedo, 0.f, 1.f).withSpecular(0.f);
 }
 
 Material Material::glass(const Color &color, float ior)
@@ -109,6 +86,26 @@ TextureId Material::metallicRoughness() const
 float Material::metallic() const
 {
 	return m_metallic;
+}
+
+Material Material::withSpecular(float specular) const
+{
+	if (m_type != Type::Standard)
+	{
+		throw std::invalid_argument("Only a standard material has a specular weight");
+	}
+	if (!(specular >= 0.f && specular <= 1.f))
+	{
+		throw std::invalid_argument("Specular must be in [0, 1]");
+	}
+	Material material = *this;
+	material.m_specular = specular;
+	return material;
+}
+
+float Material::specular() const
+{
+	return m_specular;
 }
 
 Material Material::withNormalMap(TextureId texture, float scale) const
