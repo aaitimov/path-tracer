@@ -100,6 +100,11 @@ TEST_CASE("invalid values are rejected with a non-zero exit code and a message")
 	CHECK(parse({"--height", "100000"}).exitCode.value_or(0) != 0);
 	CHECK(parse({"--seed", "-1"}).exitCode.value_or(0) != 0);
 	CHECK(parse({"--exposure", "21"}).exitCode.value_or(0) != 0);
+	for (const char *notFinite : {"nan", "NaN", "inf", "-inf"})
+	{
+		CAPTURE(notFinite);
+		CHECK(parse({"--exposure", notFinite}).exitCode.value_or(0) != 0);
+	}
 	CHECK(parse({"--exposure", "bright"}).exitCode.value_or(0) != 0);
 	CHECK(parse({"--tone-map", "reinhard"}).exitCode.value_or(0) != 0);
 }

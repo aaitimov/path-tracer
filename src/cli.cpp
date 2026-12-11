@@ -1,5 +1,7 @@
 #include "cli.h"
 #include <CLI/CLI.hpp>
+#include <cmath>
+#include <cstdlib>
 #include <map>
 
 namespace
@@ -28,6 +30,14 @@ void addDisplayOptions(CLI::App &app, DisplayOptions &options)
 	app.add_option("--exposure", options.exposure,
 				   "Brighten (positive) or darken (negative) the image by this many stops: +1 "
 				   "doubles the light")
+		// CLI::Range lets NaN through (its comparisons are false), which would make every pixel
+		// black.
+		->check(CLI::Validator(
+			[](const std::string &text) -> std::string {
+				const float value = std::strtof(text.c_str(), nullptr);
+				return std::isfinite(value) ? "" : "must be a number";
+			},
+			"FINITE"))
 		->check(CLI::Range(-20.f, 20.f));
 	const std::map<std::string, ToneMap> toneMaps{{"clip", ToneMap::Clip},
 												  {"filmic", ToneMap::Filmic}};
