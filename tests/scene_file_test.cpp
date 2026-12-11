@@ -2,6 +2,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -143,6 +144,126 @@ TEST_CASE("scene file: an OBJ mesh, found relative to the base directory")
 	REQUIRE(hit.has_value());
 	CHECK(hit->t == doctest::Approx(2.f));
 	std::filesystem::remove_all(dir);
+}
+
+namespace
+{
+// Loads a scene whose one mesh is `obj` (OBJ text, written to a file) with the mesh options
+// `options` (JSON members, or "").
+LoadedScene objScene(const std::string &obj, const std::string &options)
+{
+	// A directory per scene: ctest runs the test cases in parallel.
+	const std::filesystem::path dir =
+		std::filesystem::temp_directory_path() /
+		("pt_scene_file_test_" + std::to_string(std::hash<std::string>()(obj + options)));
+	std::filesystem::create_directories(dir);
+	{
+		std::ofstream file(dir / "mesh.obj");
+		file << obj;
+	}
+	LoadedScene loaded = parse(
+		scene(
+			R"("materials": {"m": {"type": "diffuse", "color": [1, 1, 1]}}, "meshes": [{"obj": "mesh.obj", "material": "m")" +
+			(options.empty() ? "" : ", " + options) + "}]"),
+		dir.string());
+	std::filesystem::remove_all(dir);
+	return loaded;
+}
+
+// A roof: two triangles meeting at a ridge along the z axis, sloping down to x = -1 and x = 1,
+// facing up (+y). Seen from above, the left slope's normal leans to -x, the right one's to +x.
+const char *const kRoof = "v -1 0 -1\nv 0 1 -1\nv 0 1 1\nv -1 0 1\nv 1 0 -1\nv 1 0 1\n"
+						  "f 1 4 3 2\nf 2 3 6 5\n";
+
+std::optional<Intersection> hitFromAbove(const LoadedScene &loaded, float x)
+{
+	return loaded.scene->intersect(Ray(Vec3f(x, 5.f, 0.f), Vec3f(0.f, -1.f, 0.f)));
+}
+} // namespace
+
+TEST_CASE("scene file: an OBJ's vertex normals and texture coordinates shade the mesh")
+{
+	// One quad in y = 0 with normals leaning +x and -x at its two sides, and texture coordinates.
+	const LoadedScene loaded =
+		objScene("v -1 0 -1\nv 1 0 -1\nv 1 0 1\nv -1 0 1\nvn -1 1 0\nvn 1 1 0\n"
+				 "vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nf 1/1/1 4/4/1 3/3/2 2/2/2\n",
+				 "");
+	const auto hit = loaded.scene->intersect(Ray(Vec3f(0.5f, 5.f, 0.f), Vec3f(0.f, -1.f, 0.f)));
+	REQUIRE(hit);
+	// Three quarters of the way from the -x side to the +x side.
+	const Normal3f expected = glm::normalize(Vec3f(0.25f * -1.f + 0.75f * 1.f, 1.f, 0.f));
+	CHECK(hit->shadingNormal.x == doctest::Approx(expected.x));
+	CHECK(hit->shadingNormal.y == doctest::Approx(expected.y));
+	CHECK(hit->normal.y == doctest::Approx(1.f));
+	CHECK(hit->uv.x == doctest::Approx(0.75f));
+	CHECK(hit->uv.y == doctest::Approx(0.5f));
+}
+
+TEST_CASE("scene file: a scaled mesh's normals are scaled inversely")
+{
+	// A normal leaning 45 degrees towards +x on a mesh stretched 2x along x leans less: (1/2, 1).
+	const LoadedScene loaded =
+		objScene("v -1 0 -1\nv 1 0 -1\nv 1 0 1\nv -1 0 1\nvn 1 1 0\nf 1//1 4//1 3//1 2//1\n",
+				 R"("scale": [2, 1, 1])");
+	const auto hit = loaded.scene->intersect(Ray(Vec3f(0.f, 5.f, 0.f), Vec3f(0.f, -1.f, 0.f)));
+	REQUIRE(hit);
+	const Normal3f expected = glm::normalize(Vec3f(0.5f, 1.f, 0.f));
+	CHECK(hit->shadingNormal.x == doctest::Approx(expected.x));
+	CHECK(hit->shadingNormal.y == doctest::Approx(expected.y));
+}
+
+TEST_CASE("scene file: smooth meshes average the normals at shared vertices")
+{
+	// Flat, each slope has its own normal right up to the ridge.
+	const LoadedScene flat = objScene(kRoof, "");
+	const auto left = hitFromAbove(flat, -0.01f);
+	REQUIRE(left);
+	CHECK(left->shadingNormal == left->normal);
+	CHECK(left->shadingNormal.x == doctest::Approx(-std::sqrt(0.5f)));
+
+	// Smooth, the normal at the ridge is the average of the two: straight up, and it turns
+	// gradually towards each slope's own at the eaves, where no other face shares the vertices.
+	const LoadedScene smooth = objScene(kRoof, R"("smooth": true)");
+	const auto nearRidge = hitFromAbove(smooth, -0.01f);
+	REQUIRE(nearRidge);
+	CHECK(std::fabs(nearRidge->shadingNormal.x) < 0.02f);
+	CHECK(nearRidge->normal.x == doctest::Approx(-std::sqrt(0.5f))); // geometry unchanged
+	const auto midSlope = hitFromAbove(smooth, -0.5f);
+	REQUIRE(midSlope);
+	const Normal3f expected =
+		glm::normalize(0.5f * Vec3f(0.f, 1.f, 0.f) + 0.5f * glm::normalize(Vec3f(-1.f, 1.f, 0.f)));
+	CHECK(midSlope->shadingNormal.x == doctest::Approx(expected.x).epsilon(1e-3));
+}
+
+TEST_CASE("scene file: an OBJ's own normals win over smooth, and bad options are errors")
+{
+	const LoadedScene loaded =
+		objScene("v -1 0 -1\nv 1 0 -1\nv 1 0 1\nv -1 0 1\nvn 1 1 0\nf 1//1 4//1 3//1 2//1\n",
+				 R"("smooth": true)");
+	const auto hit = loaded.scene->intersect(Ray(Vec3f(0.f, 5.f, 0.f), Vec3f(0.f, -1.f, 0.f)));
+	REQUIRE(hit);
+	CHECK(hit->shadingNormal.x == doctest::Approx(std::sqrt(0.5f)));
+
+	const std::string tri =
+		R"("materials": {"m": {"type": "diffuse", "color": [1, 1, 1]}}, "meshes": [{"material": "m", "triangles": [[[0, 0, 0], [1, 0, 0], [0, 1, 0]]])";
+	CHECK(mentions(errorOf(scene(tri + R"(, "smooth": 1}])")), "meshes[0].smooth: expected true"));
+	CHECK_NOTHROW(parse(scene(tri + R"(, "smooth": true}])")));
+}
+
+TEST_CASE("scene file: a mesh flattened by a zero scale keeps normals out of its plane")
+{
+	// Normals leaning towards +x, on a quad in y = 0 squashed to nothing along y: what is left of
+	// them points straight up, out of the plane, and the mesh loads as before.
+	const LoadedScene loaded =
+		objScene("v -1 0 -1\nv 1 0 -1\nv 1 0 1\nv -1 0 1\nvn 1 1 0\nf 1//1 4//1 3//1 2//1\n",
+				 R"("scale": [0.5, 0, 1])");
+	const auto hit = loaded.scene->intersect(Ray(Vec3f(0.f, 5.f, 0.f), Vec3f(0.f, -1.f, 0.f)));
+	REQUIRE(hit);
+	CHECK(hit->shadingNormal.y == doctest::Approx(1.f));
+	// A normal with nothing left after the scale ((1, 0, 0), squashed along y and z) falls back
+	// to the face's.
+	CHECK_NOTHROW(objScene("v -1 0 -1\nv 1 0 -1\nv 1 0 1\nvn 1 0 0\nf 1//1 3//1 2//1\n",
+						   R"("scale": [1, 0, 0])"));
 }
 
 namespace

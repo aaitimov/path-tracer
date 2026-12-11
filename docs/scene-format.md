@@ -52,6 +52,12 @@ Vectors and colours are arrays of 3 numbers. Colour components must not be negat
   which is then optional: it is an error if such faces exist and there is no default. A name in the map that the OBJ does not use is an
   error that lists the names it does use. The `.mtl` file named by `mtllib` is never read.
   Optional `scale` (a number, or `[x, y, z]`) and `translate` are applied in that order. Winding does not matter for how a surface reflects (surfaces are two-sided); it does for one that emits.
+  Shading: an OBJ face that gives vertex normals (`vn`) at all three corners of a triangle is shaded smoothly with them, and texture
+  coordinates (`vt`) are kept the same way. `"smooth": true` computes vertex normals where the file gives none: at each vertex, the
+  average of the normals of the faces that share it (weighted by their angles there), so a curved surface made of flat triangles looks
+  curved. Vertices are shared if their positions are exactly equal; every edge is smoothed, so a sharp edge (a box's) should be in a
+  separate mesh. `smooth` needs the faces wound consistently (all counter-clockwise seen from the same side): a face wound the other
+  way partly cancels its neighbours' normals. Example: `{"obj": "teapot.obj", "smooth": true, "material": "porcelain"}`.
 - `lights`: point lights, `{"type": "point", "position": [...], "intensity": ..., "color": [...]}` (`intensity` > 0,
   `color` defaults to white), and suns, `{"type": "sun", "direction": [...], "irradiance": ..., "color": [...]}`: light from
   infinitely far away, arriving from one direction everywhere, with hard shadows. `direction` points towards the sun (from the
@@ -75,4 +81,4 @@ wrong way leaves the scene dark. With `obj` meshes, any material mapped through 
 Keep a light a little away from other surfaces, not in their plane: a panel lying exactly in the ceiling fights with it, and
 rounding decides which of the two a ray hits. The Cornell scenes put the panel 0.1 below the ceiling.
 
-OBJ files: `v` and `f` statements only (see `src/obj.h`); polygons are fan-triangulated.
+OBJ files: `v`, `vn`, `vt`, `f` and `usemtl` statements (see `src/obj.h`); polygons are fan-triangulated.
