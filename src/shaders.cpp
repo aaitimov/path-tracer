@@ -146,7 +146,7 @@ struct ShaderLayout
 	static_assert(sizeof(Triangle) == sizeof(TriangleData) && sizeof(Triangle) == 64);
 	static_assert(offsetof(Triangle, m_a) == 0 && offsetof(Triangle, m_material) == 12);
 	static_assert(offsetof(Triangle, m_e1) == 16 && offsetof(Triangle, m_smooth) == 28);
-	static_assert(offsetof(Triangle, m_e2) == 32);
+	static_assert(offsetof(Triangle, m_e2) == 32 && offsetof(Triangle, m_id) == 44);
 	static_assert(offsetof(Triangle, m_normal) == 48);
 
 	static_assert(sizeof(TriangleShading) == sizeof(TriangleShadingData) &&
@@ -232,7 +232,6 @@ SceneView viewOf(const SceneArrays &scene)
 	view.texels_0 = bufferOf<std::uint32_t>(scene.texels);
 	view.srgbToLinear_0 = bufferOf<float>(srgbToLinearTable());
 	view.nodes_0 = bufferOf<BvhNode>(scene.bvh.nodes());
-	view.order_0 = bufferOf<std::uint32_t>(scene.bvh.order());
 	view.nodeCount_0 = static_cast<std::uint32_t>(scene.bvh.nodes().size());
 	return view;
 }

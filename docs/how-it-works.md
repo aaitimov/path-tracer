@@ -67,7 +67,7 @@ of their own until #133; since scenes became glTF, which has only meshes, sphere
 |---|---|
 | `triangles` | every triangle of every mesh, 64 bytes each: a corner, two edges, the normal and a material index |
 | `materials` | type (standard, glass, thin glass), colour, roughness, metalness, specular weight, IOR, emission, textures |
-| `bvh.nodes()`, `bvh.order()` | one BVH over all the triangles |
+| `bvh.nodes()` | one BVH over all the triangles, which are stored in its leaf order (a leaf's are at its `offset`) |
 | `areaLights` | indices of the emitting triangles and their running total of area, to pick one by area |
 | `pointLights` | position, intensity, colour |
 

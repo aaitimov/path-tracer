@@ -53,7 +53,8 @@ public:
 	 * nodes are in depth-first order: an inner node is followed by its left child's subtree, then
 	 * its right child's, and its `offset` is the index just past its whole subtree (the traversal
 	 * needs no stack; see shaders/scene.slang). A leaf has `count` > 0 primitives, starting at
-	 * `offset` in order(). */
+	 * `offset` in order(). The scene stores its triangles in that order, so a leaf's are at
+	 * `offset` in the scene's array (Scene::updateBvh). */
 	struct Node
 	{
 		Point3f boxMin;

@@ -15,15 +15,18 @@
 class Scene
 {
 private:
-	// Flat arrays: the triangles of all meshes together, which the BVH covers.
-	std::vector<Triangle> m_triangles;
-	std::vector<TriangleShading> m_shading; // one per triangle
+	// Flat arrays: the triangles of all meshes together, which the BVH covers. updateBvh reorders
+	// them (and the area lights' indices into them) into the tree's leaf order, so that the
+	// traversal reads a leaf's triangles directly, without an index array; hence mutable, guarded
+	// like the tree.
+	mutable std::vector<Triangle> m_triangles;
+	mutable std::vector<TriangleShading> m_shading; // one per triangle
 	std::vector<Material> m_materials;
 	std::vector<TextureData> m_textures;
 	std::vector<std::uint32_t> m_texels; // of all textures, one after the other
 	std::vector<PointLight> m_pointLights;
-	AreaLights m_areaLights; // the triangles whose material emits
-	Sky m_sky;				 // black: no sky
+	mutable AreaLights m_areaLights; // the triangles whose material emits
+	Sky m_sky;						 // black: no sky
 
 	// Built by the first query after something was added. Queries run on many threads at once, so
 	// the build is guarded; adding while querying is not allowed.

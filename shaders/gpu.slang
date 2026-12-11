@@ -20,7 +20,6 @@ StructuredBuffer<TextureData> textures;
 StructuredBuffer<uint> texels;
 StructuredBuffer<float> srgbToLinear;
 StructuredBuffer<BvhNode> nodes;
-StructuredBuffer<uint> order;
 StructuredBuffer<uint> areaTriangles;
 StructuredBuffer<float> cumulativeArea;
 StructuredBuffer<PointLightData> pointLights;
@@ -86,7 +85,6 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	scene.texels = texels;
 	scene.srgbToLinear = srgbToLinear;
 	scene.nodes = nodes;
-	scene.order = order;
 	scene.nodeCount = pass.nodeCount;
 	LightsView lights;
 	lights.areaTriangles = areaTriangles;

@@ -51,6 +51,7 @@ void Scene::addMesh(const std::vector<Triangle> &mesh, const std::vector<Triangl
 			m_areaLights.add(static_cast<std::uint32_t>(m_triangles.size()), triangle);
 		}
 		m_triangles.push_back(triangle);
+		m_triangles.back().m_id = static_cast<std::uint32_t>(m_triangles.size() - 1);
 		// Bit 1: shading data; bit 2: also a normal map, so that a hit need not read the material
 		// to find out (about 2% of a GPU render of a scene with texture coordinates).
 		const bool normalMapped = m_materials[triangle.material()].normalMap() != kNoTexture;
@@ -88,6 +89,22 @@ void Scene::updateBvh() const
 		bounds.push_back(triangle.bounds());
 	}
 	m_bvh = Bvh(bounds);
+	// Store the triangles in the tree's order: leaf i's are then at its offset in m_triangles.
+	const std::vector<std::uint32_t> &order = m_bvh.order();
+	std::vector<Triangle> triangles;
+	std::vector<TriangleShading> shading;
+	triangles.reserve(order.size());
+	shading.reserve(order.size());
+	std::vector<std::uint32_t> newIndex(order.size());
+	for (std::size_t i = 0; i < order.size(); ++i)
+	{
+		triangles.push_back(m_triangles[order[i]]);
+		shading.push_back(m_shading[order[i]]);
+		newIndex[order[i]] = static_cast<std::uint32_t>(i);
+	}
+	m_triangles = std::move(triangles);
+	m_shading = std::move(shading);
+	m_areaLights.renumber(newIndex);
 	m_bvhStale.store(false, std::memory_order_release);
 }
 
