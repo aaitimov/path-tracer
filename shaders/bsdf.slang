@@ -28,6 +28,8 @@ __extern_cpp public struct MaterialData
                                    // and roughness (kNoTexture for none)
     public uint normalMap;   // tilts the shading normal (kNoTexture for none): see normalMapped
     public float normalScale; // how far: scales the map's tilt (glTF's normalTexture.scale)
+    public uint emissiveMap;  // multiplies emission (kNoTexture for none): sRGB colour
+    public uint pad;
 }
 
 public static const float kPi = 3.14159265358979323846f;

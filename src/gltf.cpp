@@ -399,7 +399,8 @@ private:
 	 * nearest of this renderer's types. */
 	/* The texture coordinate set a material's textures use. A triangle holds one set, so it is
 	 * the first textured slot's: the base colour (or specular-glossiness diffuse) texture's, else
-	 * the metallic-roughness texture's, else the normal texture's; set 0 without textures. */
+	 * the metallic-roughness texture's, else the normal or emissive texture's; set 0 without
+	 * textures. */
 	static cgltf_int uvSetOf(const cgltf_material *m)
 	{
 		if (m == nullptr)
@@ -409,7 +410,8 @@ private:
 		for (const cgltf_texture_view *view :
 			 {&m->pbr_metallic_roughness.base_color_texture,
 			  &m->pbr_specular_glossiness.diffuse_texture,
-			  &m->pbr_metallic_roughness.metallic_roughness_texture, &m->normal_texture})
+			  &m->pbr_metallic_roughness.metallic_roughness_texture, &m->normal_texture,
+			  &m->emissive_texture})
 		{
 			if (view->texture != nullptr)
 			{
@@ -502,17 +504,20 @@ private:
 											  m.normal_texture.scale);
 		}
 
-		// An emissive texture (lit-up details, such as a display) is not read yet; its factor alone
-		// would make the whole surface glow, so such a material gives off no light for now.
-		const float strength = m.emissive_texture.texture != nullptr ? 0.f
-							   : m.has_emissive_strength != 0
-								   ? m.emissive_strength.emissive_strength
-								   : 1.f;
+		const float strength =
+			m.has_emissive_strength != 0 ? m.emissive_strength.emissive_strength : 1.f;
 		const Color emission(m.emissive_factor[0] * strength, m.emissive_factor[1] * strength,
 							 m.emissive_factor[2] * strength);
 		if (emission.r > 0.f || emission.g > 0.f || emission.b > 0.f)
 		{
 			material = material.emitting(emission);
+			const cgltf_texture *glow = m.emissive_texture.texture;
+			if (glow != nullptr && glow->image != nullptr)
+			{
+				// Details that glow (a display, a visor) rather than a lamp: they do not stop the
+				// file from getting the studio sky (litByItself).
+				material = material.withEmissiveMap(textureOf(*glow->image));
+			}
 		}
 		return material;
 	}
@@ -577,6 +582,25 @@ private:
 };
 } // namespace
 
+namespace
+{
+// Whether the scene has a light of its own: a point light or sun, or an emitting triangle whose
+// material glows all over (a lamp). One with an emissive texture only has glowing details (a
+// display, a visor), which would not light a model, however bright the texture is.
+bool litByItself(const Scene &scene)
+{
+	const SceneArrays arrays = scene.arrays();
+	if (!arrays.pointLights.empty())
+	{
+		return true;
+	}
+	const auto &emitting = arrays.areaLights.triangles();
+	return std::any_of(emitting.begin(), emitting.end(), [&arrays](std::uint32_t index) {
+		return arrays.materials[arrays.triangles[index].material()].emissiveMap() == kNoTexture;
+	});
+}
+} // namespace
+
 LoadedScene loadGltfFile(const std::string &path)
 {
 	cgltf_options options{};
@@ -625,9 +649,9 @@ LoadedScene loadGltfFile(const std::string &path)
 		throw std::runtime_error(message.rfind(path, 0) == 0 ? message : path + ": " + message);
 	}
 	loaded.camera = loader.camera();
-	if (loaded.scene->numberOfLights() == 0)
+	if (!litByItself(*loaded.scene))
 	{
-		// Nothing gives off light: a uniform white sky, as a studio would light a model.
+		// No light, nor a lamp-like material: a uniform white sky, as a studio would light a model.
 		loaded.scene->setSky({Color(1.f, 1.f, 1.f), Color(1.f, 1.f, 1.f)});
 	}
 	return loaded;

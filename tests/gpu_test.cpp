@@ -237,6 +237,13 @@ TEST_CASE("gpu: standard materials with metallic-roughness textures render as on
 								  .withNormalMap(bumps, 0.8f));
 		addSmoothSphere(scene, Point3f(400.f, 100.f, 300.f), 90.f, blend);
 		addSmoothSphere(scene, Point3f(180.f, 120.f, 250.f), 100.f, textured);
+		// A small ball that glows in two colours, from an emissive texture: seen by bounces and
+		// picked by light sampling at its texture coordinates.
+		const TextureId glow = scene.addTexture(Texture(2, 1, {0x000040ffu, 0x00ff8000u}));
+		const MaterialId lamp = scene.addMaterial(Material::diffuse(Color(0.f, 0.f, 0.f))
+													  .emitting(Color(6.f, 6.f, 6.f))
+													  .withEmissiveMap(glow));
+		addSmoothSphere(scene, Point3f(300.f, 300.f, 150.f), 40.f, lamp);
 		Renderer result(loaded.camera.makeCamera(64, 64), std::move(loaded.scene));
 		result.setSeed(5);
 		return result;

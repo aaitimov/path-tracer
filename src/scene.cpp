@@ -22,7 +22,7 @@ MaterialId Scene::addMaterial(const Material &material)
 {
 	const auto missing = [this](TextureId t) { return t != kNoTexture && t >= m_textures.size(); };
 	if (missing(material.texture()) || missing(material.metallicRoughness()) ||
-		missing(material.normalMap()))
+		missing(material.normalMap()) || missing(material.emissiveMap()))
 	{
 		throw std::invalid_argument("A material uses a texture the scene does not have");
 	}
