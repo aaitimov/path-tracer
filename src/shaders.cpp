@@ -3,6 +3,7 @@
 // can be included in one file only, so every wrapper is here.
 #include <cstddef>
 #include <cstring>
+#include <stdexcept>
 #include <type_traits>
 #include "bsdf.h"
 #include "random.h"
