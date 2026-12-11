@@ -7,7 +7,7 @@
 // float3 is followed by a 4-byte member, so the layout is also what a GPU expects.
 module scene;
 
-import bsdf; // the material types
+import bsdf; // the material types and MaterialData
 
 // Rays whose direction makes |cos| below this with the triangle normal are treated as parallel to
 // its plane. Using the cosine (rather than the raw determinant, which scales with the triangle's
@@ -44,15 +44,6 @@ __extern_cpp public struct SphereData
 	public uint pad1;
 	public uint pad2;
 	public uint pad3;
-}
-
-__extern_cpp public struct MaterialData
-{
-	public float3 color;
-	public uint type;		// see shaders/bsdf.slang
-	public float3 emission; // black unless the material emits
-	public float roughness;
-	public float ior;
 }
 
 // The nodes are in depth-first order: an inner node is followed by its left child's subtree, then

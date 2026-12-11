@@ -3,6 +3,7 @@
 // can be included in one file only, so every wrapper is here.
 #include <cstddef>
 #include <cstring>
+#include <type_traits>
 #include "bsdf.h"
 #include "random.h"
 #include "sample.h"
@@ -44,9 +45,25 @@ Color toColor(const Float3 &v)
 
 using UInt4 = Vector<std::uint32_t, 4>;
 
-std::uint32_t typeOf(const Material &material)
+// A copy of a C++ object as the shader struct of the same layout (ShaderLayout), for a generated
+// function that takes it by pointer. A copy, so that the function cannot change the caller's
+// object whatever it does with its parameter; it lives until the end of the call's expression.
+template <class Shader> struct ShaderCopy
 {
-	return static_cast<std::uint32_t>(material.type());
+	Shader value;
+	operator Shader *()
+	{
+		return &value;
+	} // NOLINT(google-explicit-constructor): passed as is
+};
+
+template <class Shader, class Cpp> ShaderCopy<Shader> asShader(const Cpp &item)
+{
+	// The shader struct is the C++ object's layout, or a prefix of it (Camera).
+	static_assert(sizeof(Shader) <= sizeof(Cpp) && std::is_trivially_copyable_v<Cpp>);
+	ShaderCopy<Shader> copy{};
+	std::memcpy(&copy.value, &item, sizeof(Shader));
+	return copy;
 }
 } // namespace
 
@@ -63,21 +80,20 @@ BsdfSample sampleBsdf(const Material &material, const Vec3f &wo, const Normal3f 
 	Float3 f;
 	float pdf = 0.f;
 	bool delta = false;
-	slangSampleBsdf(typeOf(material), toSlang(material.color()), material.roughness(),
-					material.ior(), toSlang(wo), toSlang(normal), frontFace, u1, u2, &direction, &f,
-					&pdf, &delta);
+	slangSampleBsdf(asShader<MaterialData>(material), toSlang(wo), toSlang(normal), frontFace, u1,
+					u2, &direction, &f, &pdf, &delta);
 	return {toVector(direction), toColor(f), pdf, delta};
 }
 
 Color evalBsdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal)
 {
-	return toColor(slangEvalBsdf(typeOf(material), toSlang(material.color()), material.roughness(),
-								 toSlang(wi), toSlang(wo), toSlang(normal)));
+	return toColor(
+		slangEvalBsdf(asShader<MaterialData>(material), toSlang(wi), toSlang(wo), toSlang(normal)));
 }
 
 float pdfBsdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal)
 {
-	return slangPdfBsdf(typeOf(material), material.roughness(), toSlang(wi), toSlang(wo),
+	return slangPdfBsdf(asShader<MaterialData>(material), toSlang(wi), toSlang(wo),
 						toSlang(normal));
 }
 
@@ -123,9 +139,9 @@ unsigned Rng::nextIndex(unsigned count)
 	return value;
 }
 
-// The C++ types whose arrays the shaders read have the shaders' layouts (shaders/scene.slang): the
-// same size, and the members at the offsets the Slang declarations give them. The ray query tests
-// would fail on a mismatch too; these say where it is.
+// The C++ types whose arrays the shaders read have the shaders' layouts (shaders/scene.slang;
+// MaterialData in shaders/bsdf.slang): the same size, and the members at the offsets the Slang
+// declarations give them. The ray query tests would fail on a mismatch too; these say where it is.
 struct ShaderLayout
 {
 	static_assert(sizeof(Vec3f) == 12 && sizeof(Color) == 12, "float3 is 12 bytes in the shaders");
@@ -194,11 +210,6 @@ template <class Shader, class Cpp> StructuredBuffer<Shader> bufferOf(const std::
 	return buffer;
 }
 
-template <class Shader, class Cpp> Shader *asShader(const Cpp &item)
-{
-	return reinterpret_cast<Shader *>(const_cast<Cpp *>(&item));
-}
-
 SceneView viewOf(const SceneArrays &scene)
 {
 	SceneView view;
@@ -234,7 +245,7 @@ std::optional<Intersection> toIntersection(const SurfaceHit &hit)
 	}
 	Intersection intersection(hit.t_0, hit.material_1, toVector(hit.normal_1));
 	intersection.frontFace = hit.frontFace_0;
-	intersection.emission = toColor(hit.emission_0);
+	intersection.emission = toColor(hit.emission_1);
 	return intersection;
 }
 } // namespace

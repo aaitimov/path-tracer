@@ -12,6 +12,17 @@ public static const uint kPlastic = 3u;
 public static const uint kGlass = 4u;
 public static const uint kThinGlass = 5u; // a window pane: see Material::thinGlass
 
+// A material, as the scene's materials array holds it (Material in src/material.h has the same
+// layout). The BSDF functions take it whole, so a new field needs no new parameters.
+__extern_cpp public struct MaterialData
+{
+    public float3 color;
+    public uint type;       // kDiffuse, ...
+    public float3 emission; // black unless the material emits
+    public float roughness; // glossy and plastic
+    public float ior;       // glass and thin glass
+}
+
 public static const float kPi = 3.14159265358979323846f;
 static const float kBelowOne = 0.99999994f; // the largest float below 1
 
@@ -247,9 +258,11 @@ float3 samplePlasticDirection(float roughness, float3 wo, float3 normal, float u
 
 // ---- The interface, by material type
 
-public float3 evalBsdf(uint type, float3 color, float roughness, float3 wi, float3 wo,
-                       float3 normal)
+public float3 evalBsdf(MaterialData material, float3 wi, float3 wo, float3 normal)
 {
+    const uint type = material.type;
+    const float3 color = material.color;
+    const float roughness = material.roughness;
     if (type == kDiffuse)
         return evalDiffuse(color, wi, normal);
     if (type == kGlossy)
@@ -259,8 +272,10 @@ public float3 evalBsdf(uint type, float3 color, float roughness, float3 wi, floa
     return float3(0.0f); // a mirror: a delta lobe
 }
 
-public float pdfBsdf(uint type, float roughness, float3 wi, float3 wo, float3 normal)
+public float pdfBsdf(MaterialData material, float3 wi, float3 wo, float3 normal)
 {
+    const uint type = material.type;
+    const float roughness = material.roughness;
     if (type == kDiffuse)
         return pdfDiffuse(wi, normal);
     if (type == kGlossy)
@@ -270,10 +285,14 @@ public float pdfBsdf(uint type, float roughness, float3 wi, float3 wo, float3 no
     return 0.0f;
 }
 
-public void sampleBsdf(uint type, float3 color, float roughness, float ior, float3 wo,
-                       float3 normal, bool frontFace, float u1, float u2, out float3 direction,
-                       out float3 f, out float pdf, out bool isDelta)
+public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool frontFace, float u1,
+                       float u2, out float3 direction, out float3 f, out float pdf,
+                       out bool isDelta)
 {
+    const uint type = material.type;
+    const float3 color = material.color;
+    const float roughness = material.roughness;
+    const float ior = material.ior;
     isDelta = false;
     if (type == kMirror)
     {
@@ -325,7 +344,7 @@ public void sampleBsdf(uint type, float3 color, float roughness, float ior, floa
 
     direction = type == kGlossy ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal, u1, u2)
                                 : samplePlasticDirection(roughness, wo, normal, u1, u2);
-    pdf = pdfBsdf(type, roughness, direction, wo, normal);
+    pdf = pdfBsdf(material, direction, wo, normal);
     if (!(pdf > 0.0f))
     {
         // A reflection that ends up below the surface carries no light: weight 0 (and a pdf of 1
@@ -334,5 +353,5 @@ public void sampleBsdf(uint type, float3 color, float roughness, float ior, floa
         pdf = 1.0f;
         return;
     }
-    f = evalBsdf(type, color, roughness, direction, wo, normal);
+    f = evalBsdf(material, direction, wo, normal);
 }

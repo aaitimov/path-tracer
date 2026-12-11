@@ -148,14 +148,12 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 		if (light.pdf > 0.0f && cosSurface > 0.0f && !isBlack(light.emission))
 		{
 			const float3 f =
-				evalBsdf(material.type, material.color, material.roughness, wi, wo, normal) *
-				cosSurface;
+				evalBsdf(material, wi, wo, normal) * cosSurface;
 			// A point light cannot be hit by a bounce, so light sampling is its only strategy.
 			float weight = 1.0f;
 			if (!light.isDelta)
 			{
-				weight = powerHeuristic(light.pdf,
-										pdfBsdf(material.type, material.roughness, wi, wo, normal));
+				weight = powerHeuristic(light.pdf, pdfBsdf(material, wi, wo, normal));
 			}
 			path.color = path.color + path.throughput * light.emission * f * weight / light.pdf;
 		}
@@ -176,8 +174,7 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	float pdf;
 	bool isDelta;
 	float3 direction;
-	sampleBsdf(material.type, material.color, material.roughness, material.ior, wo, normal,
-			   hit.frontFace, u1, u2, direction, f, pdf, isDelta);
+	sampleBsdf(material, wo, normal, hit.frontFace, u1, u2, direction, f, pdf, isDelta);
 
 	// A direction through the surface (refraction) starts on the far side of it.
 	const bool through = dot(direction, hit.normal) < 0.0f;
