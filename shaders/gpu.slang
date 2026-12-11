@@ -15,7 +15,6 @@ import scene;
 
 StructuredBuffer<TriangleData> triangles;
 StructuredBuffer<TriangleShadingData> shading;
-StructuredBuffer<SphereData> spheres;
 StructuredBuffer<MaterialData> materials;
 StructuredBuffer<TextureData> textures;
 StructuredBuffer<uint> texels;
@@ -37,7 +36,6 @@ struct Pass
 	uint seedHigh;
 	uint before;  // samples per pixel so far
 	uint samples; // to add in this pass
-	uint triangleCount;
 	uint nodeCount;
 	uint areaTriangleCount;
 	uint pointLightCount;
@@ -83,14 +81,12 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	SceneView scene;
 	scene.triangles = triangles;
 	scene.shading = shading;
-	scene.spheres = spheres;
 	scene.materials = materials;
 	scene.textures = textures;
 	scene.texels = texels;
 	scene.srgbToLinear = srgbToLinear;
 	scene.nodes = nodes;
 	scene.order = order;
-	scene.triangleCount = pass.triangleCount;
 	scene.nodeCount = pass.nodeCount;
 	LightsView lights;
 	lights.areaTriangles = areaTriangles;

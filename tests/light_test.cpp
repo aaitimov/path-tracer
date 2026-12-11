@@ -471,13 +471,6 @@ TEST_CASE("only the emitting triangles of a mesh are lights")
 	}
 }
 
-TEST_CASE("an emitting sphere is rejected, as it could not be sampled")
-{
-	Scene scene;
-	const MaterialId lamp = addLamp(scene, 1.f);
-	CHECK_THROWS_AS(scene.addSphere(Sphere(Point3f(0.f), 1.f, lamp)), std::invalid_argument);
-}
-
 TEST_CASE("a light does not shadow itself in a scene with large coordinates")
 {
 	Rng stream(17, 0, 0, 0);

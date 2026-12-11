@@ -100,31 +100,3 @@ struct Intersection
 	{
 	}
 };
-
-/* An analytic sphere. Rays that start inside hit its inner surface. */
-class Sphere
-{
-private:
-	// The layout is SphereData in shaders/scene.slang (checked in src/shaders.cpp).
-	friend struct ShaderLayout;
-	Point3f m_center;
-	float m_radius;
-	MaterialId m_material;
-	std::uint32_t m_pad[3] = {0, 0, 0};
-
-public:
-	/* Throws std::invalid_argument unless the radius is positive and finite. */
-	Sphere(const Point3f &center, float radius, MaterialId material);
-
-	/* The nearest hit with t > 0. The normal faces the ray. */
-	std::optional<Intersection> intersect(const Ray &ray) const;
-
-	/* Shadow-ray query: true if the surface is crossed at some tMin < t < tMax. Stops at the first
-	 * such crossing instead of looking for the nearest. */
-	bool occluded(const Ray &ray, float tMin, float tMax) const;
-
-	/* The sphere's bounding box, with a margin for the rounding error of intersect(). */
-	Aabb bounds() const;
-
-	MaterialId material() const;
-};

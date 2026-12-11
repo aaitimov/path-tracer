@@ -41,7 +41,6 @@ here) comes out mirrored unless one axis is negated.
   it was (true: the side the winding normal faces).
 - **Area lights emit only on the front side**, the one the winding normal faces, so a light on a
   ceiling is wound counter-clockwise seen from below. A light wound the other way is dark.
-- Spheres: a ray that starts inside hits the inner surface.
 
 ## Directions in the BSDF code
 

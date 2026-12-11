@@ -11,7 +11,7 @@ using Vec3f = glm::vec3;	// a direction, an offset or any other 3-vector
 using TexCoord = glm::vec2; // texture coordinates (u, v) on a surface
 
 // The same type under names that say what a value means. The compiler does not tell them apart;
-// they are there so that a signature like Sphere(Point3f center, ...) documents its arguments.
+// they are there so that a signature like Camera(Point3f position, ...) documents its arguments.
 using Point3f = Vec3f;	// a position
 using Normal3f = Vec3f; // a surface normal (unit length)
 

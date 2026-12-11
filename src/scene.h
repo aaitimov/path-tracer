@@ -15,14 +15,12 @@
 class Scene
 {
 private:
-	// Flat arrays: the triangles of all meshes together, and the spheres. The BVH covers both; its
-	// primitive i is triangle i, or sphere i - m_triangles.size().
+	// Flat arrays: the triangles of all meshes together, which the BVH covers.
 	std::vector<Triangle> m_triangles;
 	std::vector<TriangleShading> m_shading; // one per triangle
 	std::vector<Material> m_materials;
 	std::vector<TextureData> m_textures;
 	std::vector<std::uint32_t> m_texels; // of all textures, one after the other
-	std::vector<Sphere> m_spheres;
 	std::vector<PointLight> m_pointLights;
 	AreaLights m_areaLights; // the triangles whose material emits
 	Sky m_sky;				 // black: no sky
@@ -60,9 +58,6 @@ public:
 	 * (TriangleShading::flat). Also throws if it is neither empty nor one per triangle. */
 	void addMesh(const std::vector<Triangle> &mesh,
 				 const std::vector<TriangleShading> &shading = {});
-
-	/* Also throws for an emitting material: spheres cannot be sampled as lights yet. */
-	void addSphere(const Sphere &sphere);
 
 	void addPointLight(const PointLight &light);
 
