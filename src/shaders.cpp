@@ -9,6 +9,7 @@
 #include "random.h"
 #include "sample.h"
 #include "shaders.h"
+#include <cmath>
 
 #include "shaders_cpu.inc" // generated from shaders/cpu.slang
 
@@ -238,7 +239,8 @@ SceneView viewOf(const SceneArrays &scene)
 
 float environmentRotationRadians(const Environment &environment)
 {
-	return environment.rotation * 3.14159265358979323846f / 180.f;
+	// Reduced to a turn first, so that a large rotation keeps its precision.
+	return std::fmod(environment.rotation, 360.f) * 3.14159265358979323846f / 180.f;
 }
 
 LightsView lightsOf(const SceneArrays &scene)

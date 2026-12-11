@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include "scene.h"
@@ -71,6 +72,25 @@ void Scene::addPointLight(const PointLight &light)
 	}
 }
 
+namespace
+{
+void checkEnvironmentIntensity(float intensity)
+{
+	if (!(intensity >= 0.f && intensity <= 1e6f))
+	{
+		throw std::invalid_argument("An environment map's intensity must be in [0, 1e6]");
+	}
+}
+
+void checkEnvironmentRotation(float degrees)
+{
+	if (!(std::abs(degrees) <= 1e6f))
+	{
+		throw std::invalid_argument("An environment map's rotation must be in [-1e6, 1e6] degrees");
+	}
+}
+} // namespace
+
 void Scene::updateBvh() const
 {
 	if (!m_bvhStale.load(std::memory_order_acquire))
@@ -122,7 +142,28 @@ void Scene::setSky(const Sky &sky)
 
 void Scene::setEnvironment(Environment environment)
 {
+	const auto values = static_cast<std::uint64_t>(environment.width) * environment.height * 3;
+	if ((environment.width == 0) != (environment.height == 0) ||
+		environment.texels.size() != values || values > 0xffffffffu)
+	{
+		throw std::invalid_argument("An environment map's texels must be width x height x 3 "
+									"values, at most 2^32 - 1, and both sizes 0 or neither");
+	}
+	checkEnvironmentIntensity(environment.intensity);
+	checkEnvironmentRotation(environment.rotation);
 	m_environment = std::move(environment);
+}
+
+void Scene::setEnvironmentIntensity(float intensity)
+{
+	checkEnvironmentIntensity(intensity);
+	m_environment.intensity = intensity;
+}
+
+void Scene::setEnvironmentRotation(float degrees)
+{
+	checkEnvironmentRotation(degrees);
+	m_environment.rotation = degrees;
 }
 
 const Environment &Scene::environment() const

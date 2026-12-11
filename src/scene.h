@@ -71,8 +71,16 @@ public:
 	void setSky(const Sky &sky);
 
 	/* An environment map, which replaces the sky (setSky) for rays that hit nothing; an empty one
-	 * leaves the sky. Like the sky, not a light for numberOfLights and sampleLight. */
+	 * leaves the sky. Like the sky, not a light for numberOfLights and sampleLight. Throws
+	 * std::invalid_argument if its texels are not width x height x 3, if one size is 0 and the
+	 * other not, if it has more than 2^32 - 1 texel values, or for an intensity or rotation that
+	 * setEnvironmentIntensity or setEnvironmentRotation would reject. */
 	void setEnvironment(Environment environment);
+
+	/* The environment map's intensity, in [0, 1e6], and rotation, in degrees in [-1e6, 1e6]
+	 * (without copying its texels). Throw std::invalid_argument outside those. */
+	void setEnvironmentIntensity(float intensity);
+	void setEnvironmentRotation(float degrees);
 
 	const Environment &environment() const;
 

@@ -122,8 +122,7 @@ public:
 
 int run(const Options &options)
 {
-	LoadedScene loaded = loadSceneFile(options.scene);
-	applyEnvironmentOptions(*loaded.scene, options.environment);
+	LoadedScene loaded = loadSceneFile(options.scene, options.environment);
 	ViewController view(loaded.camera, options.width, options.height);
 	Renderer renderer(view.frame(0).camera, std::move(loaded.scene));
 	if (options.seed.has_value())

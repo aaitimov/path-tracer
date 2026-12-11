@@ -10,7 +10,7 @@ Camera CameraSettings::makeCamera(unsigned width, unsigned height) const
 	return Camera(position, target, up, fov, width, height);
 }
 
-LoadedScene loadSceneFile(const std::string &path)
+LoadedScene loadSceneFile(const std::string &path, const EnvironmentOptions &environment)
 {
 	std::string extension = std::filesystem::u8path(path).extension().u8string();
 	std::transform(extension.begin(), extension.end(), extension.begin(),
@@ -20,5 +20,7 @@ LoadedScene loadSceneFile(const std::string &path)
 		throw std::runtime_error(path + ": not a glTF file (.gltf or .glb); scenes are glTF 2.0 "
 										"(docs/scene-format.md)");
 	}
-	return loadGltfFile(path);
+	LoadedScene loaded = loadGltfFile(path, !environment.path.empty());
+	applyEnvironmentOptions(*loaded.scene, environment);
+	return loaded;
 }

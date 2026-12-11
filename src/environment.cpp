@@ -6,6 +6,12 @@
 #include <stb_image.h>
 #include "scene.h"
 
+namespace
+{
+constexpr float kMaxIntensity = 1e6f;
+constexpr float kMaxRotation = 1e6f;
+} // namespace
+
 Environment Environment::load(const std::string &path)
 {
 	if (stbi_is_hdr(path.c_str()) == 0)
@@ -45,34 +51,35 @@ Environment Environment::load(const std::string &path)
 
 void applyEnvironmentOptions(Scene &scene, const EnvironmentOptions &options)
 {
-	Environment environment = scene.environment();
+	if (options.intensity && !(*options.intensity >= 0.f && *options.intensity <= kMaxIntensity))
+	{
+		throw std::runtime_error("--environment-intensity must be a number in [0, 1e6]");
+	}
+	if (options.rotation && !(std::abs(*options.rotation) <= kMaxRotation))
+	{
+		throw std::runtime_error("--environment-rotation must be a number of degrees in "
+								 "[-1e6, 1e6]");
+	}
 	if (!options.path.empty())
 	{
-		const Environment loaded = Environment::load(options.path);
-		environment.texels = loaded.texels;
-		environment.width = loaded.width;
-		environment.height = loaded.height;
+		// The scene file's intensity and rotation stay, unless the options give others (its image
+		// was not loaded: loadSceneFile with these options).
+		Environment loaded = Environment::load(options.path);
+		loaded.intensity = scene.environment().intensity;
+		loaded.rotation = scene.environment().rotation;
+		scene.setEnvironment(std::move(loaded));
 	}
-	if ((options.intensity || options.rotation) && environment.empty())
+	if ((options.intensity || options.rotation) && scene.environment().empty())
 	{
 		throw std::runtime_error("--environment-intensity and --environment-rotation need an "
 								 "environment map (--environment, or one in the scene file)");
 	}
 	if (options.intensity)
 	{
-		if (!(*options.intensity >= 0.f && std::isfinite(*options.intensity)))
-		{
-			throw std::runtime_error("--environment-intensity must be a number >= 0");
-		}
-		environment.intensity = *options.intensity;
+		scene.setEnvironmentIntensity(*options.intensity);
 	}
 	if (options.rotation)
 	{
-		if (!std::isfinite(*options.rotation))
-		{
-			throw std::runtime_error("--environment-rotation must be a number of degrees");
-		}
-		environment.rotation = *options.rotation;
+		scene.setEnvironmentRotation(*options.rotation);
 	}
-	scene.setEnvironment(std::move(environment));
 }

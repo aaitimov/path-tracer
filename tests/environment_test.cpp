@@ -2,6 +2,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <random>
 #include <stdexcept>
@@ -171,4 +172,28 @@ TEST_CASE("environment: the command line's options load a map and set its intens
 	CHECK_THROWS_AS(applyEnvironmentOptions(scene, {"", -1.f, std::nullopt}), std::runtime_error);
 	CHECK_THROWS_AS(applyEnvironmentOptions(scene, {"", std::nullopt, std::nanf("")}),
 					std::runtime_error);
+	CHECK_THROWS_AS(applyEnvironmentOptions(scene, {"", std::nullopt, 1e30f}), std::runtime_error);
+	// A rejected option changes nothing.
+	CHECK(scene.environment().intensity == 0.5f);
+	CHECK(scene.environment().rotation == 45.f);
+}
+
+TEST_CASE("environment: a map whose texels do not match its size is rejected")
+{
+	Scene scene;
+	Environment map = testMap();
+	map.texels.pop_back();
+	CHECK_THROWS_AS(scene.setEnvironment(map), std::invalid_argument);
+	map = testMap();
+	map.height = 0; // one size 0 and the other not
+	map.texels.clear();
+	CHECK_THROWS_AS(scene.setEnvironment(map), std::invalid_argument);
+	map = testMap();
+	map.rotation = std::numeric_limits<float>::infinity();
+	CHECK_THROWS_AS(scene.setEnvironment(map), std::invalid_argument);
+	CHECK(scene.environment().empty());
+	scene.setEnvironment(testMap());
+	CHECK(scene.environment().width == 4);
+	scene.setEnvironment(Environment()); // empty: no map again
+	CHECK(scene.environment().empty());
 }

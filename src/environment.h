@@ -39,7 +39,9 @@ struct EnvironmentOptions
 	std::optional<float> rotation;	// degrees; unset: the scene file's, or 0
 };
 
-/* Loads the environment map the options name into `scene`, and sets its intensity and rotation.
- * Throws std::runtime_error if the file cannot be read, if intensity or rotation is given without
- * an environment map, or if the intensity is negative or either is not finite. */
+/* Loads the environment map the options name into `scene`, keeping the intensity and rotation it
+ * had, and sets those the options give. Throws std::runtime_error if the file cannot be read, if
+ * intensity or rotation is given without an environment map, or if the intensity is outside
+ * [0, 1e6] or the rotation outside [-1e6, 1e6] degrees. loadSceneFile applies them, without
+ * loading the scene file's own image if the options name one. */
 void applyEnvironmentOptions(Scene &scene, const EnvironmentOptions &options);
