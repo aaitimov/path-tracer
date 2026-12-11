@@ -563,9 +563,9 @@ float3 texel(SceneView scene, TextureData texture, float x, float y, bool srgb)
 	return float3(channels) / 255.0f;
 }
 
-// A texture's value at texture coordinates uv: u runs left to right, v bottom to top (OBJ's
-// convention), and the image repeats outside [0, 1]. Bilinear: the four nearest texels, weighted
-// by how near each is (texel centres are at half-integer positions).
+// A texture's value at texture coordinates uv: u runs left to right, v bottom to top (glTF's v,
+// which runs down, is flipped when loading), and the image repeats outside [0, 1]. Bilinear: the
+// four nearest texels, weighted by how near each is (texel centres are at half-integer positions).
 float3 textureValue(SceneView scene, uint index, float2 uv, bool srgb)
 {
 	const TextureData texture = scene.textures[index];

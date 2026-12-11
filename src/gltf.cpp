@@ -315,7 +315,7 @@ private:
 					}
 					if (hasUvs)
 					{
-						// glTF's v runs down the image; this renderer's (OBJ's) runs up.
+						// glTF's v runs down the image; this renderer's runs up.
 						uv[k] = TexCoord(uvs[corner[k]].x, 1.f - uvs[corner[k]].y);
 					}
 				}

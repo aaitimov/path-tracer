@@ -24,21 +24,6 @@ TEST_CASE("scenes: the shipped scenes load, with one light, and the camera sees 
 	}
 }
 
-TEST_CASE("scenes: the Cornell scenes' JSON versions still load, as the same scenes")
-{
-	// Until they and the JSON loader are removed (#117).
-	for (const char *name : {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot",
-							 "cornell-glossy", "cornell-plastic"})
-	{
-		CAPTURE(name);
-		const LoadedScene json = loadSceneFile(std::string(PT_SCENES_DIR) + "/" + name + ".json");
-		const LoadedScene gltf = loadSceneByName(name);
-		CHECK(json.scene->numberOfLights() == gltf.scene->numberOfLights());
-		CHECK(json.camera.position == gltf.camera.position);
-		CHECK(json.scene->arrays().materials.size() == gltf.scene->arrays().materials.size());
-	}
-}
-
 TEST_CASE("scenes: the sunlit room's times of day differ only in the sun and the sky")
 {
 	// scripts/make_sunlit_room.py writes all three from one room; a change to the room by hand has

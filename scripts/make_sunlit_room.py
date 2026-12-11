@@ -17,7 +17,7 @@ The desk top has texture coordinates for its wood (scenes/wood.png, from scripts
 the top spans the whole image, u along its width and v along its depth, and the edges take a strip
 of it at the same scale.
 
-The times of day differ only in the sun and the sky (TIMES); tests/scene_file_test.cpp checks that
+The times of day differ only in the sun and the sky (TIMES); tests/scenes_test.cpp checks that
 the three files stay the same room.
 """
 

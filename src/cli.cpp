@@ -10,7 +10,7 @@ constexpr unsigned kMaxDimension = 16384;
 std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOptions &options,
 									std::ostream &out, std::ostream &err)
 {
-	CLI::App app{"A small Monte Carlo path tracer. Renders a JSON scene file to a BMP image."};
+	CLI::App app{"A small Monte Carlo path tracer. Renders a glTF scene to a BMP image."};
 	app.set_help_flag("-h,--help", "Print this help and exit");
 
 	app.add_option("-s,--samples", options.samples,
@@ -24,8 +24,7 @@ std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOpt
 		->check(CLI::Range(1u, kMaxDimension))
 		->capture_default_str();
 	app.add_option("--scene", options.scene,
-				   "Path of the scene: a JSON scene file (see scenes/ for examples) or a glTF "
-				   "file (.gltf, .glb)")
+				   "Path of the scene: a glTF 2.0 file, .gltf or .glb (see scenes/ for examples)")
 		->required()
 		->capture_default_str();
 	app.add_option(

@@ -14,7 +14,7 @@ constexpr TextureId kNoTexture = 0xffffffffu;
  * 8-bit sRGB packed as r | g << 8 | b << 16 | a << 24, as image files store them; the shaders
  * decode them to linear colour when they read them (shaders/scene.slang, textureColor).
  *
- * Texture coordinates follow the OBJ convention: u runs left to right across the image and v
+ * Texture coordinates: u runs left to right across the image and v
  * bottom to top, so (0, 0) is the bottom left corner. The image repeats outside [0, 1]. */
 class Texture
 {
