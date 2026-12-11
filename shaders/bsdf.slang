@@ -70,9 +70,11 @@ float3 sampleDiffuseDirection(float3 normal, float u1, float u2)
 
 // The roughness a user gives (perceptual, 0 to 1) is squared to get the width alpha of the
 // distribution; a floor keeps a nearly-mirror surface from producing enormous pdfs.
+static const float kMinGgxAlpha = 1e-3f;
+
 float ggxAlpha(float roughness)
 {
-    return max(roughness * roughness, 1e-3f);
+    return max(roughness * roughness, kMinGgxAlpha);
 }
 
 // D: the share of the surface's microfacets that face the direction h (cosH is its cosine with the
@@ -262,12 +264,14 @@ float3 sampleDielectricDirection(float roughness, float specular, float3 wo, flo
 
 // ---- The interface, by material type
 
-// A metal so smooth that it reflects like a mirror (metallic 1, roughness 0; the GGX width still
-// has a floor, ggxAlpha). The path tracer does no light sampling at it, and the denoiser's
-// features look through it (stepPath and pixelFeatures in path.slang).
+// A metal so smooth that it reflects like a mirror: metallic 1, and a roughness whose lobe is the
+// narrowest there is (ggxAlpha's floor, reached at roughness 0.0316 and below). The path tracer
+// samples only point lights and suns at it, and the denoiser's features look through it
+// (stepPath and pixelFeatures in path.slang).
 public bool isMirrorLike(MaterialData material)
 {
-    return material.type == kStandard && material.metallic >= 1.0f && material.roughness <= 0.0f;
+    return material.type == kStandard && material.metallic >= 1.0f &&
+           material.roughness * material.roughness <= kMinGgxAlpha;
 }
 
 // The standard material: a blend of the metal and the coated dielectric by `metallic`, as glTF's

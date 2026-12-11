@@ -137,14 +137,16 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	// For a pass straight through a pane, below: how the light at the next hit would have counted.
 	const bool countedInFull = path.depth == 0u || path.specularBounce;
 	const float previousBsdfPdf = path.previousBsdfPdf;
-	// No light sampling at glass (delta lobes), nor at a mirror-like metal, whose lobe is so narrow
-	// that a light sample almost never lands in it: the bounce alone finds lights there, and they
-	// count in full (unbiased either way; only the noise differs).
-	path.specularBounce =
-		material.type == kGlass || material.type == kThinGlass || isMirrorLike(material);
+	// No light sampling at glass (delta lobes). At a mirror-like metal, whose lobe is so narrow that
+	// a light sample on an area light almost never lands in it, only point lights and suns are
+	// sampled, which a bounce can never hit; area lights and the sky are left to the bounce, and
+	// count in full when it finds them (unbiased either way; only the noise differs).
+	const bool glass = material.type == kGlass || material.type == kThinGlass;
+	const bool mirrorLike = isMirrorLike(material);
+	path.specularBounce = glass || mirrorLike;
 
 	// Light sampling
-	if (!path.specularBounce && numberOfLights(lights) > 0u)
+	if (!glass && numberOfLights(lights) > 0u && (!mirrorLike || lights.pointLightCount > 0u))
 	{
 		setDimension(rng, bounceDimension(path.depth, 0u));
 		const LightSampleData light = sampleLight(scene, lights, point, rng);
@@ -153,7 +155,7 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 		// smooth normal can lean towards a light that the surface itself faces away from).
 		const float cosSurface = dot(wi, normal);
 		if (light.pdf > 0.0f && cosSurface > 0.0f && dot(wi, hit.normal) > 0.0f &&
-			!isBlack(light.emission))
+			!isBlack(light.emission) && (light.isDelta || !mirrorLike))
 		{
 			const float3 f = evalBsdf(material, wi, wo, normal) * cosSurface;
 			// A point light cannot be hit by a bounce, so light sampling is its only strategy.

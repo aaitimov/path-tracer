@@ -675,6 +675,61 @@ TEST_CASE("path: a light seen through glass counts in full, not weighted against
 	CHECK(through > 48); // the pane reflects about 8% head on
 }
 
+TEST_CASE("path: a light seen in a mirror-smooth metal counts in full")
+{
+	// The camera ray hits a metal of roughness 0 (reflectance 0.5) head on and comes back to a
+	// small black light behind the camera. Light sampling is not done at such a metal for area
+	// lights, so the light seen in it counts in full: the metal's weight, its Fresnel reflectance
+	// times the masking term, both 0.5 and 1 here to within a thousandth, times the light's 2.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId metal =
+		scene->addMaterial(Material::standard(Color(0.5f, 0.5f, 0.5f), 1.f, 0.f));
+	const MaterialId lamp =
+		scene->addMaterial(Material::diffuse(Color(0.f, 0.f, 0.f)).emitting(Color(2.f, 2.f, 2.f)));
+	scene->addMesh({Triangle(Point3f(-10.f, -10.f, 5.f), Point3f(0.f, 10.f, 5.f),
+							 Point3f(10.f, -10.f, 5.f), metal)});
+	scene->addMesh({Triangle(Point3f(-1.f, -1.f, -5.f), Point3f(1.f, -1.f, -5.f),
+							 Point3f(0.f, 1.f, -5.f), lamp)}); // faces +z, towards the metal
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	for (unsigned i = 0; i < 16; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		const Color c = renderer.tracePath(Ray(Point3f(0.f, 0.f, 0.f), Vec3f(0.f, 0.f, 1.f)), rng);
+		CHECK(c.r == doctest::Approx(1.f).epsilon(2e-3));
+	}
+}
+
+TEST_CASE("path: a mirror-smooth metal reflects a point light, which only light sampling finds")
+{
+	// A metal floor of roughness 0 and a point light where the camera ray's reflection goes: its
+	// glint is bright. A bounce can never hit a point light, so without light sampling at such a
+	// metal (as for glass) it would be black. A light off the reflection gives nearly nothing.
+	for (const float offset : {0.f, 1.f})
+	{
+		CAPTURE(offset);
+		auto scene = std::make_unique<Scene>();
+		const MaterialId metal =
+			scene->addMaterial(Material::standard(Color(0.9f, 0.9f, 0.9f), 1.f, 0.f));
+		scene->addMesh({floorTriangle(metal)});
+		// The camera at (-4, 4, 4) looks at (-2, 0, 2); the reflection goes on to (0, 4, 0).
+		scene->addPointLight({Point3f(offset, 4.f, 0.f), 100.f, Color(1.f, 1.f, 1.f)});
+		const Renderer renderer = pathTracer(std::move(scene));
+		Rng rng(7, 0, 0, 0);
+		const Color c = renderer.tracePath(
+			Ray(Point3f(-4.f, 4.f, 4.f), normalize(Vec3f(2.f, -4.f, -2.f))), rng);
+		CHECK(std::isfinite(c.r));
+		if (offset == 0.f)
+		{
+			CHECK(c.r > 100.f);
+		}
+		else
+		{
+			CHECK(c.r < 1e-3f);
+		}
+	}
+}
+
 TEST_CASE("path: a point light gives exactly the direct light, without a MIS weight")
 {
 	// A diffuse triangle (albedo 0.5) lit by a point light 4 above the hit point; bounces leave the
