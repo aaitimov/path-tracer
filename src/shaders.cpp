@@ -3,6 +3,7 @@
 // can be included in one file only, so every wrapper is here.
 #include <cstddef>
 #include <cstring>
+#include <type_traits>
 #include "bsdf.h"
 #include "random.h"
 #include "sample.h"
@@ -44,11 +45,25 @@ Color toColor(const Float3 &v)
 
 using UInt4 = Vector<std::uint32_t, 4>;
 
-// A C++ object as the shader struct of the same layout (ShaderLayout). The generated functions
-// take non-const pointers but do not write.
-template <class Shader, class Cpp> Shader *asShader(const Cpp &item)
+// A copy of a C++ object as the shader struct of the same layout (ShaderLayout), for a generated
+// function that takes it by pointer. A copy, so that the function cannot change the caller's
+// object whatever it does with its parameter; it lives until the end of the call's expression.
+template <class Shader> struct ShaderCopy
 {
-	return reinterpret_cast<Shader *>(const_cast<Cpp *>(&item));
+	Shader value;
+	operator Shader *()
+	{
+		return &value;
+	} // NOLINT(google-explicit-constructor): passed as is
+};
+
+template <class Shader, class Cpp> ShaderCopy<Shader> asShader(const Cpp &item)
+{
+	// The shader struct is the C++ object's layout, or a prefix of it (Camera).
+	static_assert(sizeof(Shader) <= sizeof(Cpp) && std::is_trivially_copyable_v<Cpp>);
+	ShaderCopy<Shader> copy{};
+	std::memcpy(&copy.value, &item, sizeof(Shader));
+	return copy;
 }
 } // namespace
 
@@ -125,9 +140,8 @@ unsigned Rng::nextIndex(unsigned count)
 }
 
 // The C++ types whose arrays the shaders read have the shaders' layouts (shaders/scene.slang;
-// MaterialData in shaders/bsdf.slang): the
-// same size, and the members at the offsets the Slang declarations give them. The ray query tests
-// would fail on a mismatch too; these say where it is.
+// MaterialData in shaders/bsdf.slang): the same size, and the members at the offsets the Slang
+// declarations give them. The ray query tests would fail on a mismatch too; these say where it is.
 struct ShaderLayout
 {
 	static_assert(sizeof(Vec3f) == 12 && sizeof(Color) == 12, "float3 is 12 bytes in the shaders");
