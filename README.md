@@ -130,7 +130,7 @@ The same room at three times of day: noon (`sunlit-room.gltf`), morning (`sunlit
 - A realtime viewer that refines the image as you orbit, pan and zoom ([docs/viewer.md](docs/viewer.md))
 - Unit tests plus a statistical render regression test, and tests that compare the GPU's images with the CPU's; renders with the same seed are reproducible
 
-What is left is in the GitHub issues: more materials (#6), textures beyond colour (#117), known correctness leftovers (#50), an include lint (#48), and ideas that are not planned (#110: a GPU backend for Linux and Windows, wavefront path tracing, more viewer features).
+What is left is in the GitHub issues: the HDRI sky and the rest of glTF import (#117), subsurface scattering (#135), multiple scattering for rough metals (#136), known correctness leftovers (#50), an include lint (#48), and ideas that are not planned (#110: a GPU backend for Linux and Windows, wavefront path tracing, more viewer features).
 
 ## Conventions
 
