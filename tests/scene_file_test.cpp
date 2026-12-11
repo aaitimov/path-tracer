@@ -8,8 +8,11 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "image.h"
 #include "renderer.h"
 #include "scene_file.h"
+#include "shaders.h"
+#include "texture.h"
 
 namespace
 {
@@ -751,4 +754,73 @@ TEST_CASE("scene file: the plastic Cornell scene has plastic objects and renders
 			CHECK(c.r >= 0.f);
 		}
 	}
+}
+
+namespace
+{
+// A scene with these materials, next to a 2 x 1 texture "tex.bmp" (red, blue), in a directory
+// of its own; or the error loading it gave.
+std::string loadTextured(const std::string &materials, LoadedScene *loaded)
+{
+	const std::filesystem::path dir =
+		std::filesystem::temp_directory_path() /
+		("pt_scene_file_test_" + std::to_string(std::hash<std::string>()(materials)));
+	std::filesystem::create_directories(dir);
+	Image image(2, 1);
+	image.set(0, 0, Color(1.f, 0.f, 0.f));
+	image.set(1, 0, Color(0.f, 0.f, 1.f));
+	{
+		std::ofstream file(dir / "tex.bmp", std::ios::binary);
+		encodeBmp(image, file);
+	}
+	std::string error;
+	try
+	{
+		*loaded = parse(scene(R"("materials": )" + materials), dir.string());
+	}
+	catch (const std::runtime_error &e)
+	{
+		error = e.what();
+	}
+	std::filesystem::remove_all(dir);
+	return error;
+}
+} // namespace
+
+TEST_CASE("scene file: a material's texture is read relative to the scene file, once per file")
+{
+	LoadedScene loaded;
+	REQUIRE(loadTextured(R"({"a": {"type": "diffuse", "texture": "tex.bmp"},
+		"b": {"type": "plastic", "color": [0.5, 0.5, 0.5], "roughness": 0.3, "texture": "./tex.bmp"},
+		"c": {"type": "diffuse", "color": [0.5, 0.5, 0.5]}})",
+						 &loaded)
+				.empty());
+	const Scene &scene = *loaded.scene;
+	// One texture for both materials; the colour defaults to white with a texture.
+	CHECK(scene.arrays().textures.size() == 1);
+	const Material &a = scene.material(0);
+	const Material &b = scene.material(1);
+	CHECK(a.texture() == 0);
+	CHECK(a.color().r == 1.f);
+	CHECK(b.texture() == 0);
+	CHECK(b.color().r == 0.5f);
+	CHECK(scene.material(2).texture() == kNoTexture);
+	const Color left = textureColorInScene(scene.arrays(), 0, TexCoord(0.25f, 0.5f));
+	CHECK(left.r == doctest::Approx(1.f));
+	CHECK(left.b == doctest::Approx(0.f));
+}
+
+TEST_CASE("scene file: bad textures are errors that say where")
+{
+	LoadedScene loaded;
+	CHECK(mentions(loadTextured(R"({"m": {"type": "diffuse", "texture": "missing.png"}})", &loaded),
+				   "materials.m.texture: cannot read the image"));
+	CHECK(mentions(loadTextured(R"({"m": {"type": "diffuse", "texture": 3}})", &loaded),
+				   "materials.m.texture: expected a file name"));
+	CHECK(mentions(
+		loadTextured(R"({"m": {"type": "glass", "color": [1, 1, 1], "texture": "tex.bmp"}})",
+					 &loaded),
+		"materials.m.texture: glass cannot have a texture"));
+	// Without a texture, the colour is still required.
+	CHECK(mentions(loadTextured(R"({"m": {"type": "diffuse"}})", &loaded), "materials.m"));
 }

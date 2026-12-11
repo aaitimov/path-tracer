@@ -165,10 +165,15 @@ struct ShaderLayout
 	static_assert(offsetof(Sphere, m_center) == 0 && offsetof(Sphere, m_radius) == 12);
 	static_assert(offsetof(Sphere, m_material) == 16);
 
-	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 36);
+	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 40);
 	static_assert(offsetof(Material, m_color) == 0 && offsetof(Material, m_type) == 12);
 	static_assert(offsetof(Material, m_emission) == 16 && offsetof(Material, m_roughness) == 28);
-	static_assert(offsetof(Material, m_ior) == 32);
+	static_assert(offsetof(Material, m_ior) == 32 && offsetof(Material, m_texture) == 36);
+	static_assert(kNoTexture == 0xffffffffu, "kNoTexture in shaders/scene.slang");
+
+	static_assert(sizeof(::TextureData) == sizeof(::TextureData_0) && sizeof(::TextureData) == 16);
+	static_assert(offsetof(::TextureData, offset) == 0 && offsetof(::TextureData, width) == 4);
+	static_assert(offsetof(::TextureData, height) == 8);
 
 	static_assert(sizeof(PointLight) == sizeof(PointLightData) && sizeof(PointLight) == 32);
 	static_assert(offsetof(PointLight, position) == 0 && offsetof(PointLight, intensity) == 12);
@@ -227,6 +232,9 @@ SceneView viewOf(const SceneArrays &scene)
 	view.shading_0 = bufferOf<TriangleShadingData>(scene.shading);
 	view.spheres_0 = bufferOf<SphereData>(scene.spheres);
 	view.materials_0 = bufferOf<MaterialData>(scene.materials);
+	view.textures_0 = bufferOf<TextureData_0>(scene.textures);
+	view.texels_0 = bufferOf<std::uint32_t>(scene.texels);
+	view.srgbToLinear_0 = bufferOf<float>(srgbToLinearTable());
 	view.nodes_0 = bufferOf<BvhNode>(scene.bvh.nodes());
 	view.order_0 = bufferOf<std::uint32_t>(scene.bvh.order());
 	view.triangleCount_0 = static_cast<std::uint32_t>(scene.triangles.size());
@@ -285,6 +293,20 @@ std::optional<Intersection> intersectScene(const SceneArrays &scene, const Ray &
 {
 	SceneView view = viewOf(scene);
 	return toIntersection(slangIntersectScene(&view, toSlang(ray.origin), toSlang(ray.direction)));
+}
+
+Color textureColorInScene(const SceneArrays &scene, TextureId texture, const TexCoord &uv)
+{
+	if (texture >= scene.textures.size())
+	{
+		throw std::invalid_argument("No such texture");
+	}
+	SceneView view = viewOf(scene);
+	Vector<float, 2> at;
+	at.x = uv.x;
+	at.y = uv.y;
+	const Float3 c = slangTextureColor(&view, texture, at);
+	return {c.x, c.y, c.z};
 }
 
 bool occludedInScene(const SceneArrays &scene, const Ray &ray, float tMin, float tMax)

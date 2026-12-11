@@ -110,7 +110,7 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	// The BSDF sees the shading normal (smooth on a mesh with vertex normals); offsets and the
 	// sides of the surface go by the geometric one, hit.normal.
 	const float3 normal = hit.shadingNormal;
-	const MaterialData material = scene.materials[hit.material];
+	const MaterialData material = surfaceMaterial(scene, hit);
 	const float3 wo = -path.direction;
 
 	if (!isBlack(hit.emission))
@@ -314,7 +314,7 @@ public PixelFeatures pixelFeatures(SceneView scene, LightsView lights, CameraDat
 				}
 				break;
 			}
-			const MaterialData material = scene.materials[hit.material];
+			const MaterialData material = surfaceMaterial(scene, hit);
 			if (material.type == kGlass || material.type == kThinGlass)
 			{
 				// Glass, as the OIDN manual suggests: albedo 1, and the normal of its surface.

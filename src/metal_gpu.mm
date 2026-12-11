@@ -28,6 +28,9 @@ enum Slot : NSUInteger
 	kShading,
 	kSpheres,
 	kMaterials,
+	kTextures,
+	kTexels,
+	kSrgbToLinear,
 	kNodes,
 	kOrder,
 	kAreaTriangles,
@@ -97,6 +100,9 @@ public:
 		m_buffers[kShading] = buffer(scene.shading);
 		m_buffers[kSpheres] = buffer(scene.spheres);
 		m_buffers[kMaterials] = buffer(scene.materials);
+		m_buffers[kTextures] = buffer(scene.textures);
+		m_buffers[kTexels] = buffer(scene.texels);
+		m_buffers[kSrgbToLinear] = buffer(srgbToLinearTable());
 		m_buffers[kNodes] = buffer(scene.bvh.nodes());
 		m_buffers[kOrder] = buffer(scene.bvh.order());
 		m_buffers[kAreaTriangles] = buffer(scene.areaLights.triangles());

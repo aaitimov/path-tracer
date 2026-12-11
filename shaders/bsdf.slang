@@ -21,6 +21,7 @@ __extern_cpp public struct MaterialData
     public float3 emission; // black unless the material emits
     public float roughness; // glossy and plastic
     public float ior;       // glass and thin glass
+    public uint texture;    // multiplies color (kNoTexture for none); never on glass
 }
 
 public static const float kPi = 3.14159265358979323846f;

@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include "color.h"
+#include "texture.h"
 
 /* Index of a material in the scene's material table (Scene::addMaterial). */
 using MaterialId = std::uint32_t;
@@ -33,6 +34,7 @@ private:
 	Color m_emission; // black unless set with emitting()
 	float m_roughness;
 	float m_ior;
+	TextureId m_texture = kNoTexture;
 
 	Material(Type type, const Color &color, float roughness, float ior);
 
@@ -75,6 +77,14 @@ public:
 	/* The same material, also giving off light of this colour and strength from the side the
 	 * surface's normal faces. A mesh with such a material is an area light. */
 	Material emitting(const Color &emission) const;
+
+	/* The same material, with its colour multiplied by this texture's, read at each hit's texture
+	 * coordinates (the id from Scene::addTexture). Throws std::invalid_argument for glass and thin
+	 * glass, whose colour must be the same everywhere. */
+	Material textured(TextureId texture) const;
+
+	/* kNoTexture for a material without one. */
+	TextureId texture() const;
 
 	/* Black for a material that does not emit. */
 	const Color &emission() const;

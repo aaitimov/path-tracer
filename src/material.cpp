@@ -58,6 +58,22 @@ Material Material::emitting(const Color &emission) const
 	return material;
 }
 
+Material Material::textured(TextureId texture) const
+{
+	if (m_type == Type::Glass || m_type == Type::ThinGlass)
+	{
+		throw std::invalid_argument("Glass cannot have a texture");
+	}
+	Material material = *this;
+	material.m_texture = texture;
+	return material;
+}
+
+TextureId Material::texture() const
+{
+	return m_texture;
+}
+
 const Color &Material::emission() const
 {
 	return m_emission;

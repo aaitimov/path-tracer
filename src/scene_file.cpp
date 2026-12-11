@@ -9,6 +9,7 @@
 #include <map>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 #include <nlohmann/json.hpp>
 #include "light.h"
 #include "obj.h"
@@ -191,7 +192,10 @@ constexpr float kGlassIor = 1.5f;
 Material readSurface(const json &value, const std::string &where)
 {
 	const Type type = readName(field(value, "type", where), kMaterialTypes, "material type");
-	const Color color = readColor(field(value, "color", where));
+	// With a texture, `color` multiplies it, and is white if not given.
+	const Color color = value.contains("texture")
+							? readColorOr(value, "color", where, Color(1.f, 1.f, 1.f))
+							: readColor(field(value, "color", where));
 	const bool hasRoughness = type == Type::Glossy || type == Type::Plastic;
 	const bool hasIor = type == Type::Glass || type == Type::ThinGlass;
 	if (value.contains("roughness") && !hasRoughness)
@@ -238,12 +242,60 @@ Material readSurface(const json &value, const std::string &where)
 	fail(where + ".type", "unhandled material type"); // not reached: the switch covers them all
 }
 
+/* The scene's textures by file path: each file is read once, however many materials use it. */
+class TextureFiles
+{
+	Scene &m_scene;
+	std::string m_baseDir;
+	std::map<std::string, TextureId> m_ids;
+
+public:
+	TextureFiles(Scene &scene, std::string baseDir) : m_scene(scene), m_baseDir(std::move(baseDir))
+	{
+	}
+
+	/* The texture of a material's "texture" field: a path relative to the scene file. */
+	TextureId idOf(const Field &f)
+	{
+		if (!f.value.is_string())
+		{
+			fail(f.where, "expected a file name");
+		}
+		const std::string path = (std::filesystem::path(m_baseDir) / f.value.get<std::string>())
+									 .lexically_normal()
+									 .string();
+		const auto known = m_ids.find(path);
+		if (known != m_ids.end())
+		{
+			return known->second;
+		}
+		try
+		{
+			const TextureId id = m_scene.addTexture(Texture::load(path));
+			m_ids.emplace(path, id);
+			return id;
+		}
+		catch (const std::exception &e)
+		{
+			fail(f.where, e.what());
+		}
+	}
+};
+
 /* A surface, and the light it gives off if any. */
-Material readMaterial(const json &value, const std::string &where)
+Material readMaterial(const json &value, const std::string &where, TextureFiles &textures)
 {
 	requireObject(value, where);
-	checkKeys(value, {"type", "color", "roughness", "emission", "ior"}, where);
-	const Material surface = readSurface(value, where);
+	checkKeys(value, {"type", "color", "roughness", "emission", "ior", "texture"}, where);
+	Material surface = readSurface(value, where);
+	if (value.contains("texture"))
+	{
+		if (surface.type() == Type::Glass || surface.type() == Type::ThinGlass)
+		{
+			fail(where + ".texture", "glass cannot have a texture");
+		}
+		surface = surface.textured(textures.idOf(field(value, "texture", where)));
+	}
 	if (!value.contains("emission"))
 	{
 		return surface;
@@ -641,10 +693,12 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 	{
 		const json &list = root["materials"];
 		requireObject(list, source + ": materials");
+		TextureFiles textures(*loaded.scene, baseDir);
 		for (const auto &item : list.items())
 		{
-			materials.emplace(item.key(), loaded.scene->addMaterial(readMaterial(
-											  item.value(), source + ": materials." + item.key())));
+			materials.emplace(item.key(),
+							  loaded.scene->addMaterial(readMaterial(
+								  item.value(), source + ": materials." + item.key(), textures)));
 		}
 	}
 
