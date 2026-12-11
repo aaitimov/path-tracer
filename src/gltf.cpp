@@ -74,6 +74,7 @@ class Loader
 	std::map<const cgltf_material *, MaterialId> m_materials;
 	std::map<const cgltf_image *, TextureId> m_textures;
 	bool m_haveCamera = false;
+	bool m_lit = false; // a light, or a material that glows all over, is in the scene
 	CameraSettings m_camera;
 	Point3f m_min{std::numeric_limits<float>::infinity()};
 	Point3f m_max{-std::numeric_limits<float>::infinity()};
@@ -103,6 +104,12 @@ public:
 		{
 			fail(m_source, "the scene has no triangles");
 		}
+	}
+
+	/* Whether the scene has a light, or an emitting material without an emissive texture. */
+	bool lit() const
+	{
+		return m_lit;
 	}
 
 	CameraSettings camera() const
@@ -409,7 +416,8 @@ private:
 		for (const cgltf_texture_view *view :
 			 {&m->pbr_metallic_roughness.base_color_texture,
 			  &m->pbr_specular_glossiness.diffuse_texture,
-			  &m->pbr_metallic_roughness.metallic_roughness_texture, &m->normal_texture})
+			  &m->pbr_metallic_roughness.metallic_roughness_texture, &m->normal_texture,
+			  &m->emissive_texture})
 		{
 			if (view->texture != nullptr)
 			{
@@ -502,17 +510,24 @@ private:
 											  m.normal_texture.scale);
 		}
 
-		// An emissive texture (lit-up details, such as a display) is not read yet; its factor alone
-		// would make the whole surface glow, so such a material gives off no light for now.
-		const float strength = m.emissive_texture.texture != nullptr ? 0.f
-							   : m.has_emissive_strength != 0
-								   ? m.emissive_strength.emissive_strength
-								   : 1.f;
+		const float strength =
+			m.has_emissive_strength != 0 ? m.emissive_strength.emissive_strength : 1.f;
 		const Color emission(m.emissive_factor[0] * strength, m.emissive_factor[1] * strength,
 							 m.emissive_factor[2] * strength);
 		if (emission.r > 0.f || emission.g > 0.f || emission.b > 0.f)
 		{
 			material = material.emitting(emission);
+			const cgltf_texture *glow = m.emissive_texture.texture;
+			if (glow != nullptr && glow->image != nullptr)
+			{
+				// Details that glow (a display, a visor) rather than a lamp: they do not stop the
+				// file from getting the studio sky (loadGltfFile).
+				material = material.withEmissiveMap(textureOf(*glow->image));
+			}
+			else
+			{
+				m_lit = true;
+			}
 		}
 		return material;
 	}
@@ -541,6 +556,7 @@ private:
 
 	void addLight(const cgltf_light &light, const glm::mat4 &world)
 	{
+		m_lit = true;
 		const Color color(light.color[0], light.color[1], light.color[2]);
 		if (!(light.intensity > 0.f))
 		{
@@ -625,9 +641,9 @@ LoadedScene loadGltfFile(const std::string &path)
 		throw std::runtime_error(message.rfind(path, 0) == 0 ? message : path + ": " + message);
 	}
 	loaded.camera = loader.camera();
-	if (loaded.scene->numberOfLights() == 0)
+	if (!loader.lit())
 	{
-		// Nothing gives off light: a uniform white sky, as a studio would light a model.
+		// No light, nor a lamp-like material: a uniform white sky, as a studio would light a model.
 		loaded.scene->setSky({Color(1.f, 1.f, 1.f), Color(1.f, 1.f, 1.f)});
 	}
 	return loaded;

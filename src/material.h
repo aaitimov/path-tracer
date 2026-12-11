@@ -41,6 +41,8 @@ private:
 	TextureId m_metallicRoughness = kNoTexture;
 	TextureId m_normalMap = kNoTexture;
 	float m_normalScale = 1.f;
+	TextureId m_emissiveMap = kNoTexture;
+	std::uint32_t m_pad = 0;
 
 	Material(Type type, const Color &color, float roughness, float ior);
 
@@ -120,6 +122,15 @@ public:
 	/* kNoTexture for a material without one. */
 	TextureId normalMap() const;
 	float normalScale() const;
+
+	/* The same material with an emissive texture, as glTF's emissiveTexture: its colour (sRGB)
+	 * multiplies the emission at each point, for details that glow (a display, a lamp's bulb).
+	 * Light sampling still picks emitting triangles by area, so a texture that is mostly dark
+	 * gives noisier lighting than its brightness would suggest. */
+	Material withEmissiveMap(TextureId texture) const;
+
+	/* kNoTexture for a material without one. */
+	TextureId emissiveMap() const;
 
 	/* Black for a material that does not emit. */
 	const Color &emission() const;

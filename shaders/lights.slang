@@ -74,13 +74,20 @@ public uint numberOfLights(LightsView lights)
 // A point of the triangle, uniformly by area, from two numbers in [0, 1).
 public float3 sampleTrianglePoint(TriangleData triangle, float u1, float u2)
 {
+	const float2 weights = triangleSampleWeights(u1, u2);
+	return triangle.a + triangle.e1 * weights.x + triangle.e2 * weights.y;
+}
+
+// The weights of the vertices b and c (a's is 1 minus both) of the point sampleTrianglePoint
+// picks for (u1, u2).
+float2 triangleSampleWeights(float u1, float u2)
+{
 	if (u1 + u2 >= 1.0f)
 	{
 		// The pair fell in the other half of the parallelogram: fold it back.
-		u1 = 1.0f - u1;
-		u2 = 1.0f - u2;
+		return float2(1.0f - u1, 1.0f - u2);
 	}
-	return triangle.a + triangle.e1 * u1 + triangle.e2 * u2;
+	return float2(u1, u2);
 }
 
 // The density, per unit solid angle seen from `from`, of picking `point` on the emitting triangles
@@ -157,6 +164,20 @@ uint findAreaTriangle(LightsView lights, float target)
 	return min(low, lights.areaTriangleCount - 1u);
 }
 
+// The texture coordinates at a point of triangle `index` with the weights of b and c: interpolated
+// from its shading data, read only for an emitting material with an emissive texture. A flat
+// triangle's are the weights themselves (TriangleShading::flat).
+float2 sampledTexCoord(SceneView scene, uint index, TriangleData triangle, float2 weights)
+{
+	if (triangle.smooth == 0u || scene.materials[triangle.material].emissiveMap == kNoTexture)
+	{
+		return weights;
+	}
+	const TriangleShadingData shading = scene.shading[index];
+	return (1.0f - weights.x - weights.y) * float2(shading.uA, shading.vA) +
+		   weights.x * shading.uvB + weights.y * shading.uvC;
+}
+
 // Picks a light at random and a direction towards it from `from`, and checks that nothing is in
 // the way. The scene must have a light (numberOfLights > 0).
 public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 from, inout Rng rng)
@@ -187,10 +208,11 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 			// Pick a point of [0, total area), then the triangle whose slice of the running total
 			// contains it, then a point on that triangle.
 			const float target = nextFloat(rng) * lights.area;
-			const TriangleData triangle =
-				scene.triangles[lights.areaTriangles[findAreaTriangle(lights, target)]];
+			const uint triangleIndex = lights.areaTriangles[findAreaTriangle(lights, target)];
+			const TriangleData triangle = scene.triangles[triangleIndex];
 			const float2 u = nextFloat2(rng);
-			const float3 point = sampleTrianglePoint(triangle, u.x, u.y);
+			const float2 weights = triangleSampleWeights(u.x, u.y);
+			const float3 point = triangle.a + triangle.e1 * weights.x + triangle.e2 * weights.y;
 			sample.direction = normalize(point - from);
 			// The light emits only on the side its normal faces; edge-on samples (cos = 0) are
 			// discarded too, since the solid angle pdf divides by cos.
@@ -199,7 +221,8 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 				return sample;
 			}
 			sample.pdf = areaPdfSolidAngle(lights, from, point, triangle.normal) / float(count);
-			sample.emission = scene.materials[triangle.material].emission *
+			sample.emission = emissionAt(scene, triangle.material,
+										 sampledTexCoord(scene, triangleIndex, triangle, weights)) *
 							  pointTransmittance(scene, from, point);
 			return sample;
 		}

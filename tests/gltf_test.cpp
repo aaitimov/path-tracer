@@ -475,6 +475,16 @@ TEST_CASE("gltf: a metallic-roughness texture varies them across the surface; sp
 	CHECK(right.roughness() == doctest::Approx(0.f));
 	CHECK(right.metallic() == doctest::Approx(1.f));
 
+	// An emissive texture: details that glow. It multiplies the emission, and unlike a surface that
+	// glows all over it leaves the studio sky on.
+	Square glowing;
+	glowing.materials = R"([{"emissiveFactor": [1, 1, 1], "emissiveTexture": {"index": 0}}])";
+	glowing.extra = square.extra;
+	const LoadedScene glowingLoaded = load(glowing);
+	CHECK(glowingLoaded.scene->material(0).emissiveMap() == 0);
+	CHECK(glowingLoaded.scene->material(0).emission().g == 1.f);
+	CHECK(glowingLoaded.scene->arrays().sky.horizon.r == 1.f);
+
 	// A normal map, with its scale.
 	Square bumpy;
 	bumpy.materials = R"([{"normalTexture": {"index": 0, "scale": 0.5}}])";

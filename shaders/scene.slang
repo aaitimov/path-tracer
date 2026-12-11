@@ -516,7 +516,7 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	// Only the side the winding normal faces emits.
 	if (hit.frontFace)
 	{
-		hit.emission = scene.materials[hit.material].emission;
+		hit.emission = emissionAt(scene, hit.material, hit.uv);
 	}
 	return hit;
 }
@@ -610,6 +610,19 @@ public MaterialData materialAt(SceneView scene, uint index, float2 uv)
 		material.metallic *= value.z;
 	}
 	return material;
+}
+
+// What material `index` emits at texture coordinates uv: its emission, times its emissive texture
+// there if it has one (read only for an emitting material).
+public float3 emissionAt(SceneView scene, uint index, float2 uv)
+{
+	const float3 emission = scene.materials[index].emission;
+	if (all(emission == float3(0.0f)))
+	{
+		return emission;
+	}
+	const uint map = scene.materials[index].emissiveMap;
+	return map == kNoTexture ? emission : emission * textureColor(scene, map, uv);
 }
 
 // The material at a hit.

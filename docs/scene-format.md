@@ -102,8 +102,8 @@ format for exchanging 3D scenes: Blender and most other tools export it, and sit
 [glTF sample assets](https://github.com/KhronosGroup/glTF-Sample-Assets) offer models in it. What is read:
 
 - **Meshes** of the default scene (or the first), placed by their nodes' transforms, with vertex normals and texture coordinates
-  (one set per triangle: the one the base colour texture names, else the metallic-roughness or normal texture's, `TEXCOORD_0`
-  by default; a material whose textures name different sets reads them all with that one). A primitive without texture
+  (one set per triangle: the one the base colour texture names, else the metallic-roughness, normal or emissive texture's,
+  `TEXCOORD_0` by default; a material whose textures name different sets reads them all with that one). A primitive without texture
   coordinates samples its textures at made-up ones (each triangle's corners at (0, 0), (1, 0) and (0, 1)); glTF requires them
   when a material has textures. Triangles, triangle strips and fans; points and lines are
   skipped. Sparse accessors and quantized data (`KHR_mesh_quantization`) are read. A file that requires an extension this
@@ -126,12 +126,14 @@ format for exchanging 3D scenes: Blender and most other tools export it, and sit
   The base colour factor is `color`, and the base colour texture multiplies it (not on glass). A normal texture tilts the
   shading normal, with its `scale`; the tangent frame is each triangle's own, from its texture coordinates (a file's
   `TANGENT` data is not read, so tilts can show a slight crease along triangle edges where the file's tangents would have
-  been smooth). Emission is the emissive factor times `KHR_materials_emissive_strength`; a material with an emissive texture
-  gives off no light yet. Not read yet: occlusion and emissive textures, texture transforms, samplers (textures always repeat), alpha (cut-outs render solid), and
+  been smooth). Emission is the emissive factor times `KHR_materials_emissive_strength`, times the emissive texture at each point if
+  there is one (a display, a lit visor). Light sampling picks glowing triangles by area, not by how bright their texture is,
+  so a mostly dark emissive texture lights the scene correctly but with more noise. Not read yet: occlusion textures, texture transforms, samplers (textures always repeat), alpha (cut-outs render solid), and
   the other material extensions (clearcoat, sheen and so on).
 - **Camera**: the first perspective camera in the scene. Without one, the camera looks at the middle of the scene from the
   front (+z) and a little above, far enough back to see all of it in a square or wider image (a taller one crops the sides).
 - **Lights** (`KHR_lights_punctual`): a point light is a `point` light, and a spot light too (its cone is ignored); a
   directional light is a `sun`. The intensity is used as it is (glTF's are photometric, candela and lux; this renderer has no
-  units), so a model's lights may need a different brightness. Without any light, neither a light nor an emitting material,
-  the sky is a uniform white of 1, like a photo studio's, so that a model on its own is lit.
+  units), so a model's lights may need a different brightness. Without any light, neither a light nor a material that glows
+  all over (one with an emissive texture only has glowing details), the sky is a uniform white of 1, like a photo studio's,
+  so that a model on its own is lit.

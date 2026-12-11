@@ -123,6 +123,18 @@ Material Material::withNormalMap(TextureId texture, float scale) const
 	return material;
 }
 
+Material Material::withEmissiveMap(TextureId texture) const
+{
+	Material material = *this;
+	material.m_emissiveMap = texture;
+	return material;
+}
+
+TextureId Material::emissiveMap() const
+{
+	return m_emissiveMap;
+}
+
 TextureId Material::normalMap() const
 {
 	return m_normalMap;

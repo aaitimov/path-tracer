@@ -12,6 +12,7 @@
 #include "random.h"
 #include "light.h"
 #include "renderer.h"
+#include "texture.h"
 
 namespace
 {
@@ -1055,4 +1056,138 @@ TEST_CASE("path: inside a closed box whose walls all emit, the radiance is emiss
 		sum += renderer.tracePath(Ray(Point3f(0.2f, 0.1f, -0.3f), Vec3f(0.3f, -0.5f, 0.8f)), rng).g;
 	}
 	CHECK(sum / paths == doctest::Approx(5.0).epsilon(0.02));
+}
+
+namespace
+{
+// A square lamp 3 above the floor (|x|, |z| < 1), facing down, as two triangles: `first` and
+// `second` with all their corners at texture coordinates `uvFirst` and `uvSecond`.
+void addLamp(Scene &scene, MaterialId first, MaterialId second, TexCoord uvFirst, TexCoord uvSecond)
+{
+	const Normal3f down(0.f, -1.f, 0.f);
+	const auto shading = [&down](TexCoord uv) {
+		return TriangleShading(std::array<Normal3f, 3>{down, down, down},
+							   std::array<TexCoord, 3>{uv, uv, uv});
+	};
+	scene.addMesh(
+		{Triangle(Point3f(-1.f, 3.f, -1.f), Point3f(1.f, 3.f, -1.f), Point3f(1.f, 3.f, 1.f), first),
+		 Triangle(Point3f(-1.f, 3.f, -1.f), Point3f(1.f, 3.f, 1.f), Point3f(-1.f, 3.f, 1.f),
+				  second)},
+		{shading(uvFirst), shading(uvSecond)});
+}
+
+// The mean light reflected straight up from the floor under the lamp, over `n` paths.
+double meanUnderLamp(const Renderer &renderer, unsigned n)
+{
+	double sum = 0.0;
+	for (unsigned i = 0; i < n; ++i)
+	{
+		Rng rng(3, i, 0, 0);
+		sum += renderer.tracePath(Ray(Point3f(-0.5f, 1.f, 0.5f), Vec3f(0.f, -1.f, 0.f)), rng).r;
+	}
+	return sum / n;
+}
+} // namespace
+
+TEST_CASE("path: an emissive texture scales a light where it is seen and where it is sampled")
+{
+	// A grey texel (sRGB 128, 0.2158 linear) on a lamp of emission 2 lights the floor exactly as
+	// an untextured lamp of emission 2 * 0.2158, path by path: as seen by bounces and as picked by
+	// light sampling.
+	const float grey = srgbToLinearTable()[128];
+	const auto make = [grey](bool textured) {
+		auto scene = std::make_unique<Scene>();
+		const MaterialId floor = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+		scene->addMesh({floorTriangle(floor)});
+		const TextureId texel = scene->addTexture(Texture(1, 1, {0x00808080u}));
+		const Material black = Material::diffuse(Color(0.f, 0.f, 0.f));
+		const MaterialId lamp = scene->addMaterial(
+			textured ? black.emitting(Color(2.f, 2.f, 2.f)).withEmissiveMap(texel)
+					 : black.emitting(Color(2.f * grey, 2.f * grey, 2.f * grey)));
+		addLamp(*scene, lamp, lamp, TexCoord(0.5f, 0.5f), TexCoord(0.5f, 0.5f));
+		return pathTracer(std::move(scene));
+	};
+	const Renderer textured = make(true);
+	const Renderer plain = make(false);
+	for (unsigned i = 0; i < 64; ++i)
+	{
+		Rng a(7, i, 0, 0);
+		Rng b(7, i, 0, 0);
+		const Ray up(Point3f(-0.5f, 1.f, 0.5f), Vec3f(0.f, -1.f, 0.f));
+		CHECK(textured.tracePath(up, a).r ==
+			  doctest::Approx(plain.tracePath(up, b).r).epsilon(1e-4));
+	}
+	// Seen directly: the emission times the texture.
+	Rng rng(7, 0, 0, 0);
+	CHECK(textured.tracePath(Ray(Point3f(0.2f, 1.f, -0.5f), Vec3f(0.f, 1.f, 0.f)), rng).r ==
+		  doctest::Approx(2.f * grey).epsilon(1e-4));
+}
+
+TEST_CASE("path: light sampling reads an emissive texture at the sampled point's coordinates")
+{
+	// The lamp's texture is white on its left half and black on its right. One triangle's
+	// coordinates are all on the white half, the other's on the black: on average the floor gets
+	// the light of the first triangle alone, as from a lamp made of it.
+	const auto make = [](bool textured) {
+		auto scene = std::make_unique<Scene>();
+		const MaterialId floor = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+		scene->addMesh({floorTriangle(floor)});
+		const TextureId halves = scene->addTexture(Texture(2, 1, {0x00ffffffu, 0x00000000u}));
+		const Material black = Material::diffuse(Color(0.f, 0.f, 0.f));
+		const MaterialId lamp =
+			scene->addMaterial(black.emitting(Color(2.f, 2.f, 2.f)).withEmissiveMap(halves));
+		const MaterialId lit = scene->addMaterial(black.emitting(Color(2.f, 2.f, 2.f)));
+		const MaterialId dark = scene->addMaterial(black);
+		if (textured)
+		{
+			// Texel centres: u = 0.25 is all white, 0.75 all black.
+			addLamp(*scene, lamp, lamp, TexCoord(0.25f, 0.5f), TexCoord(0.75f, 0.5f));
+		}
+		else
+		{
+			addLamp(*scene, lit, dark, TexCoord(0.25f, 0.5f), TexCoord(0.75f, 0.5f));
+		}
+		return pathTracer(std::move(scene));
+	};
+	const double textured = meanUnderLamp(make(true), 20000);
+	const double plain = meanUnderLamp(make(false), 20000);
+	CHECK(textured == doctest::Approx(plain).epsilon(0.03));
+}
+
+TEST_CASE("light sampling: an emissive texture is read at the sampled point's coordinates")
+{
+	// One lamp triangle, 3 up, facing down, with corners a, b = a + (2, 0, 0) and
+	// c = a + (2, 0, 2). Its texture is white then black, so between the texel centres u = 0.25
+	// and 0.75 it fades linearly; u runs from 0.25 at a and c to 0.75 at b, so at a point with
+	// weight wb of b the lamp emits 2 * (1 - wb).
+	Scene scene;
+	const TextureId fade = scene.addTexture(Texture(2, 1, {0x00ffffffu, 0x00000000u}));
+	const MaterialId lamp = scene.addMaterial(Material::diffuse(Color(0.f, 0.f, 0.f))
+												  .emitting(Color(2.f, 2.f, 2.f))
+												  .withEmissiveMap(fade));
+	const Normal3f down(0.f, -1.f, 0.f);
+	scene.addMesh(
+		{Triangle(Point3f(-1.f, 3.f, -1.f), Point3f(1.f, 3.f, -1.f), Point3f(1.f, 3.f, 1.f), lamp)},
+		{TriangleShading(std::array<Normal3f, 3>{down, down, down},
+						 std::array<TexCoord, 3>{TexCoord(0.25f, 0.5f), TexCoord(0.75f, 0.5f),
+												 TexCoord(0.25f, 0.5f)})});
+	const Point3f from(0.2f, 0.f, -0.3f);
+	int checked = 0;
+	for (unsigned i = 0; i < 64; ++i)
+	{
+		Rng rng(11, i, 0, 0);
+		const LightSample sample = scene.sampleLight(from, rng);
+		if (!(sample.pdf > 0.f))
+		{
+			continue;
+		}
+		const Vec3f d = sample.ray.direction;
+		const Point3f p = from + d * ((3.f - from.y) / d.y);
+		const float wc = (p.z + 1.f) / 2.f;
+		const float wb = (p.x + 1.f) / 2.f - wc;
+		CAPTURE(wb);
+		CHECK(sample.emission.r == doctest::Approx(2.f * (1.f - wb)).epsilon(1e-3));
+		++checked;
+	}
+	CHECK(checked > 50);
 }
