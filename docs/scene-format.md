@@ -45,6 +45,15 @@ Vectors and colours are arrays of 3 numbers. Colour components must not be negat
     bending) or reflects off it. Shadow rays pass through it, dimmed by its colour and by the light it reflects, so the sun lights a
     room through its window.
   Example: `{"type": "glass", "color": [1, 1, 1], "ior": 1.5}`. `ior` is an error on the other types, and `roughness` on glass.
+  `texture` (optional, not on glass or thin glass): an 8-bit image file, relative to the scene file (PNG, JPEG, BMP, TGA, GIF,
+  PSD or PNM, read with [stb_image](https://github.com/nothings/stb); not `.hdr`), whose colour multiplies `color` at each point;
+  with a texture, `color` defaults to `[1, 1, 1]`. The image is read as sRGB, the way image files store colour; its alpha
+  channel is ignored, so a transparent area shows whatever colour it stores. It is placed by the mesh's texture coordinates (`vt`
+  in an OBJ file): u runs left to right across the image and v bottom to top, and the image repeats outside [0, 1]. Without
+  texture coordinates a triangle shows the image's corner at its first vertex, which is rarely what you want. A sphere wraps the
+  image around itself like a map of the Earth: v from its bottom (-y) to its top (+y), and u once around it, from -x through -z
+  (u = 0.25) and +x (0.5) to +z (0.75), with the image's left and right edges meeting at -x.
+  Example: `{"type": "diffuse", "texture": "wood.png"}` (the desk in `scenes/sunlit-room.json`).
 - `spheres`: `center`, `radius` (> 0), `material` (a name from `materials`).
 - `meshes`: either `obj` (a path, relative to the scene file) or `triangles` (a list of `[a, b, c]` vertex triples), plus `material`.
   An `obj` mesh may also have `materials`, a map from the material names the OBJ file gives with `usemtl` to scene material names

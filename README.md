@@ -24,7 +24,7 @@ cmake -B build -DPT_BUILD_VIEWER=OFF
 cmake --build build
 ```
 
-Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/CLIUtils/CLI11), [nlohmann/json](https://github.com/nlohmann/json), [doctest](https://github.com/doctest/doctest)) and the [Slang](https://shader-slang.org) compiler are fetched automatically with CMake's FetchContent (glm, CLI11 and nlohmann/json are taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
+Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/CLIUtils/CLI11), [nlohmann/json](https://github.com/nlohmann/json), [stb_image](https://github.com/nothings/stb), [doctest](https://github.com/doctest/doctest)) and the [Slang](https://shader-slang.org) compiler are fetched automatically with CMake's FetchContent (glm, CLI11 and nlohmann/json are taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
 
 The renderer is written in the Slang shading language (`shaders/`), so that the CPU and GPU share it; the build turns it into C++ for the CPU and, on macOS, into Metal source for the GPU, which the program compiles when it starts (both programs render on the GPU where they can; no Metal compiler is needed to build). The compiler is a pinned release download (about 60 MB on an Apple Silicon Mac). To use one you already have, pass `-DSLANG_DIR=/path/to/slang`.
 
@@ -108,7 +108,7 @@ A plastic Cornell box (`--scene scenes/cornell-plastic.json`): a yellow plastic 
 
 The teapot scene (`scenes/cornell-teapot.json`, 6320 triangles from `scenes/teapot.obj`, shaded smoothly with computed vertex normals) is the many-triangle test case: 400x400 at 64 samples per pixel takes about 3 seconds on an M1. Before the BVH (testing every ray against every triangle) the same image took 6 minutes 11 seconds, and the two images are byte-identical. `scripts/make_teapot.py` regenerates the mesh from the Newell patch data.
 
-A room lit by the sun through a window with a pane of glass (`--scene scenes/sunlit-room.json -s 256 --denoise`): a desk in front of the window, a patch of sunlight on the floor with the desk's shadow cut out of it, and the rest of the room lit by the sky through the window and by light bouncing off those patches. Outside is a plane of grass, which sends a little green light in. `scripts/make_sunlit_room.py` generates the room.
+A room lit by the sun through a window with a pane of glass (`--scene scenes/sunlit-room.json -s 256 --denoise`): a wooden desk (an image texture, `scenes/wood.png` from `scripts/make_wood_texture.py`) in front of the window, a patch of sunlight on the floor with the desk's shadow cut out of it, and the rest of the room lit by the sky through the window and by light bouncing off those patches. Outside is a plane of grass, which sends a little green light in. `scripts/make_sunlit_room.py` generates the room.
 
 ![Sunlit room, 256 samples per pixel, denoised](docs/images/sunlit-room.png)
 
@@ -121,6 +121,7 @@ The same room at three times of day: noon (`sunlit-room.json`), morning (`sunlit
 - Triangle meshes and analytic spheres, in one bounding volume hierarchy over the whole scene (built with the surface area heuristic)
 - Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness), plastic (diffuse base under a glossy coat), glass (refraction with exact Fresnel; `scenes/cornell-glass.json`) and thin glass (a window pane that shadow rays pass through) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
 - Next-event estimation combined with BSDF sampling by multiple importance sampling (power heuristic)
+- Image textures for a material's colour (PNG, JPEG and others), placed by the mesh's texture coordinates; smooth shading with vertex normals
 - Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; the Cornell box scenes and the teapot are files in `scenes/` (image size is a command-line option)
 - Quasi-Monte Carlo sampling: each pixel's samples come from an Owen-scrambled Sobol sequence, so they spread evenly instead of clumping
 - One renderer for CPU and GPU, written in Slang: both programs render on the GPU with Metal on macOS (`--cpu` opts out), on the CPU elsewhere
@@ -128,7 +129,7 @@ The same room at three times of day: noon (`sunlit-room.json`), morning (`sunlit
 - A realtime viewer that refines the image as you orbit, pan and zoom ([docs/viewer.md](docs/viewer.md))
 - Unit tests plus a statistical render regression test, and tests that compare the GPU's images with the CPU's; renders with the same seed are reproducible
 
-What is left is in the GitHub issues: more materials (smooth normals and others, #6), known correctness leftovers (#50), an include lint (#48), and ideas that are not planned (#110: a GPU backend for Linux and Windows, wavefront path tracing, more viewer features).
+What is left is in the GitHub issues: more materials (#6), textures beyond colour (#117), known correctness leftovers (#50), an include lint (#48), and ideas that are not planned (#110: a GPU backend for Linux and Windows, wavefront path tracing, more viewer features).
 
 ## Conventions
 
@@ -148,7 +149,7 @@ BSD 2-Clause, see [LICENSE](LICENSE). In short: you may use, modify and redistri
 
 ## Third-party notices
 
-The libraries are downloaded by CMake when you build; none of their code is stored in this repository. Their licences: [glm](https://github.com/g-truc/glm) (The Happy Bunny License or MIT), [CLI11](https://github.com/CLIUtils/CLI11) (BSD 3-Clause), [nlohmann/json](https://github.com/nlohmann/json) (MIT), [Slang](https://github.com/shader-slang/slang) (Apache 2.0 with the LLVM exception; its compiler runs at build time and headers of its C++ runtime are compiled into the program) and, for the tests only, [doctest](https://github.com/doctest/doctest) (MIT). If you distribute a binary built from this code, include their notices.
+The libraries are downloaded by CMake when you build; none of their code is stored in this repository. Their licences: [glm](https://github.com/g-truc/glm) (The Happy Bunny License or MIT), [CLI11](https://github.com/CLIUtils/CLI11) (BSD 3-Clause), [nlohmann/json](https://github.com/nlohmann/json) (MIT), [stb_image](https://github.com/nothings/stb) (public domain, or MIT), [Slang](https://github.com/shader-slang/slang) (Apache 2.0 with the LLVM exception; its compiler runs at build time and headers of its C++ runtime are compiled into the program) and, for the tests only, [doctest](https://github.com/doctest/doctest) (MIT). If you distribute a binary built from this code, include their notices.
 
 - **Utah teapot.** The patch data is Martin Newell's (1975). The numbers in `scripts/make_teapot.py` were taken from three.js's `TeapotGeometry.js` (MIT, Copyright 2010-2026 three.js authors); the tessellation code is this project's own.
 - **Cornell box.** The scenes are hand-made reconstructions of the box introduced by Goral, Torrance, Greenberg and Battaile in "Modeling the Interaction of Light Between Diffuse Surfaces" (SIGGRAPH 1984), not the exact original data.

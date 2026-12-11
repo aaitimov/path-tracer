@@ -19,11 +19,17 @@ struct SceneArrays
 	const std::vector<TriangleShading> &shading; // one per triangle
 	const std::vector<Sphere> &spheres;
 	const std::vector<Material> &materials;
+	const std::vector<TextureData> &textures;
+	const std::vector<std::uint32_t> &texels; // of all textures (TextureData::offset)
 	const Bvh &bvh;
 	const AreaLights &areaLights;
 	const std::vector<PointLight> &pointLights;
 	const Sky &sky;
 };
+
+/* The colour of texture `texture` at texture coordinates `uv`, as linear colour (bilinear; see
+ * textureColor in shaders/scene.slang). */
+Color textureColorInScene(const SceneArrays &scene, TextureId texture, const TexCoord &uv);
 
 /* The nearest hit at a distance above 0. */
 std::optional<Intersection> intersectScene(const SceneArrays &scene, const Ray &ray);

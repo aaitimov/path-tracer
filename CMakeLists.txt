@@ -83,10 +83,24 @@ add_library(pathtracer_core STATIC
   src/scene.cpp
   src/scene_file.cpp
   src/shaders.cpp
+  src/texture.cpp
   src/view_controller.cpp
 )
 target_include_directories(pathtracer_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(pathtracer_core PUBLIC Threads::Threads glm::glm CLI11::CLI11 nlohmann_json::nlohmann_json)
+
+# stb_image reads image files for textures: one header (public domain), pinned to a commit.
+FetchContent_Declare(stb_image
+  URL https://raw.githubusercontent.com/nothings/stb/6b5799bae8a1fe3792691ef4b72ae26434c3e799/stb_image.h
+  URL_HASH SHA256=dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020
+  DOWNLOAD_NO_EXTRACT TRUE
+)
+FetchContent_MakeAvailable(stb_image)
+# Its implementation in its own library, without clang-tidy: it is not our code.
+add_library(pt_stb_image STATIC src/stb_image.cpp)
+target_include_directories(pt_stb_image SYSTEM PUBLIC ${stb_image_SOURCE_DIR})
+set_target_properties(pt_stb_image PROPERTIES CXX_CLANG_TIDY "")
+target_link_libraries(pathtracer_core PRIVATE pt_stb_image)
 
 # The rendering code is written in Slang (shaders/), so that CPU and GPU can share it. The Slang
 # compiler turns it into C++ at build time. It is taken from SLANG_DIR if given, and otherwise a pinned

@@ -75,12 +75,30 @@ __extern_cpp public struct BvhNode
 	public uint count; // primitives in a leaf; 0 for an inner node
 }
 
+// A texture: width x height texels at `offset` in SceneView.texels, row by row from the top left,
+// each 8-bit sRGB packed as r | g << 8 | b << 16 | a << 24. Laid out as TextureData in
+// src/texture.h.
+public struct TextureData
+{
+	public uint offset;
+	public uint width;
+	public uint height;
+	public uint pad;
+}
+
+// MaterialData.texture of a material without one.
+public static const uint kNoTexture = 0xffffffffu;
+
 __extern_cpp public struct SceneView
 {
 	public StructuredBuffer<TriangleData> triangles;
 	public StructuredBuffer<TriangleShadingData> shading; // one per triangle
 	public StructuredBuffer<SphereData> spheres;
 	public StructuredBuffer<MaterialData> materials;
+	public StructuredBuffer<TextureData> textures;
+	public StructuredBuffer<uint> texels; // of all textures (TextureData.offset)
+	// The linear value of each 8-bit sRGB value (256 of them): cheaper than the curve's pow.
+	public StructuredBuffer<float> srgbToLinear;
 	public StructuredBuffer<BvhNode> nodes;
 	// Primitive indices grouped by leaf: i < triangleCount is triangle i, otherwise sphere
 	// i - triangleCount.
@@ -460,4 +478,55 @@ public float3 shadowTransmittance(SceneView scene, float3 origin, float3 directi
 public bool occluded(SceneView scene, float3 origin, float3 direction, float tMin, float tMax)
 {
 	return !any(shadowTransmittance(scene, origin, direction, tMin, tMax) > 0.0f);
+}
+
+// ---- Textures
+
+// The texel in column x and row y (from the top), each wrapped into the image; x and y are within a
+// texel of it (textureColor), so the wrapped values are never negative.
+float3 texel(SceneView scene, TextureData texture, float x, float y)
+{
+	const float w = float(texture.width);
+	const float h = float(texture.height);
+	const uint column = min(uint(x - w * floor(x / w)), texture.width - 1u);
+	const uint row = min(uint(y - h * floor(y / h)), texture.height - 1u);
+	const uint packed = scene.texels[texture.offset + row * texture.width + column];
+	return float3(scene.srgbToLinear[packed & 0xffu], scene.srgbToLinear[(packed >> 8u) & 0xffu],
+				  scene.srgbToLinear[(packed >> 16u) & 0xffu]);
+}
+
+// The colour of a texture at texture coordinates uv, as linear colour: u runs left to right, v
+// bottom to top (OBJ's convention), and the image repeats outside [0, 1]. Bilinear: the four
+// nearest texels, weighted by how near each is (texel centres are at half-integer positions).
+public float3 textureColor(SceneView scene, uint index, float2 uv)
+{
+	const TextureData texture = scene.textures[index];
+	// Into [0, 1) first, so that scaling by the size cannot overflow, however large uv is (a
+	// float that large is a whole number, which wraps to 0). Not a number: the corner.
+	float2 wrapped = uv - floor(uv);
+	wrapped.x = isfinite(wrapped.x) ? wrapped.x : 0.0f;
+	wrapped.y = isfinite(wrapped.y) ? wrapped.y : 0.0f;
+	// Distances from the top left of the image, in texels, from texel centres: in [-0.5, size).
+	const float x = wrapped.x * float(texture.width) - 0.5f;
+	const float y = (1.0f - wrapped.y) * float(texture.height) - 0.5f;
+	const float x0 = floor(x);
+	const float y0 = floor(y);
+	const float fx = x - x0;
+	const float fy = y - y0;
+	const float3 top =
+		lerp(texel(scene, texture, x0, y0), texel(scene, texture, x0 + 1.0f, y0), fx);
+	const float3 bottom =
+		lerp(texel(scene, texture, x0, y0 + 1.0f), texel(scene, texture, x0 + 1.0f, y0 + 1.0f), fx);
+	return lerp(top, bottom, fy);
+}
+
+// The material at a hit: the scene's, with its colour multiplied by its texture's at the hit.
+public MaterialData surfaceMaterial(SceneView scene, SurfaceHit hit)
+{
+	MaterialData material = scene.materials[hit.material];
+	if (material.texture != kNoTexture)
+	{
+		material.color *= textureColor(scene, material.texture, hit.uv);
+	}
+	return material;
 }

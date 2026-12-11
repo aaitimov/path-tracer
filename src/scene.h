@@ -20,6 +20,8 @@ private:
 	std::vector<Triangle> m_triangles;
 	std::vector<TriangleShading> m_shading; // one per triangle
 	std::vector<Material> m_materials;
+	std::vector<TextureData> m_textures;
+	std::vector<std::uint32_t> m_texels; // of all textures, one after the other
 	std::vector<Sphere> m_spheres;
 	std::vector<PointLight> m_pointLights;
 	AreaLights m_areaLights; // the triangles whose material emits
@@ -34,8 +36,12 @@ private:
 	void updateBvh() const;
 
 public:
+	/* Adds a texture to the scene's table and returns its id, for Material::textured. Throws
+	 * std::length_error if the scene's texels would no longer fit 32-bit indices. */
+	TextureId addTexture(const Texture &texture);
+
 	/* Adds a material to the scene's table and returns its id. Objects and lights refer to
-	 * materials by id. */
+	 * materials by id. Throws std::invalid_argument for a texture not added yet. */
 	MaterialId addMaterial(const Material &material);
 
 	/* The material with this id. The id comes from addMaterial of this scene (or an Intersection

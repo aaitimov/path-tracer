@@ -779,6 +779,38 @@ TEST_CASE("path: a floor under a uniform sky reflects its albedo times the sky")
 	}
 }
 
+TEST_CASE("path: a textured floor reflects its colour times the texture's at each point")
+{
+	// As above, with a texture of a red and a blue texel across the floor (u = (x + 10) / 20), and
+	// a colour of 0.5 that multiplies it: under a sky of 2, the left half reflects (1, 0, 0) and
+	// the right half (0, 0, 1).
+	auto scene = std::make_unique<Scene>();
+	const TextureId texture = scene->addTexture(
+		Texture(2, 1, {0xff0000ffu, 0xffff0000u})); // red, blue: r | g << 8 | b << 16 | a << 24
+	const MaterialId floor =
+		scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)).textured(texture));
+	const Normal3f up(0.f, 1.f, 0.f);
+	scene->addMesh({floorTriangle(floor)},
+				   {TriangleShading({up, up, up},
+									{TexCoord(0.f, 0.f), TexCoord(0.f, 1.f), TexCoord(1.f, 1.f)})});
+	scene->addPointLight({Point3f(-2.f, -4.f, 2.f), 100.f, Color(1.f, 1.f, 1.f)});
+	scene->setSky({Color(2.f, 2.f, 2.f), Color(2.f, 2.f, 2.f)});
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	for (unsigned i = 0; i < 8; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		const Color left =
+			renderer.tracePath(Ray(Point3f(-5.f, 5.f, 5.f), Vec3f(0.f, -1.f, 0.f)), rng);
+		CHECK(left.r == doctest::Approx(1.f).epsilon(1e-4));
+		CHECK(left.b == doctest::Approx(0.f));
+		const Color right =
+			renderer.tracePath(Ray(Point3f(5.f, 5.f, 8.f), Vec3f(0.f, -1.f, 0.f)), rng);
+		CHECK(right.r == doctest::Approx(0.f));
+		CHECK(right.b == doctest::Approx(1.f).epsilon(1e-4));
+	}
+}
+
 TEST_CASE("path: the sun shines through a window pane, dimmed by its colour and reflection")
 {
 	// As in the sun test above, with a pane of thin glass between the floor and the sun instead of

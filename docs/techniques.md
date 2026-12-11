@@ -181,6 +181,17 @@ below, with code. "PBRT" in the lists means this book.
 
   Read: PBRT, the sections on shading normals; Veach's thesis, section 5.3, on what they do to
   energy and reciprocity.
+- **Image textures.** A material's colour can come from an image, read at each hit's texture
+  coordinates (`textureColor` in `shaders/scene.slang`). The texels of all of a scene's textures
+  are one flat array, like the triangles, so the CPU and the GPU read them the same way (not
+  through the GPU's texture hardware, which the CPU does not have). Each texel is 8-bit sRGB, as
+  image files store it, decoded to linear colour through a 256-entry table (cheaper than the
+  curve's `pow`), and the four texels around the point are blended (bilinear filtering). There is
+  no filtering over the area a pixel covers yet (mipmaps or ray differentials), so a texture seen
+  from far away can shimmer until enough samples average it out.
+
+  Read: PBRT, the chapter on textures (texture coordinates, filtering, and why sRGB has to be
+  decoded); the sRGB curve is IEC 61966-2-1.
 - **Bounding volume hierarchy (BVH).** One tree over all the triangles and spheres of a scene
   (`Scene` in `src/scene.cpp`). Primitives are grouped in a tree of bounding boxes so that a ray
   skips whole groups it misses. It turned the 6320-triangle teapot from 6 minutes to 3 seconds.

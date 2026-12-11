@@ -189,3 +189,8 @@ export __extern_cpp void slangPixelFeatures(SceneView scene, LightsView lights, 
 	albedo = features.albedo;
 	normal = features.normal;
 }
+
+export __extern_cpp float3 slangTextureColor(SceneView scene, uint texture, float2 uv)
+{
+	return textureColor(scene, texture, uv);
+}

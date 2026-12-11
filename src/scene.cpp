@@ -1,10 +1,29 @@
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 #include "scene.h"
 #include "shaders.h"
 
+TextureId Scene::addTexture(const Texture &texture)
+{
+	const std::vector<std::uint32_t> &texels = texture.texels();
+	if (texels.size() > std::numeric_limits<std::uint32_t>::max() - m_texels.size() ||
+		m_textures.size() >= kNoTexture)
+	{
+		throw std::length_error("The scene's textures are too large");
+	}
+	m_textures.push_back(
+		{static_cast<std::uint32_t>(m_texels.size()), texture.width(), texture.height()});
+	m_texels.insert(m_texels.end(), texels.begin(), texels.end());
+	return static_cast<TextureId>(m_textures.size() - 1);
+}
+
 MaterialId Scene::addMaterial(const Material &material)
 {
+	if (material.texture() != kNoTexture && material.texture() >= m_textures.size())
+	{
+		throw std::invalid_argument("A material uses a texture the scene does not have");
+	}
 	m_materials.push_back(material);
 	return static_cast<MaterialId>(m_materials.size() - 1);
 }
@@ -88,8 +107,8 @@ void Scene::updateBvh() const
 SceneArrays Scene::arrays() const
 {
 	updateBvh();
-	return {m_triangles, m_shading,	   m_spheres,	  m_materials,
-			m_bvh,		 m_areaLights, m_pointLights, m_sky};
+	return {m_triangles, m_shading, m_spheres,	  m_materials,	 m_textures,
+			m_texels,	 m_bvh,		m_areaLights, m_pointLights, m_sky};
 }
 
 void Scene::setSky(const Sky &sky)

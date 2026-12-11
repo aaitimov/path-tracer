@@ -18,6 +18,7 @@ add_executable(unit_tests
   render_test.cpp
   scene_file_test.cpp
   sphere_test.cpp
+  texture_test.cpp
   sample_test.cpp
   test_random.cpp
   triangle_test.cpp

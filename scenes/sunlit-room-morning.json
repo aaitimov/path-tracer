@@ -4,7 +4,7 @@
     "walls": {"type": "diffuse", "color": [0.8, 0.78, 0.74]},
     "floor": {"type": "diffuse", "color": [0.45, 0.42, 0.4]},
     "ceiling": {"type": "diffuse", "color": [0.85, 0.85, 0.85]},
-    "desk": {"type": "diffuse", "color": [0.62, 0.42, 0.24]},
+    "desk": {"type": "diffuse", "texture": "wood.png"},
     "legs": {"type": "diffuse", "color": [0.4, 0.26, 0.15]},
     "window": {"type": "thin-glass", "color": [0.95, 0.98, 0.96], "ior": 1.5},
     "grass": {"type": "diffuse", "color": [0.18, 0.32, 0.09]}
