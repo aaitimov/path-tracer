@@ -1,4 +1,5 @@
 #include <doctest/doctest.h>
+#include <array>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -165,4 +166,52 @@ TEST_CASE("obj: a usemtl no face follows is not a material of the mesh")
 	REQUIRE(d.materialNames.size() == 1);
 	CHECK(d.materialNames[0] == "used");
 	CHECK(d.triangleMaterials == std::vector<int>{0});
+}
+
+TEST_CASE("obj: normals and texture coordinates, per corner")
+{
+	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 1 1 0\n"
+							"vt 0.25 0.5\nvt 1\nvn 0 0 2\nvn 0 3 4\n"
+							"f 1/1/2 2//1 3/2\nf 2 4 3\n");
+	REQUIRE(d.normals.size() == 2);
+	CHECK(d.normals[0] == Vec3f(0.f, 0.f, 1.f)); // made unit length
+	CHECK(d.normals[1].y == doctest::Approx(0.6f));
+	REQUIRE(d.texCoords.size() == 2);
+	CHECK(d.texCoords[0] == TexCoord(0.25f, 0.5f));
+	CHECK(d.texCoords[1] == TexCoord(1.f, 0.f)); // v defaults to 0
+	REQUIRE(d.triangles.size() == 2);
+	CHECK(d.triangleNormals[0] == std::array<int, 3>{1, 0, ObjData::kNone});
+	CHECK(d.triangleTexCoords[0] == std::array<int, 3>{0, ObjData::kNone, 1});
+	CHECK(d.triangleNormals[1] ==
+		  std::array<int, 3>{ObjData::kNone, ObjData::kNone, ObjData::kNone});
+}
+
+TEST_CASE("obj: a polygon's triangles keep each corner's normal and texture coordinates")
+{
+	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvn 0 0 1\nvn 0 1 1\nvn 1 0 1\n"
+							"vn 1 1 1\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\n"
+							"f 1/1/1 2/2/2 3/3/3 4/4/4\n");
+	REQUIRE(d.triangles.size() == 2);
+	CHECK(d.triangleNormals[1] == std::array<int, 3>{0, 2, 3});
+	CHECK(d.triangleTexCoords[1] == std::array<int, 3>{0, 2, 3});
+}
+
+TEST_CASE("obj: bad normals, texture coordinates and their indices are rejected")
+{
+	const std::string tri = "v 0 0 0\nv 1 0 0\nv 0 1 0\n";
+	CHECK(errorOf(tri + "vn 0 0 0\n").find("line 4: a normal must not be zero") !=
+		  std::string::npos);
+	CHECK(errorOf(tri + "vn 0 1\n").find("a normal needs 3 coordinates") != std::string::npos);
+	CHECK(errorOf(tri + "vt\n").find("texture coordinates need") != std::string::npos);
+	CHECK(errorOf(tri + "vt nan 0\n").find("not a finite number") != std::string::npos);
+	CHECK(errorOf(tri + "vn 0 0 1\nf 1//2 2//1 3//1\n").find("normal index 2 is out of range") !=
+		  std::string::npos);
+	CHECK(errorOf(tri + "f 1/1 2/1 3/1\n").find("texture coordinate index 1 is out of range") !=
+		  std::string::npos);
+	CHECK(errorOf(tri + "f 1/ 2 3\n").find("is not a vertex index") != std::string::npos);
+	CHECK(errorOf(tri + "vn 0 0 1\nf 1//x 2 3\n").find("is not a normal index") !=
+		  std::string::npos);
+	// Negative indices count back from the latest normal.
+	const ObjData d = parse(tri + "vn 0 0 1\nvn 1 0 0\nf 1//-1 2//-2 3//-1\n");
+	CHECK(d.triangleNormals[0] == std::array<int, 3>{1, 0, 1});
 }

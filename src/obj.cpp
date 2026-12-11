@@ -25,33 +25,73 @@ float parseFloat(const std::string &token, const std::string &source, unsigned l
 	return value;
 }
 
-/* Parses the position index of a face corner (`i`, `i/t`, `i//n` or `i/t/n`) into a 0-based vertex
- * index. */
-unsigned parseCorner(const std::string &token, std::size_t vertexCount, const std::string &source,
-					 unsigned line)
+/* A 1-based (or negative, counting back) index of a face corner into a list of `count` items
+ * defined so far, as a 0-based index. `what` names the list in errors. */
+unsigned parseIndex(const std::string &text, std::size_t count, const char *what,
+					const std::string &token, const std::string &source, unsigned line)
 {
-	const std::string indexText = token.substr(0, token.find('/'));
 	long index = 0;
-	const char *first = indexText.data();
-	const char *last = first + indexText.size();
+	const char *first = text.data();
+	const char *last = first + text.size();
 	const auto result = std::from_chars(first, last, index);
 	if (result.ec == std::errc::result_out_of_range)
 	{
-		fail(source, line, "vertex index '" + indexText + "' is out of range");
+		fail(source, line, std::string(what) + " index '" + text + "' is out of range");
 	}
-	if (indexText.empty() || result.ec != std::errc() || result.ptr != last)
+	if (text.empty() || result.ec != std::errc() || result.ptr != last)
 	{
-		fail(source, line, "'" + token + "' is not a vertex index");
+		fail(source, line, "'" + token + "' is not a " + what + " index");
 	}
-	const long count = static_cast<long>(vertexCount);
-	const long zeroBased = index < 0 ? count + index : index - 1;
-	if (index == 0 || zeroBased < 0 || zeroBased >= count)
+	const long total = static_cast<long>(count);
+	const long zeroBased = index < 0 ? total + index : index - 1;
+	if (index == 0 || zeroBased < 0 || zeroBased >= total)
 	{
 		fail(source, line,
-			 "vertex index " + std::to_string(index) + " is out of range (" +
-				 std::to_string(count) + " vertices defined so far)");
+			 std::string(what) + " index " + std::to_string(index) + " is out of range (" +
+				 std::to_string(total) + " defined so far)");
 	}
 	return static_cast<unsigned>(zeroBased);
+}
+
+struct Corner
+{
+	unsigned position;
+	int texCoord; // ObjData::kNone if not given
+	int normal;
+};
+
+/* A face corner: `i`, `i/t`, `i//n` or `i/t/n`. */
+Corner parseCorner(const std::string &token, const ObjData &data, const std::string &source,
+				   unsigned line)
+{
+	const std::size_t slash1 = token.find('/');
+	const std::size_t slash2 =
+		slash1 == std::string::npos ? std::string::npos : token.find('/', slash1 + 1);
+	Corner corner{};
+	corner.position =
+		parseIndex(token.substr(0, slash1), data.positions.size(), "vertex", token, source, line);
+	corner.texCoord = ObjData::kNone;
+	corner.normal = ObjData::kNone;
+	if (slash1 != std::string::npos)
+	{
+		const std::string t = token.substr(
+			slash1 + 1, slash2 == std::string::npos ? std::string::npos : slash2 - slash1 - 1);
+		if (!t.empty())
+		{
+			corner.texCoord = static_cast<int>(
+				parseIndex(t, data.texCoords.size(), "texture coordinate", token, source, line));
+		}
+		else if (slash2 == std::string::npos)
+		{
+			fail(source, line, "'" + token + "' is not a vertex index");
+		}
+	}
+	if (slash2 != std::string::npos)
+	{
+		corner.normal = static_cast<int>(parseIndex(token.substr(slash2 + 1), data.normals.size(),
+													"normal", token, source, line));
+	}
+	return corner;
 }
 } // namespace
 
@@ -93,6 +133,36 @@ ObjData parseObj(std::istream &in, const std::string &source)
 				parseFloat(args[3], source, lineNumber);
 			}
 		}
+		else if (keyword == "vn")
+		{
+			if (args.size() != 3)
+			{
+				fail(source, lineNumber, "a normal needs 3 coordinates");
+			}
+			const Normal3f n(parseFloat(args[0], source, lineNumber),
+							 parseFloat(args[1], source, lineNumber),
+							 parseFloat(args[2], source, lineNumber));
+			const float length = glm::length(n);
+			if (!(length > 0.f && std::isfinite(length)))
+			{
+				fail(source, lineNumber, "a normal must not be zero");
+			}
+			data.normals.push_back(n / length);
+		}
+		else if (keyword == "vt")
+		{
+			if (args.empty() || args.size() > 3)
+			{
+				fail(source, lineNumber, "texture coordinates need 1 to 3 numbers");
+			}
+			const float u = parseFloat(args[0], source, lineNumber);
+			const float v = args.size() > 1 ? parseFloat(args[1], source, lineNumber) : 0.f;
+			if (args.size() == 3)
+			{
+				parseFloat(args[2], source, lineNumber);
+			}
+			data.texCoords.emplace_back(u, v);
+		}
 		else if (keyword == "usemtl")
 		{
 			if (args.empty())
@@ -115,11 +185,11 @@ ObjData parseObj(std::istream &in, const std::string &source)
 			{
 				fail(source, lineNumber, "a face needs at least 3 vertices");
 			}
-			std::vector<unsigned> corners;
+			std::vector<Corner> corners;
 			corners.reserve(args.size());
 			for (const std::string &arg : args)
 			{
-				corners.push_back(parseCorner(arg, data.positions.size(), source, lineNumber));
+				corners.push_back(parseCorner(arg, data, source, lineNumber));
 			}
 			if (!currentName.empty() && currentMaterial == ObjData::kNoMaterial)
 			{
@@ -137,7 +207,12 @@ ObjData parseObj(std::istream &in, const std::string &source)
 			}
 			for (std::size_t i = 2; i < corners.size(); ++i)
 			{
-				data.triangles.push_back({corners[0], corners[i - 1], corners[i]});
+				const Corner &c0 = corners[0];
+				const Corner &c1 = corners[i - 1];
+				const Corner &c2 = corners[i];
+				data.triangles.push_back({c0.position, c1.position, c2.position});
+				data.triangleNormals.push_back({c0.normal, c1.normal, c2.normal});
+				data.triangleTexCoords.push_back({c0.texCoord, c1.texCoord, c2.texCoord});
 				data.triangleMaterials.push_back(currentMaterial);
 			}
 		}

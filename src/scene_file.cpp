@@ -282,17 +282,120 @@ Vec3f readScale(const Field &f)
 	return readVec3(f);
 }
 
+/* A triangle as read, before its shading is worked out: its corners' positions (exactly as read,
+ * to find shared vertices), and the OBJ's normals and texture coordinates if all three of its
+ * corners give them. */
+struct ReadTriangle
+{
+	std::array<Point3f, 3> positions;
+	std::optional<std::array<Normal3f, 3>> normals;
+	std::optional<std::array<TexCoord, 3>> uvs;
+};
+
+struct Mesh
+{
+	std::vector<Triangle> triangles;
+	std::vector<TriangleShading> shading; // empty: all flat
+};
+
+/* The vertex normals of a mesh without them (`smooth`): at each position, the average of the
+ * normals of the triangles that share it, each weighted by its angle there (Thurmer and Wuthrich,
+ * "Computing Vertex Normals from Polygonal Facets", 1998): unlike weighting by area, that does not
+ * depend on how a polygon was split into triangles. Triangles share a position if its coordinates
+ * are exactly equal, as in an OBJ's shared vertices. */
+std::map<std::array<float, 3>, Vec3f> smoothNormals(const std::vector<Triangle> &triangles,
+													const std::vector<ReadTriangle> &read)
+{
+	std::map<std::array<float, 3>, Vec3f> sums;
+	for (std::size_t i = 0; i < triangles.size(); ++i)
+	{
+		const Normal3f normal = triangles[i].normal();
+		if (!(triangles[i].area() > 0.f) || !std::isfinite(normal.x))
+		{
+			continue; // no area, no normal
+		}
+		const std::array<Point3f, 3> &p = read[i].positions;
+		for (std::size_t v = 0; v < 3; ++v)
+		{
+			const Vec3f toNext = glm::normalize(p[(v + 1) % 3] - p[v]);
+			const Vec3f toPrevious = glm::normalize(p[(v + 2) % 3] - p[v]);
+			const float angle = std::acos(std::clamp(glm::dot(toNext, toPrevious), -1.f, 1.f));
+			sums[{p[v].x, p[v].y, p[v].z}] += normal * angle;
+		}
+	}
+	return sums;
+}
+
+/* The shading data of a mesh, or none if no triangle needs any (all flat: faster). */
+std::vector<TriangleShading> meshShading(const std::vector<Triangle> &triangles,
+										 const std::vector<ReadTriangle> &read, bool smooth)
+{
+	const bool any = smooth || std::any_of(read.begin(), read.end(), [](const ReadTriangle &t) {
+						 return t.normals.has_value() || t.uvs.has_value();
+					 });
+	if (!any)
+	{
+		return {};
+	}
+	const auto sums =
+		smooth ? smoothNormals(triangles, read) : std::map<std::array<float, 3>, Vec3f>();
+	std::vector<TriangleShading> shading;
+	shading.reserve(triangles.size());
+	for (std::size_t i = 0; i < triangles.size(); ++i)
+	{
+		const Triangle &triangle = triangles[i];
+		const Normal3f face = triangle.normal();
+		if (!(triangle.area() > 0.f) || !std::isfinite(face.x))
+		{
+			shading.push_back(TriangleShading::flat(triangle)); // no ray hits it
+			continue;
+		}
+		std::array<Normal3f, 3> normals{face, face, face};
+		if (const auto &given = read[i].normals; given.has_value())
+		{
+			normals = given.value();
+		}
+		else if (smooth)
+		{
+			for (std::size_t v = 0; v < 3; ++v)
+			{
+				const Point3f &p = read[i].positions[v];
+				const Vec3f sum = sums.at({p.x, p.y, p.z});
+				// Normals that cancel out (a sheet folded flat) leave the face's.
+				normals[v] = glm::length(sum) > 1e-12f ? glm::normalize(sum) : face;
+			}
+		}
+		const std::array<TexCoord, 3> uvs = read[i].uvs.value_or(
+			std::array<TexCoord, 3>{TexCoord(0.f, 0.f), TexCoord(1.f, 0.f), TexCoord(0.f, 1.f)});
+		shading.emplace_back(normals, uvs);
+	}
+	return shading;
+}
+
 /*
  * Builds a mesh from `triangles` (a list of [a, b, c] vertex triples) or `obj` (a file), then
  * scales and translates it. Material: inline triangles use `material`. An OBJ's faces use the scene
  * material that `materials` maps their `usemtl` name to; faces with no name, or a name that is not
- * mapped, use `material` if there is one, and are an error if not.
+ * mapped, use `material` if there is one, and are an error if not. Shading: an OBJ's vertex
+ * normals and texture coordinates where a face gives them at all three corners; with `smooth`,
+ * computed normals where it gives none.
  */
-std::vector<Triangle> readMesh(const json &value, const MaterialTable &materials,
-							   const std::string &baseDir, const std::string &where)
+Mesh readMesh(const json &value, const MaterialTable &materials, const std::string &baseDir,
+			  const std::string &where)
 {
 	requireObject(value, where);
-	checkKeys(value, {"obj", "triangles", "material", "materials", "scale", "translate"}, where);
+	checkKeys(value, {"obj", "triangles", "material", "materials", "scale", "translate", "smooth"},
+			  where);
+	bool smooth = false;
+	if (value.contains("smooth"))
+	{
+		const Field f = field(value, "smooth", where);
+		if (!f.value.is_boolean())
+		{
+			fail(f.where, "expected true or false");
+		}
+		smooth = f.value.get<bool>();
+	}
 
 	std::optional<MaterialId> defaultMaterial;
 	if (value.contains("material"))
@@ -319,6 +422,12 @@ std::vector<Triangle> readMesh(const json &value, const MaterialTable &materials
 	const Vec3f translate = value.contains("translate") ? readVec3(field(value, "translate", where))
 														: Vec3f(0.f, 0.f, 0.f);
 	const auto transform = [&](const Point3f &p) { return p * scale + translate; };
+	// A normal goes through the inverse transpose of the transform: for a scale, divided by it.
+	const auto transformNormal = [&](const Normal3f &n) { return glm::normalize(n / scale); };
+	if (!(scale.x != 0.f && scale.y != 0.f && scale.z != 0.f))
+	{
+		fail(where + ".scale", "must not be zero");
+	}
 
 	if (value.contains("obj") == value.contains("triangles"))
 	{
@@ -326,6 +435,7 @@ std::vector<Triangle> readMesh(const json &value, const MaterialTable &materials
 	}
 
 	std::vector<Triangle> mesh;
+	std::vector<ReadTriangle> read;
 	std::size_t triangleCount = 0;
 	if (value.contains("obj"))
 	{
@@ -378,8 +488,28 @@ std::vector<Triangle> readMesh(const json &value, const MaterialTable &materials
 					"the OBJ has faces before any usemtl, and the mesh has no default \"material\"");
 			}
 			const auto &t = obj.triangles[i];
-			mesh.emplace_back(transform(obj.positions[t[0]]), transform(obj.positions[t[1]]),
-							  transform(obj.positions[t[2]]), *id);
+			ReadTriangle shading;
+			shading.positions = {transform(obj.positions[t[0]]), transform(obj.positions[t[1]]),
+								 transform(obj.positions[t[2]])};
+			mesh.emplace_back(shading.positions[0], shading.positions[1], shading.positions[2],
+							  *id);
+			const auto &n = obj.triangleNormals[i];
+			if (n[0] != ObjData::kNone && n[1] != ObjData::kNone && n[2] != ObjData::kNone)
+			{
+				shading.normals = std::array<Normal3f, 3>{
+					transformNormal(obj.normals[static_cast<std::size_t>(n[0])]),
+					transformNormal(obj.normals[static_cast<std::size_t>(n[1])]),
+					transformNormal(obj.normals[static_cast<std::size_t>(n[2])])};
+			}
+			const auto &uv = obj.triangleTexCoords[i];
+			if (uv[0] != ObjData::kNone && uv[1] != ObjData::kNone && uv[2] != ObjData::kNone)
+			{
+				shading.uvs =
+					std::array<TexCoord, 3>{obj.texCoords[static_cast<std::size_t>(uv[0])],
+											obj.texCoords[static_cast<std::size_t>(uv[1])],
+											obj.texCoords[static_cast<std::size_t>(uv[2])]};
+			}
+			read.push_back(shading);
 		}
 		triangleCount = obj.triangles.size();
 	}
@@ -404,7 +534,11 @@ std::vector<Triangle> readMesh(const json &value, const MaterialTable &materials
 			const Point3f a = readVec3(triangles[i][0], at + "[0]");
 			const Point3f b = readVec3(triangles[i][1], at + "[1]");
 			const Point3f c = readVec3(triangles[i][2], at + "[2]");
-			mesh.emplace_back(transform(a), transform(b), transform(c), material);
+			ReadTriangle shading;
+			shading.positions = {transform(a), transform(b), transform(c)};
+			mesh.emplace_back(shading.positions[0], shading.positions[1], shading.positions[2],
+							  material);
+			read.push_back(shading);
 		}
 		triangleCount = triangles.size();
 	}
@@ -412,7 +546,8 @@ std::vector<Triangle> readMesh(const json &value, const MaterialTable &materials
 	{
 		fail(where, "the mesh has no triangles");
 	}
-	return mesh;
+	std::vector<TriangleShading> shading = meshShading(mesh, read, smooth);
+	return {std::move(mesh), std::move(shading)};
 }
 
 void readCamera(const json &value, CameraSettings &camera, const std::string &where)
@@ -541,7 +676,8 @@ LoadedScene build(const json &root, const std::string &source, const std::string
 	for (std::size_t i = 0; i < meshes.size(); ++i)
 	{
 		const std::string where = source + ": meshes[" + std::to_string(i) + "]";
-		loaded.scene->addMesh(readMesh(meshes[i], materials, baseDir, where));
+		const Mesh mesh = readMesh(meshes[i], materials, baseDir, where);
+		loaded.scene->addMesh(mesh.triangles, mesh.shading);
 	}
 
 	const json &lights = arrayOf("lights");

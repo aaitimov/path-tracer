@@ -21,7 +21,7 @@
         [[213, 548.7, 227], [343, 548.7, 227], [343, 548.7, 332]]
       ]
     },
-    {"obj": "teapot.obj", "material": "gold", "scale": 150, "translate": [278, 0, 280]},
+    {"obj": "teapot.obj", "smooth": true, "material": "gold", "scale": 150, "translate": [278, 0, 280]},
     {
       "material": "left-wall",
       "triangles": [
