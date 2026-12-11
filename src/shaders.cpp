@@ -167,9 +167,10 @@ struct ShaderLayout
 	static_assert(offsetof(Sphere, m_center) == 0 && offsetof(Sphere, m_radius) == 12);
 	static_assert(offsetof(Sphere, m_material) == 16);
 
-	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 48);
+	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 56);
 	static_assert(offsetof(Material, m_metallic) == 40 &&
-				  offsetof(Material, m_metallicRoughness) == 44);
+				  offsetof(Material, m_metallicRoughness) == 44 &&
+				  offsetof(Material, m_normalMap) == 48 && offsetof(Material, m_normalScale) == 52);
 	static_assert(offsetof(Material, m_color) == 0 && offsetof(Material, m_type) == 12);
 	static_assert(offsetof(Material, m_emission) == 16 && offsetof(Material, m_roughness) == 28);
 	static_assert(offsetof(Material, m_ior) == 32 && offsetof(Material, m_texture) == 36);

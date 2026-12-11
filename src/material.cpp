@@ -1,4 +1,5 @@
 #include "material.h"
+#include <cmath>
 #include <stdexcept>
 
 Material::Material(Type type, const Color &color, float roughness, float ior)
@@ -108,6 +109,28 @@ TextureId Material::metallicRoughness() const
 float Material::metallic() const
 {
 	return m_metallic;
+}
+
+Material Material::withNormalMap(TextureId texture, float scale) const
+{
+	if (!std::isfinite(scale))
+	{
+		throw std::invalid_argument("The normal map's scale must be finite");
+	}
+	Material material = *this;
+	material.m_normalMap = texture;
+	material.m_normalScale = scale;
+	return material;
+}
+
+TextureId Material::normalMap() const
+{
+	return m_normalMap;
+}
+
+float Material::normalScale() const
+{
+	return m_normalScale;
 }
 
 const Color &Material::emission() const

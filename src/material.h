@@ -39,6 +39,8 @@ private:
 	TextureId m_texture = kNoTexture;
 	float m_metallic = 0.f;
 	TextureId m_metallicRoughness = kNoTexture;
+	TextureId m_normalMap = kNoTexture;
+	float m_normalScale = 1.f;
 
 	Material(Type type, const Color &color, float roughness, float ior);
 
@@ -106,6 +108,16 @@ public:
 
 	/* 0 for a type other than standard. */
 	float metallic() const;
+
+	/* The same material with a normal map, as glTF's normalTexture: a tangent-space normal per
+	 * point that tilts the shading normal of a mesh with texture coordinates (normalMapped in
+	 * shaders/scene.slang); `scale` multiplies the tilt. Read as plain numbers, not sRGB. Throws
+	 * std::invalid_argument for a scale that is not finite. */
+	Material withNormalMap(TextureId texture, float scale = 1.f) const;
+
+	/* kNoTexture for a material without one. */
+	TextureId normalMap() const;
+	float normalScale() const;
 
 	/* Black for a material that does not emit. */
 	const Color &emission() const;

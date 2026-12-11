@@ -119,6 +119,16 @@ below, with code. "PBRT" in the lists means this book.
   `shaders/scene.slang`. Read: the glTF 2.0 specification, appendix B (BRDF implementation);
   Burley, "Physically Based Shading at Disney" (SIGGRAPH course 2012), where the metalness
   parameter comes from.
+- **Normal maps.** A texture whose colour is a direction: how far the surface's normal tilts at
+  each point, in the tangent frame (red along the texture's u, green along v, blue along the
+  normal). It adds the look of bumps, scratches and seams without extra triangles; the
+  silhouette stays flat. Here the tangent frame is worked out per triangle from how its texture
+  coordinates run across it, and made perpendicular to the interpolated normal; glTF's reference
+  uses per-vertex tangents from MikkTSpace, which are smooth across triangles. The tilted
+  normal is only used for shading, and kept only if the ray does not arrive from behind it.
+  `normalMapped` in `shaders/scene.slang`. Read: PBRT, the section on normal and bump mapping;
+  Mikkelsen, "Simulation of Wrinkled Surfaces Revisited" (2008) for MikkTSpace; Khronos's
+  NormalTangentTest and NormalTangentMirrorTest sample models to check the conventions.
 - **Why not Phong.** The renderer's very first materials were Phong-style (a diffuse plus specular
   blend). The plain Phong model is not physically based: it is not energy conserving and
   not reciprocal in general (modified variants fix some of this). Microfacet models are built on

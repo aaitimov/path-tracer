@@ -409,7 +409,7 @@ private:
 		for (const cgltf_texture_view *view :
 			 {&m->pbr_metallic_roughness.base_color_texture,
 			  &m->pbr_specular_glossiness.diffuse_texture,
-			  &m->pbr_metallic_roughness.metallic_roughness_texture})
+			  &m->pbr_metallic_roughness.metallic_roughness_texture, &m->normal_texture})
 		{
 			if (view->texture != nullptr)
 			{
@@ -494,6 +494,12 @@ private:
 		if (textured && baseImage != nullptr)
 		{
 			material = material.textured(textureOf(*baseImage));
+		}
+		if (m.normal_texture.texture != nullptr && m.normal_texture.texture->image != nullptr &&
+			std::isfinite(m.normal_texture.scale))
+		{
+			material = material.withNormalMap(textureOf(*m.normal_texture.texture->image),
+											  m.normal_texture.scale);
 		}
 
 		// An emissive texture (lit-up details, such as a display) is not read yet; its factor alone

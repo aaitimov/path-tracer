@@ -475,6 +475,14 @@ TEST_CASE("gltf: a metallic-roughness texture varies them across the surface; sp
 	CHECK(right.roughness() == doctest::Approx(0.f));
 	CHECK(right.metallic() == doctest::Approx(1.f));
 
+	// A normal map, with its scale.
+	Square bumpy;
+	bumpy.materials = R"([{"normalTexture": {"index": 0, "scale": 0.5}}])";
+	bumpy.extra = square.extra;
+	const LoadedScene bumpyLoaded = load(bumpy);
+	CHECK(bumpyLoaded.scene->material(0).normalMap() == 0);
+	CHECK(bumpyLoaded.scene->material(0).normalScale() == 0.5f);
+
 	Square old;
 	old.materials =
 		R"([{"extensions": {"KHR_materials_pbrSpecularGlossiness": {"diffuseFactor": [0.2, 0.4, 0.6, 1], "glossinessFactor": 0.75}}}])";
