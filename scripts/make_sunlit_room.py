@@ -4,7 +4,9 @@
 Usage: scripts/make_sunlit_room.py > scenes/sunlit-room.obj
 
 Units are metres, y is up (docs/conventions.md). The room spans x -2..2, y 0..2.7, z 0..4 inside;
-the walls and the ceiling are WALL thick, outside that. The window is an opening through the back
+the walls and the ceiling are WALL thick, outside that (whole boxes: the faces where boxes meet, or
+lie on the floor or under the ceiling, are inside the walls, where no ray reaches them). The floor
+is a single quad, reaching under the walls. The window is an opening through the back
 wall (z = 4), x -0.8..0.8, y 1..2.2, double glazed: two panes (quads of a thin-glass material) GAP
 apart in the middle of the opening. The desk stands in front of it. Faces are grouped by `usemtl` names (walls,
 floor, ceiling, window, desk, legs), which scenes/sunlit-room.json maps to its materials.

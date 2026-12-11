@@ -88,7 +88,8 @@ TEST_CASE("denoise: a pixel that sees the sky has albedo 1 and no normal, as a l
 
 TEST_CASE("denoise: a pixel that sees glass has albedo 1 and the glass's normal")
 {
-	// scenes/sunlit-room.json: the middle of the window, a pane of thin glass facing the camera.
+	// scenes/sunlit-room.json: the middle of the window, the inner of its two panes of thin glass,
+	// facing the camera.
 	// The pane is slightly green; glass gets albedo 1 all the same, as the OIDN manual suggests.
 	LoadedScene loaded = loadSceneByName("sunlit-room");
 	const unsigned size = 64;
@@ -99,7 +100,8 @@ TEST_CASE("denoise: a pixel that sees glass has albedo 1 and the glass's normal"
 	CHECK(albedo.r == doctest::Approx(1.f));
 	CHECK(albedo.g == doctest::Approx(1.f));
 	CHECK(albedo.b == doctest::Approx(1.f));
-	// The window is in the wall at z = 4, and the camera looks at it from z < 4.
+	// The panes face -z (just past z = 4, in the middle of the 15 cm opening), and the camera looks
+	// at them from z < 4.
 	CHECK(renderer.normal().at(size * 29 / 64, size * 23 / 64).b == doctest::Approx(-1.f));
 }
 
