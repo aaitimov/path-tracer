@@ -152,6 +152,9 @@ class Gltf:
             {"type": "perspective",
              "perspective": {"yfov": math.radians(fov_degrees), "znear": 0.01}})
         forward = [t - p for t, p in zip(target, position)]
+        if math.sqrt(sum(c * c for c in cross(up, forward))) < 1e-6 * math.sqrt(
+                sum(c * c for c in forward)):
+            raise ValueError("camera: the view direction is parallel to up; give another up")
         return self.node({"camera": len(self.json["cameras"]) - 1, "translation": list(position),
                           "rotation": look_rotation(forward, up),
                           "extras": {"target": list(target)}})
@@ -199,9 +202,9 @@ class Gltf:
             self.json["buffers"].append({"byteLength": len(buffer.data), "uri": uri})
         if self._extensions:
             self.json["extensionsUsed"] = sorted(self._extensions)
-        for key in ("materials", "meshes"):
-            if not self.json[key]:
-                del self.json[key]
+        # glTF allows no empty top-level arrays.
+        for key in [k for k, v in self.json.items() if isinstance(v, list) and not v]:
+            del self.json[key]
         with open(path, "w") as out:
             json.dump(self.json, out, indent=1)
             out.write("\n")
