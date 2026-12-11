@@ -102,7 +102,9 @@ format for exchanging 3D scenes: Blender and most other tools export it, and sit
 [glTF sample assets](https://github.com/KhronosGroup/glTF-Sample-Assets) offer models in it. What is read:
 
 - **Meshes** of the default scene (or the first), placed by their nodes' transforms, with vertex normals and texture coordinates
-  (`TEXCOORD_0`). Triangles only: points and lines are skipped. Skins, morph targets and animations are ignored (a skinned
+  (the set the base colour texture names, `TEXCOORD_0` by default). Triangles, triangle strips and fans; points and lines are
+  skipped. Sparse accessors and quantized data (`KHR_mesh_quantization`) are read. A file that requires an extension this
+  reader lacks, such as Draco or meshopt mesh compression or WebP and KTX2 images, is an error that names it. Skins, morph targets and animations are ignored (a skinned
   model renders in its bind pose).
 - **Materials**, mapped onto the nearest of this renderer's types:
 
@@ -115,13 +117,16 @@ format for exchanging 3D scenes: Blender and most other tools export it, and sit
   | other metallic < 0.5 (glTF's default dielectric: a 4% coat) | `plastic` with the roughness (at least 0.01) |
   | no material | glTF's default: white, metallic 1, roughness 1 |
 
-  The base colour factor is `color`, and the base colour texture multiplies it (not on glass). Emission is the emissive factor
-  times `KHR_materials_emissive_strength`; a material with an emissive texture gives off no light yet. Not read yet: metallic,
-  roughness, normal, occlusion and emissive textures, texture transforms, samplers (textures always repeat), alpha (cut-outs
+  The base colour factor is `color`, and the base colour texture multiplies it (not on glass). A metallic-roughness texture is
+  not read per point yet: its mean metalness and roughness multiply the factors before the material type is chosen (most
+  models keep their real values in the texture). Older materials in `KHR_materials_pbrSpecularGlossiness` become `plastic`
+  with the diffuse colour (and texture) and a roughness of 1 - glossiness. Emission is the emissive factor times
+  `KHR_materials_emissive_strength`; a material with an emissive texture gives off no light yet. Not read yet: normal,
+  occlusion and emissive textures, texture transforms, samplers (textures always repeat), alpha (cut-outs
   render solid), and the other material extensions (clearcoat, sheen and so on). Metallic values between 0 and 1 snap to one
   side.
 - **Camera**: the first perspective camera in the scene. Without one, the camera looks at the middle of the scene from the
-  front (+z) and a little above, far enough back to see all of it.
+  front (+z) and a little above, far enough back to see all of it in a square or wider image (a taller one crops the sides).
 - **Lights** (`KHR_lights_punctual`): a point light is a `point` light, and a spot light too (its cone is ignored); a
   directional light is a `sun`. The intensity is used as it is (glTF's are photometric, candela and lux; this renderer has no
   units), so a model's lights may need a different brightness. Without any light, neither a light nor an emitting material,

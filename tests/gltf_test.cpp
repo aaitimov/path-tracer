@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <random>
+#include <algorithm>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -55,47 +57,88 @@ struct Square
 	std::string extra;
 	bool normals = true;
 	bool uvs = true;
+	int mode = 4; // triangles; 5 is a strip, 6 a fan
+	std::vector<std::uint16_t> indices{0, 1, 2, 0, 2, 3};
+	bool secondUvs = false;	   // TEXCOORD_1, (0.75, 0.5) at every corner
+	bool sparseCorner = false; // positions sparse: corner 2 moved from (1, 1) to (3, 3)
 
 	std::string json() const
 	{
-		const std::vector<float> positions{-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0};
-		const float s = std::sqrt(0.5f);
-		const std::vector<float> normalData{s, 0, s, s, 0, s, s, 0, s, s, 0, s};
-		const std::vector<float> uvData{0, 1, 1, 1, 1, 0, 0, 0};
-		const std::vector<std::uint16_t> indices{0, 1, 2, 0, 2, 3};
 		std::string bytes;
-		const auto append = [&](const void *data, std::size_t size) {
+		std::string views;
+		std::string accessors;
+		int viewCount = 0;
+		int accessorCount = 0;
+		// Appends data as a buffer view (4-byte aligned) and returns its index.
+		const auto view = [&](const void *data, std::size_t size) {
+			const int index = viewCount++;
+			views += std::string(views.empty() ? "" : ",") + R"({"buffer": 0, "byteOffset": )" +
+					 std::to_string(bytes.size()) + R"(, "byteLength": )" + std::to_string(size) +
+					 "}";
 			bytes.append(static_cast<const char *>(data), size);
+			bytes.append((4 - size % 4) % 4, '\0');
+			return index;
 		};
-		append(positions.data(), positions.size() * 4);
-		append(normalData.data(), normalData.size() * 4);
-		append(uvData.data(), uvData.size() * 4);
-		append(indices.data(), indices.size() * 2);
+		const auto accessor = [&](const std::string &json) {
+			const int index = accessorCount++;
+			accessors += (accessors.empty() ? "" : ",") + json;
+			return index;
+		};
+		const auto floats = [&](const std::vector<float> &v) {
+			return view(v.data(), v.size() * sizeof(float));
+		};
 
-		std::string attributes = R"("POSITION": 0)";
+		const float s = std::sqrt(0.5f);
+		std::string positions = R"({"bufferView": )" +
+								std::to_string(floats({-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0})) +
+								R"(, "componentType": 5126, "count": 4, "type": "VEC3")";
+		if (sparseCorner)
+		{
+			const std::vector<std::uint16_t> which{2};
+			const int indexView = view(which.data(), 2);
+			const int valueView = floats({3, 3, 0});
+			positions += R"(, "sparse": {"count": 1, "indices": {"bufferView": )" +
+						 std::to_string(indexView) +
+						 R"(, "componentType": 5123}, "values": {"bufferView": )" +
+						 std::to_string(valueView) + "}}";
+		}
+		std::string attributes =
+			R"("POSITION": )" +
+			std::to_string(accessor(positions + R"(, "min": [-1, -1, 0], "max": )" +
+									(sparseCorner ? "[3, 3, 0]}" : "[1, 1, 0]}")));
+		const auto vectors = [&](const std::vector<float> &v, const char *type, int count) {
+			return std::to_string(accessor(R"({"bufferView": )" + std::to_string(floats(v)) +
+										   R"(, "componentType": 5126, "count": )" +
+										   std::to_string(count) + R"(, "type": ")" + type +
+										   "\"}"));
+		};
 		if (normals)
 		{
-			attributes += R"(, "NORMAL": 1)";
+			attributes +=
+				R"(, "NORMAL": )" + vectors({s, 0, s, s, 0, s, s, 0, s, s, 0, s}, "VEC3", 4);
 		}
 		if (uvs)
 		{
-			attributes += R"(, "TEXCOORD_0": 2)";
+			attributes += R"(, "TEXCOORD_0": )" + vectors({0, 1, 1, 1, 1, 0, 0, 0}, "VEC2", 4);
 		}
+		if (secondUvs)
+		{
+			attributes += R"(, "TEXCOORD_1": )" +
+						  vectors({0.75f, 0.5f, 0.75f, 0.5f, 0.75f, 0.5f, 0.75f, 0.5f}, "VEC2", 4);
+		}
+		const int indexAccessor = accessor(
+			R"({"bufferView": )" + std::to_string(view(indices.data(), indices.size() * 2)) +
+			R"(, "componentType": 5123, "count": )" + std::to_string(indices.size()) +
+			R"(, "type": "SCALAR"})");
 		const std::string material = materials.empty() ? "" : R"(, "material": 0)";
 		return std::string(
 				   R"({"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],)") +
 			   R"("nodes": )" + nodes + "," + R"("meshes": [{"primitives": [{"attributes": {)" +
-			   attributes + R"(}, "indices": 3)" + material + "}]}]," +
+			   attributes + R"(}, "mode": )" + std::to_string(mode) + R"(, "indices": )" +
+			   std::to_string(indexAccessor) + material + "}]}]," +
 			   R"("buffers": [{"byteLength": )" + std::to_string(bytes.size()) +
 			   R"(, "uri": "data:application/octet-stream;base64,)" + base64(bytes) + R"("}],)" +
-			   R"("bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 48},)" +
-			   R"({"buffer": 0, "byteOffset": 48, "byteLength": 48},)" +
-			   R"({"buffer": 0, "byteOffset": 96, "byteLength": 32},)" +
-			   R"({"buffer": 0, "byteOffset": 128, "byteLength": 12}],)" + R"("accessors": [)" +
-			   R"({"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3", "min": [-1, -1, 0], "max": [1, 1, 0]},)" +
-			   R"({"bufferView": 1, "componentType": 5126, "count": 4, "type": "VEC3"},)" +
-			   R"({"bufferView": 2, "componentType": 5126, "count": 4, "type": "VEC2"},)" +
-			   R"({"bufferView": 3, "componentType": 5123, "count": 6, "type": "SCALAR"}])" +
+			   R"("bufferViews": [)" + views + "]," + R"("accessors": [)" + accessors + "]" +
 			   (materials.empty() ? "" : R"(, "materials": )" + materials) +
 			   (extra.empty() ? "" : ", " + extra) + "}";
 	}
@@ -106,11 +149,19 @@ struct TempDir
 {
 	std::filesystem::path path;
 
+	// ctest runs each test case in a process of its own, and several load the same scene: the
+	// name has a random part as well as the key's hash.
 	explicit TempDir(const std::string &key)
 		: path(std::filesystem::temp_directory_path() /
-			   ("pt_gltf_test_" + std::to_string(std::hash<std::string>()(key))))
+			   ("pt_gltf_test_" + std::to_string(std::hash<std::string>()(key)) + "_" +
+				std::to_string(std::random_device()()) + "_" + std::to_string(counter()++)))
 	{
 		std::filesystem::create_directories(path);
+	}
+	static unsigned &counter()
+	{
+		static unsigned count = 0;
+		return count;
 	}
 	TempDir(const TempDir &) = delete;
 	TempDir &operator=(const TempDir &) = delete;
@@ -265,8 +316,12 @@ TEST_CASE("gltf: a base colour texture from a file next to the scene, or embedde
 	image.set(1, 0, Color(0.f, 0.f, 1.f));
 	std::ostringstream bmp;
 	encodeBmp(image, bmp);
+	std::string unpadded = base64(bmp.str());
+	unpadded.erase(unpadded.find_last_not_of('=') + 1);
+	REQUIRE(unpadded.size() % 4 != 0); // the test is only worth something if padding was cut
 	for (const std::string &uri :
-		 {std::string("tex%20ture.bmp"), "data:image/bmp;base64," + base64(bmp.str())})
+		 {std::string("tex%20ture.bmp"), "data:image/bmp;base64," + base64(bmp.str()),
+		  "data:image/bmp;base64," + unpadded})
 	{
 		CAPTURE(uri.substr(0, 20));
 		Square square;
@@ -343,13 +398,118 @@ TEST_CASE("gltf: errors name the file")
 	CHECK(mentions(errorOf(dir.write("bad.gltf", R"({"asset": {"version": "2.0"}, oops})")),
 				   "bad.gltf: invalid JSON"));
 	CHECK(mentions(errorOf(dir.write("short.gltf", "{")), "short.gltf: not a glTF file"));
-	std::string noTriangles = Square().json();
-	const std::string attributes = R"("indices": 3)";
-	noTriangles.replace(noTriangles.find(attributes), attributes.size(),
-						R"("indices": 3, "mode": 1)"); // lines
-	CHECK(mentions(errorOf(dir.write("lines.gltf", noTriangles)), "the scene has no triangles"));
+	Square lines;
+	lines.mode = 1;
+	CHECK(mentions(errorOf(dir.write("lines.gltf", lines.json())), "the scene has no triangles"));
+	// A compressed mesh cannot be read without its extension: an error, not an empty scene.
+	Square draco;
+	draco.extra = R"("extensionsUsed": ["KHR_draco_mesh_compression"], )"
+				  R"("extensionsRequired": ["KHR_draco_mesh_compression"])";
+	CHECK(mentions(errorOf(dir.write("draco.gltf", draco.json())),
+				   "needs the glTF extension KHR_draco_mesh_compression"));
 	Square textured;
 	textured.materials = R"([{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}])";
 	textured.extra = R"("textures": [{"source": 0}], "images": [{"uri": "nowhere.png"}])";
 	CHECK(mentions(errorOf(dir.write("textured.gltf", textured.json())), "nowhere.png"));
+}
+
+TEST_CASE("gltf: triangle strips and fans, and sparse accessors")
+{
+	// The square's corners as a fan (0, 1, 2, 3) and as a strip (0, 1, 3, 2): two triangles
+	// either way, both facing +z, covering the square.
+	Square fan;
+	fan.mode = 6;
+	fan.indices = {0, 1, 2, 3};
+	Square strip;
+	strip.mode = 5;
+	strip.indices = {0, 1, 3, 2};
+	for (const Square *square : {&fan, &strip})
+	{
+		CAPTURE(square->mode);
+		const LoadedScene loaded = load(*square);
+		const auto &triangles = loaded.scene->arrays().triangles;
+		REQUIRE(triangles.size() == 2);
+		for (const Triangle &triangle : triangles)
+		{
+			CHECK(triangle.normal().z == doctest::Approx(1.f));
+		}
+		CHECK(loaded.scene->intersect(Ray(Point3f(0.8f, -0.5f, 5.f), Vec3f(0.f, 0.f, -1.f))));
+		CHECK(loaded.scene->intersect(Ray(Point3f(-0.8f, 0.5f, 5.f), Vec3f(0.f, 0.f, -1.f))));
+	}
+
+	// Positions whose corner 2 is replaced by sparse data, at (3, 3): (1.2, 1.4) is then inside.
+	Square sparse;
+	sparse.sparseCorner = true;
+	const LoadedScene loaded = load(sparse);
+	CHECK(loaded.scene->intersect(Ray(Point3f(1.2f, 1.4f, 5.f), Vec3f(0.f, 0.f, -1.f))));
+}
+
+TEST_CASE("gltf: a metallic-roughness texture's mean values, and specular-glossiness materials")
+{
+	// A 1 x 1 texture: green is roughness, blue is metalness, and the factors (1, the defaults)
+	// multiply them. Green 1, blue 0: a dielectric of roughness 1; green 0, blue 1: a mirror.
+	struct Case
+	{
+		Color texel;
+		Material::Type type;
+		float roughness;
+	};
+	for (const Case &c : {Case{Color(0.f, 1.f, 0.f), Material::Type::Plastic, 1.f},
+						  Case{Color(0.f, 0.f, 1.f), Material::Type::Mirror, 0.f}})
+	{
+		Image image(1, 1);
+		image.set(0, 0, c.texel);
+		std::ostringstream bmp;
+		encodeBmp(image, bmp);
+		Square square;
+		square.materials =
+			R"([{"pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0}}}])";
+		square.extra =
+			R"("textures": [{"source": 0}], "images": [{"uri": "data:image/bmp;base64,)" +
+			base64(bmp.str()) + R"("}])";
+		const LoadedScene loaded = load(square);
+		CHECK(loaded.scene->material(0).type() == c.type);
+		CHECK(loaded.scene->material(0).roughness() == doctest::Approx(c.roughness));
+	}
+
+	Square old;
+	old.materials =
+		R"([{"extensions": {"KHR_materials_pbrSpecularGlossiness": {"diffuseFactor": [0.2, 0.4, 0.6, 1], "glossinessFactor": 0.75}}}])";
+	const LoadedScene loaded = load(old);
+	const Material &m = loaded.scene->material(0);
+	CHECK(m.type() == Material::Type::Plastic);
+	CHECK(m.color().r == doctest::Approx(0.2f));
+	CHECK(m.roughness() == doctest::Approx(0.25f));
+}
+
+TEST_CASE("gltf: a base colour texture is placed by the texture coordinates it names")
+{
+	// texCoord 1: every corner's TEXCOORD_1 is (0.75, 0.5), which is (0.75, 0.5) here too after
+	// turning v round.
+	Square square;
+	square.secondUvs = true;
+	square.materials =
+		R"([{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0, "texCoord": 1}, "metallicFactor": 0}}])";
+	Image image(1, 1);
+	image.set(0, 0, Color(1.f, 1.f, 1.f));
+	std::ostringstream bmp;
+	encodeBmp(image, bmp);
+	square.extra = R"("textures": [{"source": 0}], "images": [{"uri": "data:image/bmp;base64,)" +
+				   base64(bmp.str()) + R"("}])";
+	const LoadedScene loaded = load(square);
+	const auto hit = loaded.scene->intersect(kDown);
+	REQUIRE(hit);
+	CHECK(hit->uv.x == doctest::Approx(0.75f));
+	CHECK(hit->uv.y == doctest::Approx(0.5f));
+}
+
+TEST_CASE("gltf: base64 sizes, with and without padding")
+{
+	CHECK(base64DecodedSize("") == 0);
+	CHECK(base64DecodedSize("QQ==") == 1);
+	CHECK(base64DecodedSize("QQ") == 1);
+	CHECK(base64DecodedSize("QUI=") == 2);
+	CHECK(base64DecodedSize("QUI") == 2);
+	CHECK(base64DecodedSize("QUJD") == 3);
+	CHECK(base64DecodedSize("QUJDRA") == 4);
 }

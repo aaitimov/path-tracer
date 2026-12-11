@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <string>
 #include "scene_file.h"
 
@@ -13,3 +14,7 @@
  * read or is not glTF, missing buffers or images, no triangles.
  */
 LoadedScene loadGltfFile(const std::string &path);
+
+/* The number of bytes base64 text decodes to, with or without its '=' padding. (Exposed for
+ * testing.) */
+std::size_t base64DecodedSize(const std::string &base64);

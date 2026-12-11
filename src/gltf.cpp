@@ -138,12 +138,12 @@ private:
 	}
 
 	static const cgltf_accessor *attribute(const cgltf_primitive &primitive,
-										   cgltf_attribute_type type)
+										   cgltf_attribute_type type, cgltf_int set = 0)
 	{
 		for (cgltf_size i = 0; i < primitive.attributes_count; ++i)
 		{
 			const cgltf_attribute &a = primitive.attributes[i];
-			if (a.type == type && a.index == 0)
+			if (a.type == type && a.index == set)
 			{
 				return a.data;
 			}
@@ -151,17 +151,68 @@ private:
 		return nullptr;
 	}
 
+	/* The first N components of each element (sparse accessors included). */
 	template <int N> std::vector<glm::vec<N, float>> read(const cgltf_accessor *accessor)
 	{
+		const cgltf_size components = cgltf_num_components(accessor->type);
+		std::vector<float> floats(accessor->count * components);
+		if (components < static_cast<cgltf_size>(N) ||
+			cgltf_accessor_unpack_floats(accessor, floats.data(), floats.size()) != floats.size())
+		{
+			fail(m_source, "cannot read a vertex attribute");
+		}
 		std::vector<glm::vec<N, float>> values(accessor->count);
 		for (cgltf_size i = 0; i < accessor->count; ++i)
 		{
-			if (cgltf_accessor_read_float(accessor, i, &values[i][0], N) == 0)
+			for (int k = 0; k < N; ++k)
 			{
-				fail(m_source, "cannot read a vertex attribute");
+				values[i][k] = floats[i * components + static_cast<cgltf_size>(k)];
 			}
 		}
 		return values;
+	}
+
+	std::vector<cgltf_size> readIndices(const cgltf_accessor &accessor)
+	{
+		std::vector<std::uint32_t> packed(accessor.count);
+		if (cgltf_accessor_unpack_indices(&accessor, packed.data(), sizeof(std::uint32_t),
+										  packed.size()) == packed.size())
+		{
+			return {packed.begin(), packed.end()};
+		}
+		// cgltf unpacks sparse indices only as floats: exact up to 2^24.
+		const auto floats = read<1>(&accessor);
+		std::vector<cgltf_size> indices(floats.size());
+		std::transform(floats.begin(), floats.end(), indices.begin(),
+					   [](const glm::vec1 &f) { return static_cast<cgltf_size>(f.x); });
+		return indices;
+	}
+
+	/* Each triangle's three corners, as indices, from a list of triangles, a strip or a fan. */
+	static std::vector<cgltf_size> triangleCorners(cgltf_primitive_type type,
+												   const std::vector<cgltf_size> &v)
+	{
+		if (type == cgltf_primitive_type_triangles)
+		{
+			return v;
+		}
+		std::vector<cgltf_size> corners;
+		for (std::size_t i = 0; i + 2 < v.size(); ++i)
+		{
+			if (type == cgltf_primitive_type_triangle_fan)
+			{
+				corners.insert(corners.end(), {v[0], v[i + 1], v[i + 2]});
+			}
+			else if (i % 2 == 0) // a strip turns its winding round every other triangle
+			{
+				corners.insert(corners.end(), {v[i], v[i + 1], v[i + 2]});
+			}
+			else
+			{
+				corners.insert(corners.end(), {v[i + 1], v[i], v[i + 2]});
+			}
+		}
+		return corners;
 	}
 
 	void addMesh(const cgltf_mesh &mesh, const glm::mat4 &world)
@@ -180,13 +231,24 @@ private:
 			const cgltf_primitive &primitive = mesh.primitives[p];
 			const cgltf_accessor *positionData =
 				attribute(primitive, cgltf_attribute_type_position);
-			if (primitive.type != cgltf_primitive_type_triangles || positionData == nullptr)
+			const bool surface = primitive.type == cgltf_primitive_type_triangles ||
+								 primitive.type == cgltf_primitive_type_triangle_strip ||
+								 primitive.type == cgltf_primitive_type_triangle_fan;
+			if (!surface || positionData == nullptr)
 			{
 				continue; // points and lines, or nothing to draw
 			}
 			const auto positions = read<3>(positionData);
 			const cgltf_accessor *normalData = attribute(primitive, cgltf_attribute_type_normal);
-			const cgltf_accessor *uvData = attribute(primitive, cgltf_attribute_type_texcoord);
+			// The texture coordinates the base colour texture names (set 0 if none).
+			const cgltf_material *gltfMaterial = primitive.material;
+			const cgltf_int uvSet =
+				gltfMaterial != nullptr && gltfMaterial->has_pbr_metallic_roughness != 0 &&
+						gltfMaterial->pbr_metallic_roughness.base_color_texture.texture != nullptr
+					? gltfMaterial->pbr_metallic_roughness.base_color_texture.texcoord
+					: 0;
+			const cgltf_accessor *uvData =
+				attribute(primitive, cgltf_attribute_type_texcoord, uvSet);
 			const auto normals = normalData != nullptr && canTransformNormals
 									 ? read<3>(normalData)
 									 : std::vector<glm::vec3>{};
@@ -194,23 +256,20 @@ private:
 			const bool hasNormals = normals.size() == positions.size();
 			const bool hasUvs = uvs.size() == positions.size();
 
-			std::vector<cgltf_size> indices;
+			std::vector<cgltf_size> vertices;
 			if (primitive.indices != nullptr)
 			{
-				indices.resize(primitive.indices->count);
-				for (cgltf_size i = 0; i < indices.size(); ++i)
-				{
-					indices[i] = cgltf_accessor_read_index(primitive.indices, i);
-				}
+				vertices = readIndices(*primitive.indices);
 			}
 			else
 			{
-				indices.resize(positions.size());
-				for (cgltf_size i = 0; i < indices.size(); ++i)
+				vertices.resize(positions.size());
+				for (cgltf_size i = 0; i < vertices.size(); ++i)
 				{
-					indices[i] = i;
+					vertices[i] = i;
 				}
 			}
+			const std::vector<cgltf_size> indices = triangleCorners(primitive.type, vertices);
 
 			const MaterialId material = materialOf(primitive.material);
 			std::vector<Triangle> triangles;
@@ -274,6 +333,33 @@ private:
 		}
 	}
 
+	/* The image, read from its file, data URI or buffer view. */
+	Texture imageOf(const cgltf_image &image)
+	{
+		const std::string name = image.name != nullptr ? image.name : "an image";
+		if (image.buffer_view != nullptr)
+		{
+			const unsigned char *bytes = cgltf_buffer_view_data(image.buffer_view);
+			if (bytes == nullptr)
+			{
+				fail(m_source, "the data of " + name + " is missing");
+			}
+			return Texture::decode(bytes, image.buffer_view->size, name);
+		}
+		if (image.uri == nullptr)
+		{
+			fail(m_source, name + " has neither data nor a file");
+		}
+		const std::string uri = image.uri;
+		if (uri.rfind("data:", 0) == 0)
+		{
+			return decodeDataUri(uri, name);
+		}
+		std::string decoded = uri;
+		decoded.resize(cgltf_decode_uri(decoded.data()));
+		return Texture::load((m_dir / std::filesystem::u8path(decoded)).u8string());
+	}
+
 	TextureId textureOf(const cgltf_image &image)
 	{
 		const auto known = m_textures.find(&image);
@@ -281,33 +367,26 @@ private:
 		{
 			return known->second;
 		}
-		const std::string name = image.name != nullptr ? image.name : "an image";
-		Texture texture = [&] {
-			if (image.buffer_view != nullptr)
-			{
-				const unsigned char *bytes = cgltf_buffer_view_data(image.buffer_view);
-				if (bytes == nullptr)
-				{
-					fail(m_source, "the data of " + name + " is missing");
-				}
-				return Texture::decode(bytes, image.buffer_view->size, name);
-			}
-			if (image.uri == nullptr)
-			{
-				fail(m_source, name + " has neither data nor a file");
-			}
-			const std::string uri = image.uri;
-			if (uri.rfind("data:", 0) == 0)
-			{
-				return decodeDataUri(uri, name);
-			}
-			std::string decoded = uri;
-			decoded.resize(cgltf_decode_uri(decoded.data()));
-			return Texture::load((m_dir / std::filesystem::u8path(decoded)).u8string());
-		}();
-		const TextureId id = m_scene.addTexture(texture);
+		const TextureId id = m_scene.addTexture(imageOf(image));
 		m_textures.emplace(&image, id);
 		return id;
+	}
+
+	/* The mean of a metallic-roughness texture's green (roughness) and blue (metalness) channels,
+	 * in [0, 1]: they are plain numbers, not sRGB. Until those textures are read per point, a
+	 * material takes their average. */
+	glm::vec2 meanRoughnessMetallic(const cgltf_image &image)
+	{
+		const Texture texture = imageOf(image);
+		double green = 0.0;
+		double blue = 0.0;
+		for (const std::uint32_t texel : texture.texels())
+		{
+			green += static_cast<double>((texel >> 8u) & 0xffu);
+			blue += static_cast<double>((texel >> 16u) & 0xffu);
+		}
+		const auto count = static_cast<double>(texture.texels().size()) * 255.0;
+		return {static_cast<float>(green / count), static_cast<float>(blue / count)};
 	}
 
 	Texture decodeDataUri(const std::string &uri, const std::string &name)
@@ -317,17 +396,12 @@ private:
 		{
 			fail(m_source, name + ": only base64 data URIs are supported");
 		}
-		const char *base64 = uri.c_str() + comma + 1;
-		const std::size_t length = std::strlen(base64);
-		std::size_t padding = 0;
-		while (padding < length && padding < 2 && base64[length - 1 - padding] == '=')
-		{
-			++padding;
-		}
-		const std::size_t size = length / 4 * 3 - padding;
+		const std::string base64 = uri.substr(comma + 1);
+		const std::size_t size = base64DecodedSize(base64);
 		cgltf_options options{};
 		void *bytes = nullptr;
-		if (cgltf_load_buffer_base64(&options, size, base64, &bytes) != cgltf_result_success)
+		if (cgltf_load_buffer_base64(&options, size, base64.c_str(), &bytes) !=
+			cgltf_result_success)
 		{
 			fail(m_source, name + ": invalid base64 data");
 		}
@@ -347,7 +421,8 @@ private:
 		return id;
 	}
 
-	/* glTF's metallic-roughness material, mapped onto the nearest of this renderer's types. */
+	/* glTF's metallic-roughness material (or an older specular-glossiness one), mapped onto the
+	 * nearest of this renderer's types. */
 	Material convert(const cgltf_material *gltf)
 	{
 		if (gltf == nullptr)
@@ -366,12 +441,35 @@ private:
 			base =
 				Color(pbr.base_color_factor[0], pbr.base_color_factor[1], pbr.base_color_factor[2]);
 			metallic = pbr.metallic_factor;
-			roughness = std::clamp(pbr.roughness_factor, 0.f, 1.f);
+			roughness = pbr.roughness_factor;
 			if (pbr.base_color_texture.texture != nullptr)
 			{
 				baseImage = pbr.base_color_texture.texture->image;
 			}
+			const cgltf_texture *values = pbr.metallic_roughness_texture.texture;
+			if (values != nullptr && values->image != nullptr)
+			{
+				// The factors multiply the texture's values; most models set them to 1 and keep
+				// the real values in the texture.
+				const glm::vec2 mean = meanRoughnessMetallic(*values->image);
+				roughness *= mean.x;
+				metallic *= mean.y;
+			}
 		}
+		else if (m.has_pbr_specular_glossiness != 0)
+		{
+			// The older KHR_materials_pbrSpecularGlossiness: a diffuse colour, and a glossiness
+			// (1 - roughness) for its specular reflection, taken as a dielectric's coat.
+			const cgltf_pbr_specular_glossiness &sg = m.pbr_specular_glossiness;
+			base = Color(sg.diffuse_factor[0], sg.diffuse_factor[1], sg.diffuse_factor[2]);
+			metallic = 0.f;
+			roughness = 1.f - sg.glossiness_factor;
+			if (sg.diffuse_texture.texture != nullptr)
+			{
+				baseImage = sg.diffuse_texture.texture->image;
+			}
+		}
+		roughness = std::clamp(roughness, 0.f, 1.f);
 
 		Material material = Material::diffuse(base);
 		bool textured = true;
@@ -460,7 +558,8 @@ private:
 	}
 
 	/* Looking at the middle of the scene from the front (+z) and a little above, far enough back
-	 * to see all of it. */
+	 * to see all of it in a square or wider image (the field of view is vertical, and the image's
+	 * shape is not known yet: a taller image crops the sides). */
 	CameraSettings framingCamera() const
 	{
 		CameraSettings camera;
@@ -495,6 +594,19 @@ LoadedScene loadGltfFile(const std::string &path)
 	{
 		fail(path, describe(result));
 	}
+	for (cgltf_size i = 0; i < data.data->extensions_required_count; ++i)
+	{
+		// A required extension changes what the data means (compressed meshes, other image
+		// formats), so a file that needs one this reader lacks cannot be read without it. Those
+		// that only add to materials and lights are read as far as docs/scene-format.md says.
+		const std::string name = data.data->extensions_required[i];
+		const bool known = name == "KHR_lights_punctual" || name == "KHR_mesh_quantization" ||
+						   name == "KHR_texture_transform" || name.rfind("KHR_materials_", 0) == 0;
+		if (!known)
+		{
+			fail(path, "it needs the glTF extension " + name + ", which is not supported");
+		}
+	}
 
 	LoadedScene loaded;
 	loaded.scene = std::make_unique<Scene>();
@@ -503,11 +615,7 @@ LoadedScene loadGltfFile(const std::string &path)
 	{
 		loader.loadScene();
 	}
-	catch (const std::invalid_argument &e)
-	{
-		fail(path, e.what());
-	}
-	catch (const std::runtime_error &e)
+	catch (const std::exception &e)
 	{
 		const std::string message = e.what();
 		throw std::runtime_error(message.rfind(path, 0) == 0 ? message : path + ": " + message);
@@ -519,4 +627,18 @@ LoadedScene loadGltfFile(const std::string &path)
 		loaded.scene->setSky({Color(1.f, 1.f, 1.f), Color(1.f, 1.f, 1.f)});
 	}
 	return loaded;
+}
+
+std::size_t base64DecodedSize(const std::string &base64)
+{
+	// Each 4 characters are 3 bytes; padding stands for missing bytes at the end, and text without
+	// it ends after 2 or 3 characters of a group (1 or 2 bytes).
+	std::size_t length = base64.size();
+	std::size_t padding = 0;
+	while (padding < 2 && length > 0 && base64[length - 1] == '=')
+	{
+		--length;
+		++padding;
+	}
+	return length / 4 * 3 + (length % 4 == 0 ? 0 : length % 4 - 1);
 }
