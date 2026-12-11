@@ -37,25 +37,15 @@ Texture::Texture(unsigned width, unsigned height, std::vector<std::uint32_t> tex
 	}
 }
 
-Texture Texture::load(const std::string &path)
+namespace
 {
-	// stb_image would turn a high dynamic range file into 8 bits with its own curve, clipped at 1:
-	// wrong for a colour read as sRGB.
-	if (stbi_is_hdr(path.c_str()) != 0)
-	{
-		throw std::runtime_error("the image '" + path +
-								 "' is high dynamic range (.hdr), which a material's texture "
-								 "cannot be: use an 8-bit image");
-	}
-	int width = 0;
-	int height = 0;
-	int channels = 0;
-	// Four channels whatever the file has: stbi fills in a missing alpha (and grey as r = g = b).
-	const std::unique_ptr<stbi_uc, void (*)(void *)> pixels(
-		stbi_load(path.c_str(), &width, &height, &channels, 4), stbi_image_free);
+// Four 8-bit channels per texel from stb_image, packed; frees them.
+Texture fromPixels(stbi_uc *loaded, int width, int height, const std::string &name)
+{
+	const std::unique_ptr<stbi_uc, void (*)(void *)> pixels(loaded, stbi_image_free);
 	if (pixels == nullptr)
 	{
-		throw std::runtime_error("cannot read the image '" + path + "': " + stbi_failure_reason());
+		throw std::runtime_error("cannot read the image '" + name + "': " + stbi_failure_reason());
 	}
 	const auto count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
 	std::vector<std::uint32_t> texels(count);
@@ -67,6 +57,48 @@ Texture Texture::load(const std::string &path)
 					static_cast<std::uint32_t>(p[3]) << 24u;
 	}
 	return {static_cast<unsigned>(width), static_cast<unsigned>(height), std::move(texels)};
+}
+
+[[noreturn]] void refuseHdr(const std::string &name)
+{
+	// stb_image would turn a high dynamic range file into 8 bits with its own curve, clipped at 1:
+	// wrong for a colour read as sRGB.
+	throw std::runtime_error("the image '" + name +
+							 "' is high dynamic range (.hdr), which a material's texture cannot "
+							 "be: use an 8-bit image");
+}
+} // namespace
+
+Texture Texture::load(const std::string &path)
+{
+	if (stbi_is_hdr(path.c_str()) != 0)
+	{
+		refuseHdr(path);
+	}
+	int width = 0;
+	int height = 0;
+	int channels = 0;
+	// Four channels whatever the file has: stbi fills in a missing alpha (and grey as r = g = b).
+	stbi_uc *pixels = stbi_load(path.c_str(), &width, &height, &channels, 4);
+	return fromPixels(pixels, width, height, path);
+}
+
+Texture Texture::decode(const unsigned char *bytes, std::size_t size, const std::string &name)
+{
+	if (size > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+	{
+		throw std::runtime_error("the image '" + name + "' is too large");
+	}
+	const int length = static_cast<int>(size);
+	if (stbi_is_hdr_from_memory(bytes, length) != 0)
+	{
+		refuseHdr(name);
+	}
+	int width = 0;
+	int height = 0;
+	int channels = 0;
+	stbi_uc *pixels = stbi_load_from_memory(bytes, length, &width, &height, &channels, 4);
+	return fromPixels(pixels, width, height, name);
 }
 
 unsigned Texture::width() const

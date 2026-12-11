@@ -1,6 +1,9 @@
 # Scene file format
 
-A scene is one JSON object. Render it with `path-tracer --scene path/to/scene.json`. Examples are in `scenes/`. The image size, sample
+A scene is either one of this renderer's JSON files, described here, or a glTF 2.0 file (`.gltf` or `.glb`, see
+[glTF files](#gltf-files) at the end), which most 3D tools export.
+
+A JSON scene is one JSON object. Render it with `path-tracer --scene path/to/scene.json`. Examples are in `scenes/`. The image size, sample
 count and seed come from the command line, not from the file. Unknown keys are errors, so a typo is caught
 instead of ignored. Every error names the file and the place in it (for example `room.json: spheres[1].material`).
 
@@ -91,3 +94,35 @@ Keep a light a little away from other surfaces, not in their plane: a panel lyin
 rounding decides which of the two a ray hits. The Cornell scenes put the panel 0.1 below the ceiling.
 
 OBJ files: `v`, `vn`, `vt`, `f` and `usemtl` statements (see `src/obj.h`); polygons are fan-triangulated.
+
+## glTF files
+
+`--scene model.glb` (or `.gltf`) renders a glTF 2.0 file, read with [cgltf](https://github.com/jkuhlmann/cgltf). It is the standard
+format for exchanging 3D scenes: Blender and most other tools export it, and sites such as Sketchfab, Poly Haven and Khronos's
+[glTF sample assets](https://github.com/KhronosGroup/glTF-Sample-Assets) offer models in it. What is read:
+
+- **Meshes** of the default scene (or the first), placed by their nodes' transforms, with vertex normals and texture coordinates
+  (`TEXCOORD_0`). Triangles only: points and lines are skipped. Skins, morph targets and animations are ignored (a skinned
+  model renders in its bind pose).
+- **Materials**, mapped onto the nearest of this renderer's types:
+
+  | glTF | Here |
+  |---|---|
+  | transmission (`KHR_materials_transmission`) with a volume (`KHR_materials_volume`, thickness > 0) | `glass`, with `KHR_materials_ior` (default 1.5) |
+  | transmission without a volume (glTF's thin-walled case) | `thin-glass` |
+  | metallic ≥ 0.5 | `glossy` with the roughness, or `mirror` at roughness 0 |
+  | metallic < 0.5, with `KHR_materials_specular` factor 0 | `diffuse` |
+  | other metallic < 0.5 (glTF's default dielectric: a 4% coat) | `plastic` with the roughness (at least 0.01) |
+  | no material | glTF's default: white, metallic 1, roughness 1 |
+
+  The base colour factor is `color`, and the base colour texture multiplies it (not on glass). Emission is the emissive factor
+  times `KHR_materials_emissive_strength`; a material with an emissive texture gives off no light yet. Not read yet: metallic,
+  roughness, normal, occlusion and emissive textures, texture transforms, samplers (textures always repeat), alpha (cut-outs
+  render solid), and the other material extensions (clearcoat, sheen and so on). Metallic values between 0 and 1 snap to one
+  side.
+- **Camera**: the first perspective camera in the scene. Without one, the camera looks at the middle of the scene from the
+  front (+z) and a little above, far enough back to see all of it.
+- **Lights** (`KHR_lights_punctual`): a point light is a `point` light, and a spot light too (its cone is ignored); a
+  directional light is a `sun`. The intensity is used as it is (glTF's are photometric, candela and lux; this renderer has no
+  units), so a model's lights may need a different brightness. Without any light, neither a light nor an emitting material,
+  the sky is a uniform white of 1, like a photo studio's, so that a model on its own is lit.

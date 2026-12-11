@@ -72,6 +72,7 @@ add_library(pathtracer_core STATIC
   src/camera.cpp
   src/cli.cpp
   src/color.cpp
+  src/gltf.cpp
   src/image.cpp
   src/light.cpp
   src/material.cpp
@@ -101,6 +102,18 @@ add_library(pt_stb_image STATIC src/stb_image.cpp)
 target_include_directories(pt_stb_image SYSTEM PUBLIC ${stb_image_SOURCE_DIR})
 set_target_properties(pt_stb_image PROPERTIES CXX_CLANG_TIDY "")
 target_link_libraries(pathtracer_core PRIVATE pt_stb_image)
+
+# cgltf reads glTF scenes: one header (MIT), pinned to a release.
+FetchContent_Declare(cgltf
+  URL https://raw.githubusercontent.com/jkuhlmann/cgltf/v1.15/cgltf.h
+  URL_HASH SHA256=e378a21c084bf1f288bb799de827bb26906efb024255f1ecf1705ea13f11c6ec
+  DOWNLOAD_NO_EXTRACT TRUE
+)
+FetchContent_MakeAvailable(cgltf)
+add_library(pt_cgltf STATIC src/cgltf.cpp)
+target_include_directories(pt_cgltf SYSTEM PUBLIC ${cgltf_SOURCE_DIR})
+set_target_properties(pt_cgltf PROPERTIES CXX_CLANG_TIDY "")
+target_link_libraries(pathtracer_core PRIVATE pt_cgltf)
 
 # The rendering code is written in Slang (shaders/), so that CPU and GPU can share it. The Slang
 # compiler turns it into C++ at build time. It is taken from SLANG_DIR if given, and otherwise a pinned

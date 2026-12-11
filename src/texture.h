@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -29,6 +30,10 @@ public:
 	 * std::runtime_error with the reason if it cannot, and for a high dynamic range (.hdr) file.
 	 * The alpha channel is kept but nothing reads it yet. */
 	static Texture load(const std::string &path);
+
+	/* The same for an image file's bytes in memory (as glTF files embed them); `name` is for the
+	 * error messages. */
+	static Texture decode(const unsigned char *bytes, std::size_t size, const std::string &name);
 
 	unsigned width() const;
 	unsigned height() const;

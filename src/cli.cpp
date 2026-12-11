@@ -24,7 +24,8 @@ std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOpt
 		->check(CLI::Range(1u, kMaxDimension))
 		->capture_default_str();
 	app.add_option("--scene", options.scene,
-				   "Path of the JSON scene file (see scenes/ for examples)")
+				   "Path of the scene: a JSON scene file (see scenes/ for examples) or a glTF "
+				   "file (.gltf, .glb)")
 		->required()
 		->capture_default_str();
 	app.add_option(
