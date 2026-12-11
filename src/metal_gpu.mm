@@ -25,6 +25,7 @@ const char kSource[] =
 enum Slot : NSUInteger
 {
 	kTriangles,
+	kShading,
 	kSpheres,
 	kMaterials,
 	kNodes,
@@ -93,6 +94,7 @@ public:
 		  m_pass(gpuPassOf(scene))
 	{
 		m_buffers[kTriangles] = buffer(scene.triangles);
+		m_buffers[kShading] = buffer(scene.shading);
 		m_buffers[kSpheres] = buffer(scene.spheres);
 		m_buffers[kMaterials] = buffer(scene.materials);
 		m_buffers[kNodes] = buffer(scene.bvh.nodes());

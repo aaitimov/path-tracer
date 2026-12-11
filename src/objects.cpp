@@ -40,6 +40,50 @@ Aabb Triangle::bounds() const
 	return box;
 }
 
+TriangleShading::TriangleShading(const std::array<Normal3f, 3> &normals,
+								 const std::array<TexCoord, 3> &uvs)
+	: m_uA(uvs[0].x), m_vA(uvs[0].y), m_uvB(uvs[1]), m_uvC(uvs[2])
+{
+	std::array<Normal3f, 3> unit;
+	for (std::size_t i = 0; i < 3; ++i)
+	{
+		const float length = glm::length(normals[i]);
+		if (!(length > 0.f && std::isfinite(length)))
+		{
+			throw std::invalid_argument("A vertex normal must be finite and not zero");
+		}
+		unit[i] = normals[i] / length;
+		if (!std::isfinite(uvs[i].x) || !std::isfinite(uvs[i].y))
+		{
+			throw std::invalid_argument("Texture coordinates must be finite");
+		}
+	}
+	m_normalA = unit[0];
+	m_normalB = unit[1];
+	m_normalC = unit[2];
+}
+
+TriangleShading TriangleShading::flat(const Triangle &triangle)
+{
+	// Directly, not through the checks: a triangle without area has no normal (NaN), which is
+	// fine, as no ray hits it.
+	TriangleShading shading;
+	shading.m_normalA = shading.m_normalB = shading.m_normalC = triangle.normal();
+	shading.m_uvB = TexCoord(1.f, 0.f);
+	shading.m_uvC = TexCoord(0.f, 1.f);
+	return shading;
+}
+
+Normal3f TriangleShading::normal(int vertex) const
+{
+	return vertex == 0 ? m_normalA : vertex == 1 ? m_normalB : m_normalC;
+}
+
+TexCoord TriangleShading::uv(int vertex) const
+{
+	return vertex == 0 ? TexCoord(m_uA, m_vA) : vertex == 1 ? m_uvB : m_uvC;
+}
+
 Sphere::Sphere(const Point3f &center, float radius, MaterialId material)
 	: m_center(center), m_radius(radius), m_material(material)
 {

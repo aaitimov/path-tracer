@@ -160,6 +160,17 @@ below, with code. "PBRT" in the lists means this book.
 
 - **Moller-Trumbore ray/triangle intersection.** `intersectTriangle` in `shaders/scene.slang`.
   Read: Moller and Trumbore, "Fast, Minimum Storage Ray/Triangle Intersection" (JGT 1997).
+- **Smooth shading (vertex normals).** A curved surface made of flat triangles looks faceted. Each
+  vertex can carry a normal of the surface it approximates (and texture coordinates); a hit
+  interpolates them with its barycentric coordinates (Phong, "Illumination for Computer Generated
+  Pictures", 1975), and the BSDF sees that *shading* normal while ray offsets and the sides of the
+  surface go by the triangle's own *geometric* normal (`shadeTriangleHit` in `shaders/scene.slang`;
+  the data is in `TriangleShadingData`, beside the triangles, so the traversal reads no more
+  memory). The two normals can disagree about which side a direction is on: a light behind the
+  surface but in front of the shading normal must not light it, and a bounce into the surface (or a
+  refraction out of it) would leak light through, so such a path ends (`stepPath`). Read: PBRT, the
+  sections on shading normals; Veach's thesis, section 5.3, on what they do to energy and
+  reciprocity.
 - **Bounding volume hierarchy (BVH).** One tree over all the triangles and spheres of a scene
   (`Scene` in `src/scene.cpp`). Primitives are grouped in a tree of bounding boxes so that a ray
   skips whole groups it misses. It turned the 6320-triangle teapot from 6 minutes to 3 seconds.

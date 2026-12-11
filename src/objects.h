@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -18,11 +19,13 @@ private:
 	Point3f m_a;
 	MaterialId m_material;
 	Vec3f m_e1;
-	float m_pad1 = 0.f;
+	std::uint32_t m_smooth = 0; // set by Scene::addMesh for a triangle with shading data
 	Vec3f m_e2;
 	float m_pad2 = 0.f;
 	Normal3f m_normal;
 	float m_pad3 = 0.f;
+
+	friend class Scene;
 
 public:
 	Triangle(const Point3f &a, const Point3f &b, const Point3f &c, MaterialId material);
@@ -44,6 +47,38 @@ public:
 	Aabb bounds() const;
 };
 
+/* How a triangle is shaded (Scene::addMesh): a unit normal and texture coordinates at each of its
+ * vertices a, b, c, interpolated where a ray hits it. The layout is TriangleShadingData in
+ * shaders/scene.slang (checked in src/shaders.cpp). */
+class alignas(16) TriangleShading
+{
+private:
+	friend struct ShaderLayout;
+	Normal3f m_normalA;
+	float m_uA = 0.f;
+	Normal3f m_normalB;
+	float m_vA = 0.f;
+	Normal3f m_normalC;
+	float m_pad = 0.f;
+	TexCoord m_uvB;
+	TexCoord m_uvC;
+
+	TriangleShading() = default;
+
+public:
+	/* Normals at a, b and c, made unit length (on either side of the triangle: a hit turns them to
+	 * face the ray), and texture coordinates there. Throws std::invalid_argument for a normal that
+	 * is zero or not finite, or a texture coordinate that is not finite. */
+	TriangleShading(const std::array<Normal3f, 3> &normals, const std::array<TexCoord, 3> &uvs);
+
+	/* The triangle's own normal at all three vertices, and the texture coordinates (0, 0), (1, 0)
+	 * and (0, 1): the triangle shades as if it had no shading data. */
+	static TriangleShading flat(const Triangle &triangle);
+
+	Normal3f normal(int vertex) const;
+	TexCoord uv(int vertex) const;
+};
+
 struct Intersection
 {
 	float t;
@@ -54,9 +89,13 @@ struct Intersection
 	// Black unless the surface hit emits towards the ray (set by Scene::intersect).
 	Color emission;
 	bool frontFace = true;
+	/* The interpolated vertex normal, facing the ray like `normal` (the geometric one), and the
+	 * texture coordinates (Scene::intersect; elsewhere `normal` and (0, 0)). */
+	Normal3f shadingNormal;
+	TexCoord uv{0.f, 0.f};
 
 	Intersection(float t, MaterialId material, const Normal3f &normal)
-		: t(t), material(material), normal(normal)
+		: t(t), material(material), normal(normal), shadingNormal(normal)
 	{
 	}
 };

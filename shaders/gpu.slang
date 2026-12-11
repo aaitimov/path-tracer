@@ -14,6 +14,7 @@ import random;
 import scene;
 
 StructuredBuffer<TriangleData> triangles;
+StructuredBuffer<TriangleShadingData> shading;
 StructuredBuffer<SphereData> spheres;
 StructuredBuffer<MaterialData> materials;
 StructuredBuffer<BvhNode> nodes;
@@ -78,6 +79,7 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	}
 	SceneView scene;
 	scene.triangles = triangles;
+	scene.shading = shading;
 	scene.spheres = spheres;
 	scene.materials = materials;
 	scene.nodes = nodes;

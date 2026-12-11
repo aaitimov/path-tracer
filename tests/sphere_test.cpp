@@ -210,3 +210,28 @@ TEST_CASE(
 	CHECK(worst < 2e-4f);
 	CHECK(reflectionsHittingAgain == 0);
 }
+
+TEST_CASE("sphere texture coordinates: longitude and latitude")
+{
+	Scene scene;
+	scene.addMaterial(mirror());
+	scene.addSphere(unitSphere());
+	const Point3f centre(0.f, 0.f, 5.f);
+	const auto uvAt = [&](const Vec3f &direction) {
+		// A ray from far out along `direction`, towards the centre: it hits where the normal is
+		// `direction`.
+		const auto hit = scene.intersect(Ray(centre + direction * 5.f, -direction));
+		REQUIRE(hit);
+		return hit->uv;
+	};
+	CHECK(uvAt(Vec3f(0.f, 1.f, 0.f)).y == doctest::Approx(1.f));  // top
+	CHECK(uvAt(Vec3f(0.f, -1.f, 0.f)).y == doctest::Approx(0.f)); // bottom
+	const TexCoord px = uvAt(Vec3f(1.f, 0.f, 0.f));
+	CHECK(px.x == doctest::Approx(0.5f));
+	CHECK(px.y == doctest::Approx(0.5f));
+	CHECK(uvAt(Vec3f(0.f, 0.f, 1.f)).x == doctest::Approx(0.75f));
+	CHECK(uvAt(Vec3f(0.f, 0.f, -1.f)).x == doctest::Approx(0.25f));
+	const auto hit = scene.intersect(Ray(Vec3f(0.3f, 0.2f, 0.f), Vec3f(0.f, 0.f, 1.f)));
+	REQUIRE(hit);
+	CHECK(hit->shadingNormal == hit->normal);
+}

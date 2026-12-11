@@ -1,6 +1,9 @@
 #include <doctest/doctest.h>
 
+#include <array>
 #include <cmath>
+#include <memory>
+#include <stdexcept>
 
 #include "geometry.h"
 #include "material.h"
@@ -236,4 +239,102 @@ TEST_CASE("rays aimed at a vertex shared by triangles hit at least one of them")
 		misses += hit ? 0 : 1;
 	}
 	CHECK(misses == 0);
+}
+
+namespace
+{
+// makeTriangle with vertex normals and texture coordinates, in a scene of its own.
+std::unique_ptr<Scene> shadedTriangleScene(const std::array<Normal3f, 3> &normals)
+{
+	auto scene = std::make_unique<Scene>();
+	scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	scene->addMesh({makeTriangle()},
+				   {TriangleShading(normals, {TexCoord(0.1f, 0.2f), TexCoord(0.5f, 0.2f),
+											  TexCoord(0.1f, 0.9f)})});
+	return scene;
+}
+} // namespace
+
+TEST_CASE("shading: normals and texture coordinates are interpolated at the hit")
+{
+	const Normal3f na = glm::normalize(Vec3f(-1.f, -1.f, 2.f));
+	const Normal3f nb = glm::normalize(Vec3f(1.f, 0.f, 2.f));
+	const Normal3f nc = glm::normalize(Vec3f(0.f, 1.f, 2.f));
+	const auto scene = shadedTriangleScene({na, nb, nc});
+	// The point a + 0.25 e1 + 0.5 e2 = (0.5, 1): weights 0.25 for a, 0.25 for b, 0.5 for c.
+	const auto hit = scene->intersect(Ray(Vec3f(0.5f, 1.f, 3.f), Vec3f(0.f, 0.f, -1.f)));
+	REQUIRE(hit);
+	const Normal3f expected = glm::normalize(0.25f * na + 0.25f * nb + 0.5f * nc);
+	CHECK(hit->shadingNormal.x == doctest::Approx(expected.x));
+	CHECK(hit->shadingNormal.y == doctest::Approx(expected.y));
+	CHECK(hit->shadingNormal.z == doctest::Approx(expected.z));
+	CHECK(hit->normal.z == doctest::Approx(1.f)); // the geometric normal is unchanged
+	CHECK(hit->uv.x == doctest::Approx(0.25f * 0.1f + 0.25f * 0.5f + 0.5f * 0.1f));
+	CHECK(hit->uv.y == doctest::Approx(0.25f * 0.2f + 0.25f * 0.2f + 0.5f * 0.9f));
+
+	// From behind, both normals turn to face the ray.
+	const auto back = scene->intersect(Ray(Vec3f(0.5f, 1.f, -3.f), Vec3f(0.f, 0.f, 1.f)));
+	REQUIRE(back);
+	CHECK_FALSE(back->frontFace);
+	CHECK(back->normal.z == doctest::Approx(-1.f));
+	CHECK(back->shadingNormal.x == doctest::Approx(-expected.x));
+	CHECK(back->shadingNormal.z == doctest::Approx(-expected.z));
+}
+
+TEST_CASE("shading: normals pointing against the winding still face the ray")
+{
+	// Files often have normals on the other side from the winding; they shade the same.
+	const Normal3f tilted = glm::normalize(Vec3f(1.f, 0.f, -2.f));
+	const auto scene = shadedTriangleScene({tilted, tilted, tilted});
+	const auto hit = scene->intersect(Ray(Vec3f(0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, -1.f)));
+	REQUIRE(hit);
+	CHECK(hit->frontFace);
+	CHECK(hit->shadingNormal.x == doctest::Approx(-tilted.x));
+	CHECK(hit->shadingNormal.z == doctest::Approx(-tilted.z));
+}
+
+TEST_CASE("shading: normals that cancel out or lie in the surface give the geometric normal")
+{
+	const Vec3f up(0.f, 0.f, 1.f);
+	for (const std::array<Normal3f, 3> &normals :
+		 {std::array<Normal3f, 3>{Vec3f(1.f, 0.f, 0.f), Vec3f(1.f, 0.f, 0.f), Vec3f(0.f, 1.f, 0.f)},
+		  std::array<Normal3f, 3>{up, -up, up}})
+	{
+		// The hit (1, 0) has weights 0.5 for a, 0.5 for b and 0 for c: the first set interpolates
+		// to a normal in the surface, the second to zero.
+		const auto scene = shadedTriangleScene(normals);
+		const auto hit = scene->intersect(Ray(Vec3f(1.f, 0.f, 3.f), Vec3f(0.f, 0.f, -1.f)));
+		REQUIRE(hit);
+		CHECK(hit->shadingNormal.z == doctest::Approx(1.f));
+	}
+}
+
+TEST_CASE("shading: a triangle without shading data is flat, with default texture coordinates")
+{
+	Scene scene;
+	scene.addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	scene.addMesh({makeTriangle()});
+	const auto hit = scene.intersect(Ray(Vec3f(0.5f, 1.f, 3.f), Vec3f(0.f, 0.f, -1.f)));
+	REQUIRE(hit);
+	CHECK(hit->shadingNormal == hit->normal);
+	CHECK(hit->uv.x == doctest::Approx(0.25f)); // (0, 0), (1, 0), (0, 1) at a, b, c
+	CHECK(hit->uv.y == doctest::Approx(0.5f));
+}
+
+TEST_CASE("shading: invalid shading data is rejected")
+{
+	const Normal3f up(0.f, 0.f, 1.f);
+	const std::array<TexCoord, 3> uvs{};
+	CHECK_THROWS_AS(TriangleShading({up, Vec3f(0.f), up}, uvs), std::invalid_argument);
+	CHECK_THROWS_AS(TriangleShading({up, up, Vec3f(NAN, 0.f, 1.f)}, uvs), std::invalid_argument);
+	CHECK_THROWS_AS(
+		TriangleShading({up, up, up}, {TexCoord(0.f), TexCoord(INFINITY, 0.f), TexCoord(0.f)}),
+		std::invalid_argument);
+	// Not unit length is fine: they are normalised.
+	CHECK(TriangleShading({up * 3.f, up, up}, uvs).normal(0).z == doctest::Approx(1.f));
+
+	Scene scene;
+	scene.addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	const TriangleShading flat = TriangleShading::flat(makeTriangle());
+	CHECK_THROWS_AS(scene.addMesh({makeTriangle(), makeTriangle()}, {flat}), std::invalid_argument);
 }

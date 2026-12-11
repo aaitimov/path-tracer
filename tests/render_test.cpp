@@ -876,6 +876,85 @@ TEST_CASE("path: a light behind the surface does not light it, even when nothing
 	}
 }
 
+namespace
+{
+// floorTriangle with the same vertex normal `normal` at all three corners: it shades as a plane
+// facing `normal`, while its geometry faces +y.
+void addTiltedFloor(Scene &scene, MaterialId material, const Normal3f &normal)
+{
+	scene.addMesh({floorTriangle(material)},
+				  {TriangleShading({normal, normal, normal}, std::array<TexCoord, 3>{})});
+}
+} // namespace
+
+TEST_CASE("path: a smooth normal shades a point light by its own cosine")
+{
+	// As "a point light gives exactly the direct light", but the vertex normals lean 30 degrees
+	// from the light straight above: the light arrives at cos 30 to the shading normal.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	addTiltedFloor(*scene, grey, Normal3f(0.5f, std::sqrt(3.f) / 2.f, 0.f));
+	const float intensity = 100.f;
+	scene->addPointLight({Point3f(-2.f, 4.f, 2.f), intensity, Color(1.f, 1.f, 1.f)});
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	const double pi = 3.14159265358979323846;
+	const double expected = intensity / pi / (4.0 * 16.0) * (0.5 / pi) * std::sqrt(3.0) / 2.0;
+	for (unsigned i = 0; i < 16; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		const Color c =
+			renderer.tracePath(Ray(Point3f(-2.f, 5.f, 2.f), Vec3f(0.f, -1.f, 0.f)), rng);
+		CHECK(c.r == doctest::Approx(expected).epsilon(1e-3));
+	}
+}
+
+TEST_CASE("path: a light behind the surface does not light it, even if the smooth normal faces it")
+{
+	// As "a light behind the surface does not light it", with vertex normals leaning towards the
+	// light: in front of the shading normal, but behind the surface itself.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	addTiltedFloor(*scene, grey, glm::normalize(Vec3f(1.f, 0.3f, -1.f)));
+	const Point3f light(20.f, -0.02f, -20.f);
+	scene->addPointLight({light, 1e6f, Color(1.f, 1.f, 1.f)});
+	const Point3f hit(-0.5f, 0.f, 0.5f);
+	REQUIRE(scene->isPointVisible(hit + Vec3f(0.f, 1e-3f, 0.f), light));
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	for (unsigned i = 0; i < 16; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		const Color c =
+			renderer.tracePath(Ray(hit + Vec3f(0.f, 5.f, 0.f), Vec3f(0.f, -1.f, 0.f)), rng);
+		CHECK(c.r == 0.f);
+	}
+}
+
+TEST_CASE("path: light under a floor does not leak through it along a smooth normal")
+{
+	// A floor whose vertex normals lean far over, and a lamp under it shining up at its underside.
+	// Bounces around the shading normal often point into the floor; they must end there, not go
+	// on from its far side, so the top of the floor gets no light at all.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.8f, 0.8f, 0.8f)));
+	const MaterialId lamp = scene->addMaterial(
+		Material::diffuse(Color(0.f, 0.f, 0.f)).emitting(Color(10.f, 10.f, 10.f)));
+	addTiltedFloor(*scene, grey, glm::normalize(Vec3f(1.f, 0.2f, 0.f)));
+	// Facing up (counter-clockwise from +y), under the floor's inside (x < z).
+	scene->addMesh({Triangle(Point3f(-5.f, -1.f, -5.f), Point3f(-5.f, -1.f, 5.f),
+							 Point3f(5.f, -1.f, 5.f), lamp)});
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	double sum = 0.0;
+	for (unsigned i = 0; i < 256; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		sum += renderer.tracePath(Ray(Point3f(-2.f, 5.f, 2.f), Vec3f(0.f, -1.f, 0.f)), rng).r;
+	}
+	CHECK(sum == 0.0);
+}
+
 TEST_CASE("path: inside a closed box whose walls all emit, the radiance is emission / (1 - albedo)")
 {
 	// The "furnace test": every wall emits E and reflects a share a of the light arriving, so the
