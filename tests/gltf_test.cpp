@@ -244,7 +244,7 @@ TEST_CASE("gltf: a mirroring transform keeps each triangle facing the way it did
 	}
 }
 
-TEST_CASE("gltf: metallic-roughness materials are standard, glass and diffuse map onto their types")
+TEST_CASE("gltf: metallic-roughness materials are standard, with a specular weight; glass is glass")
 {
 	// One square per material.
 	struct Case
@@ -254,6 +254,7 @@ TEST_CASE("gltf: metallic-roughness materials are standard, glass and diffuse ma
 		float metallic;
 		float roughness;
 		float ior;
+		float specular = 1.f;
 	};
 	const Case cases[] = {
 		{R"({"pbrMetallicRoughness": {"metallicFactor": 1, "roughnessFactor": 0.3}})",
@@ -261,11 +262,13 @@ TEST_CASE("gltf: metallic-roughness materials are standard, glass and diffuse ma
 		{R"({"pbrMetallicRoughness": {"metallicFactor": 0.25, "roughnessFactor": 0}})",
 		 Material::Type::Standard, 0.25f, 0.f, 0.f},
 		{R"({"pbrMetallicRoughness": {"metallicFactor": 1, "roughnessFactor": 0}})",
-		 Material::Type::Mirror, 0.f, 0.f, 0.f},
+		 Material::Type::Standard, 1.f, 0.f, 0.f},
 		{R"({"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.4}})",
 		 Material::Type::Standard, 0.f, 0.4f, 0.f},
 		{R"({"pbrMetallicRoughness": {"metallicFactor": 0}, "extensions": {"KHR_materials_specular": {"specularFactor": 0}}})",
-		 Material::Type::Diffuse, 0.f, 0.f, 0.f},
+		 Material::Type::Standard, 0.f, 1.f, 0.f, 0.f},
+		{R"({"pbrMetallicRoughness": {"metallicFactor": 0.5}, "extensions": {"KHR_materials_specular": {"specularFactor": 0.3}}})",
+		 Material::Type::Standard, 0.5f, 1.f, 0.f, 0.3f},
 		{R"({"extensions": {"KHR_materials_transmission": {"transmissionFactor": 1}, "KHR_materials_ior": {"ior": 1.33}}})",
 		 Material::Type::ThinGlass, 0.f, 0.f, 1.33f},
 		{R"({"extensions": {"KHR_materials_transmission": {"transmissionFactor": 1}, "KHR_materials_volume": {"thicknessFactor": 0.1}}})",
@@ -284,6 +287,10 @@ TEST_CASE("gltf: metallic-roughness materials are standard, glass and diffuse ma
 		if (c.type == Material::Type::Glass || c.type == Material::Type::ThinGlass)
 		{
 			CHECK(m.ior() == doctest::Approx(c.ior));
+		}
+		else
+		{
+			CHECK(m.specular() == doctest::Approx(c.specular));
 		}
 	}
 }

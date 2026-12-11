@@ -17,13 +17,9 @@ namespace
 using Float3 = Vector<float, 3>; // Slang's float3 in the generated code
 
 // The shader's material type constants are these numbers.
-static_assert(static_cast<int>(Material::Type::Diffuse) == 0);
-static_assert(static_cast<int>(Material::Type::Mirror) == 1);
-static_assert(static_cast<int>(Material::Type::Glossy) == 2);
-static_assert(static_cast<int>(Material::Type::Plastic) == 3);
-static_assert(static_cast<int>(Material::Type::Glass) == 4);
-static_assert(static_cast<int>(Material::Type::ThinGlass) == 5);
-static_assert(static_cast<int>(Material::Type::Standard) == 6);
+static_assert(static_cast<int>(Material::Type::Standard) == 0);
+static_assert(static_cast<int>(Material::Type::Glass) == 1);
+static_assert(static_cast<int>(Material::Type::ThinGlass) == 2);
 
 Float3 toSlang(const Vec3f &v)
 {
@@ -71,8 +67,7 @@ template <class Shader, class Cpp> ShaderCopy<Shader> asShader(const Cpp &item)
 
 bool isDelta(const Material &material)
 {
-	return material.type() == Material::Type::Mirror || material.type() == Material::Type::Glass ||
-		   material.type() == Material::Type::ThinGlass;
+	return material.type() == Material::Type::Glass || material.type() == Material::Type::ThinGlass;
 }
 
 BsdfSample sampleBsdf(const Material &material, const Vec3f &wo, const Normal3f &normal, float u1,
@@ -164,7 +159,7 @@ struct ShaderLayout
 				  offsetof(TriangleShading, m_uvB) == 48 && offsetof(TriangleShading, m_uvC) == 56);
 
 	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 64);
-	static_assert(offsetof(Material, m_emissiveMap) == 56);
+	static_assert(offsetof(Material, m_emissiveMap) == 56 && offsetof(Material, m_specular) == 60);
 	static_assert(offsetof(Material, m_metallic) == 40 &&
 				  offsetof(Material, m_metallicRoughness) == 44 &&
 				  offsetof(Material, m_normalMap) == 48 && offsetof(Material, m_normalScale) == 52);

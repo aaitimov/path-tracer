@@ -55,14 +55,17 @@ below, with code. "PBRT" in the lists means this book.
   equation so those two cancel. `cosineWeightedHemisphere` in `shaders/bsdf.slang`.
   Read: PBRT, the chapters on reflection models and on sampling (Malley's method for cosine
   sampling).
-- **Perfect mirror.** A *delta* BRDF: only the mirror direction carries light, so it cannot be
-  sampled from a light and has no pdf in the usual sense. `sampleBsdf` in
-  `shaders/bsdf.slang`. Read: PBRT, the section on specular reflection.
+- **No perfect mirrors.** A perfect mirror would be a *delta* BRDF: only the mirror direction
+  carries light, so it cannot be sampled from a light and has no pdf in the usual sense. Real
+  surfaces are never perfectly smooth, so a metal of roughness 0 is a GGX lobe of the smallest
+  width (alpha 0.001) instead. Light sampling is skipped at such a mirror-smooth metal, as a light
+  sample almost never lands in its lobe; the bounce finds lights alone, at full weight. Glass and
+  thin glass stay delta lobes. Read: PBRT, the section on specular reflection.
 - **Microfacet BRDF with GGX.** A rough surface is modelled as many tiny mirror facets. Three
   pieces: the facet normal distribution **D** (GGX, also called Trowbridge-Reitz), the shadowing
   and masking term **G** (Smith), and the **Fresnel** term **F** (Schlick's approximation) for how
   reflectance changes with angle. Roughness controls the blur (the width alpha of D is roughness
-  squared). The `glossy` material is a metal: `color` is F at normal incidence. Directions are
+  squared). The metal of the `standard` material is this lobe: `color` is F at normal incidence. Directions are
   sampled from the distribution of *visible* normals, so the weight of a sample is F * G1(wi),
   never above 1 (no fireflies at grazing angles). `shaders/bsdf.slang`. One known limit: this models
   light bouncing once on a facet, so a very rough surface loses some energy (31% at the roughest
@@ -96,8 +99,10 @@ below, with code. "PBRT" in the lists means this book.
   sampling sees through panes, a bounce that passes straight through one keeps the path's MIS
   state (where light sampling started, and the pdf of the bounce before), so the two strategies
   are still weighted as if the pane were not there.
-- **Plastic (a coated diffuse).** The `plastic` material: a coloured diffuse base under a clear
-  glossy coat (a billiard ball, a toy). It does not simulate the light bending into the coat,
+- **A coated diffuse (the dielectric).** The dielectric of the `standard` material: a coloured
+  diffuse base under a clear glossy coat (a billiard ball, a toy, paint). glTF's specular weight
+  (`KHR_materials_specular`) scales the coat's Fresnel term, so at 0 the surface is purely
+  Lambertian (scatters light equally in all directions; matt paint, chalk). It does not simulate the light bending into the coat,
   scattering off the base and coming out again. The usual shortcut is used instead: the BRDF is
   the sum of a white glossy lobe (GGX, with a Fresnel reflectance of 4% at normal incidence, an
   index of refraction of 1.5) and a coloured diffuse lobe, and the diffuse lobe is scaled by what
@@ -113,7 +118,7 @@ below, with code. "PBRT" in the lists means this book.
   film tools in some form, describe surfaces with: a base colour, a metalness and a roughness,
   each of which a texture can vary across the surface. glTF defines it as a mix, by metalness, of
   a metal (the base colour tints a GGX reflection) and a dielectric (the base colour is a diffuse
-  layer under a clear GGX coat), which here are the `glossy` and `plastic` BRDFs. The sampler
+  layer under a clear GGX coat), the two BRDFs above. The sampler
   picks the metal's lobe with probability equal to the metalness, so the pdf is the same mix.
   `shaders/bsdf.slang`; the textures are applied per hit by `materialAt` in
   `shaders/scene.slang`. Read: the glTF 2.0 specification, appendix B (BRDF implementation);
@@ -134,8 +139,8 @@ below, with code. "PBRT" in the lists means this book.
   not reciprocal in general (modified variants fix some of this). Microfacet models are built on
   physical reasoning and avoid these problems. Read: PBRT, the chapter on reflection models.
 - **BRDF and BSDF.** A BRDF (bidirectional reflectance distribution function) says how much light
-  a surface reflects from each incoming direction into each outgoing one. Diffuse, mirror, glossy,
-  plastic and standard only reflect, so theirs are BRDFs. Glass also lets light through, which a BTDF
+  a surface reflects from each incoming direction into each outgoing one. The standard material only
+  reflects, so its is a BRDF. Glass also lets light through, which a BTDF
   (transmittance) describes; the two together are the BSDF (scattering). The code's interface is
   the general one: `sampleBsdf`, `evalBsdf` and `pdfBsdf` in `shaders/bsdf.slang`.
 

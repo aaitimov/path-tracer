@@ -82,7 +82,7 @@ A Cornell box (`--scene scenes/cornell.gltf`):
 | --- | --- |
 | ![Cornell box, 10 samples per pixel](docs/images/cornell-10spp.png) | ![Cornell box, 1000 samples per pixel](docs/images/cornell-1000spp.png) |
 
-The same room with the short box replaced by two perfect mirror spheres (`--scene scenes/cornell-mirror-spheres.gltf`). The spheres reflect the walls, the ceiling light and the open side of the box (the black patches):
+The same room with the short box replaced by two mirror-smooth metal spheres (roughness 0) (`--scene scenes/cornell-mirror-spheres.gltf`). The spheres reflect the walls, the ceiling light and the open side of the box (the black patches):
 
 | 10 spp | 1000 spp |
 | --- | --- |
@@ -119,10 +119,10 @@ The same room at three times of day: noon (`sunlit-room.gltf`), morning (`sunlit
 ## Current state
 
 - Triangle meshes, in one bounding volume hierarchy over the whole scene (built with the surface area heuristic)
-- Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness), plastic (diffuse base under a glossy coat), glTF's metallic-roughness material (a blend of the two, with metalness and roughness from a texture), glass (refraction with exact Fresnel; `scenes/cornell-glass.gltf`) and thin glass (a window pane that shadow rays pass through) materials (`scenes/cornell-mirror-spheres.gltf` uses the mirror)
+- Three materials. Opaque surfaces are all glTF's metallic-roughness material: a blend, by metalness, of a metal (a GGX microfacet reflection tinted by the base colour) and a dielectric (a diffuse base under a clear coat), with a roughness, all three of which a texture can vary across the surface, and glTF's specular weight, which at 0 removes the coat and leaves a matt (Lambertian) surface. There are no perfect mirrors: roughness 0 is a very sharp reflection (`scenes/cornell-mirror-spheres.gltf`). Clear ones are glass (refraction with exact Fresnel; `scenes/cornell-glass.gltf`) and thin glass (a window pane that shadow rays pass through)
 - Next-event estimation combined with BSDF sampling by multiple importance sampling (power heuristic)
 - Image textures for a material's colour, its metalness and roughness, its emission, and normal maps (PNG, JPEG and others), placed by the mesh's texture coordinates; smooth shading with vertex normals
-- glTF 2.0 import (`.gltf`, `.glb`): meshes, materials (glTF's own, or mapped onto the ones above), base colour, metallic-roughness, normal and emissive textures, cameras and lights
+- glTF 2.0 import (`.gltf`, `.glb`): meshes, materials (glTF's metallic-roughness with `KHR_materials_specular`'s factor, and transmission as glass), base colour, metallic-roughness, normal and emissive textures, cameras and lights
 - Scenes are glTF 2.0 files ([what is read](docs/scene-format.md)); the Cornell box scenes and the sunlit room in `scenes/` are written by scripts (image size is a command-line option)
 - Quasi-Monte Carlo sampling: each pixel's samples come from an Owen-scrambled Sobol sequence, so they spread evenly instead of clumping
 - One renderer for CPU and GPU, written in Slang: both programs render on the GPU with Metal on macOS (`--cpu` opts out), on the CPU elsewhere

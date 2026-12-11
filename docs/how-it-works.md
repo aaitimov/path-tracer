@@ -18,7 +18,7 @@ camera that bounces around the scene until it ends, gathering light on the way. 
    - **Find the nearest surface** the ray hits (`intersectScene`, `shaders/scene.slang`). Nothing
      hit: the path ends.
    - **Light seen directly.** If that surface emits (a light), its light counts, either in full
-     (seen from the camera, or in a mirror) or weighted by *multiple importance sampling* (MIS),
+     (seen from the camera, through glass or in a mirror-smooth metal) or weighted by *multiple importance sampling* (MIS),
      because light sampling at the previous bounce (below) could have found the same light too,
      and it must not count twice.
    - **Light sampling** ("next-event estimation"): pick a random point on a light
@@ -27,7 +27,8 @@ camera that bounces around the scene until it ends, gathering light on the way. 
      `shaders/bsdf.slang`) and by MIS. This is what makes the image converge quickly: most light
      comes from here, not from bounces that happen to hit a light.
    - **Pick the next direction** from the material (`sampleBsdf`): random for a diffuse wall,
-     exactly reflected for a mirror, around the reflection for glossy metal.
+     around the reflection for a metal, tighter the smoother it is; for glass, reflected or
+     refracted.
    - **Throughput** is what the light found further along this path will be multiplied by: the
      product of the materials' colours so far (divided by the sampling probabilities). Bounces off
      ordinary materials make it smaller; Russian roulette (next) scales the surviving paths back up.
@@ -65,7 +66,7 @@ of their own until #133; since scenes became glTF, which has only meshes, sphere
 | Array | Holds |
 |---|---|
 | `triangles` | every triangle of every mesh, 64 bytes each: a corner, two edges, the normal and a material index |
-| `materials` | type (diffuse, mirror, glossy, plastic, standard, glass, thin glass), colour, roughness, metalness, IOR, emission, textures |
+| `materials` | type (standard, glass, thin glass), colour, roughness, metalness, specular weight, IOR, emission, textures |
 | `bvh.nodes()`, `bvh.order()` | one BVH over all the triangles |
 | `areaLights` | indices of the emitting triangles and their running total of area, to pick one by area |
 | `pointLights` | position, intensity, colour |

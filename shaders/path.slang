@@ -16,8 +16,8 @@ import scene;
 static const float kSurfaceOffset = 1e-3f;
 
 // A path is cut off after this many bounces. Russian roulette ends paths with probability 1 -
-// throughput, which is 0 for a path whose throughput stays at 1 (white diffuse or mirror surfaces):
-// one trapped in a closed white box would bounce forever and hang the render. Real paths are far
+// throughput, which is 0 for a path whose throughput stays at 1 (white matt surfaces, say): one
+// trapped in a closed white box would bounce forever and hang the render. Real paths are far
 // shorter (the chance of surviving 1000 bounces with albedo 0.95 is around 1e-22), so this adds no
 // visible bias.
 static const uint kMaxPathDepth = 1000u;
@@ -63,8 +63,9 @@ public struct PathState
 	// The BSDF sampling pdf of the last bounce direction, for the MIS weight of an emitter it hits.
 	public float previousBsdfPdf;
 	public uint depth; // bounces so far
-	// Whether the last bounce was a delta (mirror) bounce. Emission that light sampling could not
-	// have found is added in full after such a bounce, and at the camera.
+	// Whether the last bounce was one without light sampling (glass, or a mirror-smooth metal).
+	// Emission that light sampling did not look for is added in full after such a bounce, and at
+	// the camera.
 	public bool specularBounce;
 	// Where light sampling last started: the MIS weight of an emitter a bounce hits uses the
 	// distance from here. It stays put when the path passes straight through a window pane, which
@@ -136,11 +137,16 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	// For a pass straight through a pane, below: how the light at the next hit would have counted.
 	const bool countedInFull = path.depth == 0u || path.specularBounce;
 	const float previousBsdfPdf = path.previousBsdfPdf;
-	path.specularBounce =
-		material.type == kMirror || material.type == kGlass || material.type == kThinGlass;
+	// No light sampling at glass (delta lobes). At a mirror-like metal, whose lobe is so narrow that
+	// a light sample on an area light almost never lands in it, only point lights and suns are
+	// sampled, which a bounce can never hit; area lights and the sky are left to the bounce, and
+	// count in full when it finds them (unbiased either way; only the noise differs).
+	const bool glass = material.type == kGlass || material.type == kThinGlass;
+	const bool mirrorLike = isMirrorLike(material);
+	path.specularBounce = glass || mirrorLike;
 
 	// Light sampling
-	if (!path.specularBounce && numberOfLights(lights) > 0u)
+	if (!glass && numberOfLights(lights) > 0u && (!mirrorLike || lights.pointLightCount > 0u))
 	{
 		setDimension(rng, bounceDimension(path.depth, 0u));
 		const LightSampleData light = sampleLight(scene, lights, point, rng);
@@ -149,7 +155,7 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 		// smooth normal can lean towards a light that the surface itself faces away from).
 		const float cosSurface = dot(wi, normal);
 		if (light.pdf > 0.0f && cosSurface > 0.0f && dot(wi, hit.normal) > 0.0f &&
-			!isBlack(light.emission))
+			!isBlack(light.emission) && (light.isDelta || !mirrorLike))
 		{
 			const float3 f = evalBsdf(material, wi, wo, normal) * cosSurface;
 			// A point light cannot be hit by a bounce, so light sampling is its only strategy.
@@ -162,17 +168,11 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 		}
 	}
 
-	// BSDF sampling. The mirror has one possible direction and uses no random numbers;
-	// glass uses one to choose between reflecting and refracting.
-	float u1 = 0.0f;
-	float u2 = 0.0f;
-	if (material.type != kMirror)
-	{
-		setDimension(rng, bounceDimension(path.depth, 4u));
-		const float2 u = nextFloat2(rng);
-		u1 = u.x;
-		u2 = u.y;
-	}
+	// BSDF sampling (glass uses only u1, to choose between reflecting and refracting).
+	setDimension(rng, bounceDimension(path.depth, 4u));
+	const float2 u = nextFloat2(rng);
+	const float u1 = u.x;
+	const float u2 = u.y;
 	float3 f;
 	float pdf;
 	bool isDelta;
@@ -278,9 +278,9 @@ public float3 renderPixel(SceneView scene, LightsView lights, CameraData camera,
 // sees (its albedo) and which way that surface faces, both free of noise. Averaged over the first
 // `samples` samples of the pixel, through the same points of the pixel as those samples, so that
 // edges in them line up with edges in the image. Black and zero where the camera sees nothing.
-// Mirrors are followed to the first surface that is not one, whose albedo counts, tinted by the
-// mirrors' colours (as OIDN's manual recommends, so that reflections keep their detail); a light's
-// albedo is 1.
+// Mirror-smooth metals (isMirrorLike) are followed to the first surface that is not one, whose
+// albedo counts, tinted by their colours (as OIDN's manual recommends, so that reflections keep
+// their detail); a light's albedo is 1.
 static const uint kFeatureMirrorBounces = 8u;
 
 public struct PixelFeatures
@@ -325,7 +325,7 @@ public PixelFeatures pixelFeatures(SceneView scene, LightsView lights, CameraDat
 			// A reflection about a smooth normal can point into the surface; stop at the mirror
 			// then, as a path would end there.
 			const float3 reflected = reflect(direction, hit.shadingNormal);
-			if (material.type != kMirror || bounce + 1u == kFeatureMirrorBounces ||
+			if (!isMirrorLike(material) || bounce + 1u == kFeatureMirrorBounces ||
 				!(dot(reflected, hit.normal) > 0.0f))
 			{
 				features.albedo += tint * (isBlack(hit.emission) ? material.color : float3(1.0f));

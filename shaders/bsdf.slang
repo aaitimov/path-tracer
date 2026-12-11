@@ -5,31 +5,27 @@
 module bsdf;
 
 // Must match Material::Type in src/material.h (checked in src/shaders.cpp).
-public static const uint kDiffuse = 0u;
-public static const uint kMirror = 1u;
-public static const uint kGlossy = 2u;
-public static const uint kPlastic = 3u;
-public static const uint kGlass = 4u;
-public static const uint kThinGlass = 5u; // a window pane: see Material::thinGlass
-public static const uint kStandard = 6u;  // glTF's metallic-roughness: see Material::standard
+public static const uint kStandard = 0u;  // glTF's metallic-roughness: see Material::standard
+public static const uint kGlass = 1u;
+public static const uint kThinGlass = 2u; // a window pane: see Material::thinGlass
 
 // A material, as the scene's materials array holds it (Material in src/material.h has the same
 // layout). The BSDF functions take it whole, so a new field needs no new parameters.
 __extern_cpp public struct MaterialData
 {
     public float3 color;
-    public uint type;       // kDiffuse, ...
+    public uint type;       // kStandard, kGlass or kThinGlass
     public float3 emission; // black unless the material emits
-    public float roughness; // glossy, plastic and standard
+    public float roughness; // standard
     public float ior;       // glass and thin glass
     public uint texture;    // multiplies color (kNoTexture for none); never on glass
-    public float metallic;  // standard: 0 is plastic, 1 glossy, and between them a blend
+    public float metallic;  // standard: 0 is a coated dielectric, 1 a metal, between them a blend
     public uint metallicRoughness; // standard: a texture whose blue and green multiply metallic
                                    // and roughness (kNoTexture for none)
     public uint normalMap;   // tilts the shading normal (kNoTexture for none): see normalMapped
     public float normalScale; // how far: scales the map's tilt (glTF's normalTexture.scale)
     public uint emissiveMap;  // multiplies emission (kNoTexture for none): sRGB colour
-    public uint pad;
+    public float specular;    // standard: scales the dielectric's coat (KHR_materials_specular)
 }
 
 public static const float kPi = 3.14159265358979323846f;
@@ -61,32 +57,24 @@ public float3 toWorld(float3 s, float3 normal)
     return xAxis * s.x + normal * s.y + zAxis * s.z;
 }
 
-// ---- Diffuse (Lambertian)
-
-float3 evalDiffuse(float3 color, float3 wi, float3 normal)
-{
-    return dot(wi, normal) > 0.0f ? color / kPi : float3(0.0f);
-}
-
-float pdfDiffuse(float3 wi, float3 normal)
-{
-    return max(dot(wi, normal), 0.0f) / kPi;
-}
+// ---- Diffuse (Lambertian): the dielectric's base
 
 float3 sampleDiffuseDirection(float3 normal, float u1, float u2)
 {
     return normalize(toWorld(cosineWeightedHemisphere(u1, u2), normal));
 }
 
-// ---- Glossy: a microfacet BRDF with the GGX distribution (Walter et al. 2007), a metal whose
+// ---- GGX: a microfacet BRDF with the GGX distribution (Walter et al. 2007), the metal, whose
 // reflectance at normal incidence is the colour. See docs/techniques.md. The lobe takes its
-// reflectance f0 and its width alpha directly, so that plastic can use it with a white coat.
+// reflectance f0 and its width alpha directly, so that the dielectric can use it as a white coat.
 
 // The roughness a user gives (perceptual, 0 to 1) is squared to get the width alpha of the
 // distribution; a floor keeps a nearly-mirror surface from producing enormous pdfs.
+static const float kMinGgxAlpha = 1e-3f;
+
 float ggxAlpha(float roughness)
 {
-    return max(roughness * roughness, 1e-3f);
+    return max(roughness * roughness, kMinGgxAlpha);
 }
 
 // D: the share of the surface's microfacets that face the direction h (cosH is its cosine with the
@@ -149,7 +137,7 @@ float3 schlickFresnel(float3 f0, float cosTheta)
     return f0 + (float3(1.0f) - f0) * m5;
 }
 
-float3 evalGlossy(float3 f0, float alpha, float3 wi, float3 wo, float3 normal)
+float3 evalGgx(float3 f0, float alpha, float3 wi, float3 wo, float3 normal)
 {
     const float cosI = dot(wi, normal);
     const float cosO = dot(wo, normal);
@@ -161,11 +149,11 @@ float3 evalGlossy(float3 f0, float alpha, float3 wi, float3 wo, float3 normal)
     return schlickFresnel(f0, dot(wo, h)) * (d * g / (4.0f * cosI * cosO));
 }
 
-// The density with which sampleGlossyDirection picks wi. It picks a half vector h among the
+// The density with which sampleGgxDirection picks wi. It picks a half vector h among the
 // microfacet normals that are visible from wo (density G1(wo) * max(0, wo . h) * D(h) / cos(wo),
 // Heitz 2018) and reflects wo about it; the change of variables from h to wi divides by
 // 4 * (wo . h), which leaves G1(wo) * D(h) / (4 * cos(wo)).
-float pdfGlossy(float alpha, float3 wi, float3 wo, float3 normal)
+float pdfGgx(float alpha, float3 wi, float3 wo, float3 normal)
 {
     const float cosO = dot(wo, normal);
     if (!(dot(wi, normal) > 0.0f && cosO > 0.0f))
@@ -178,7 +166,7 @@ float pdfGlossy(float alpha, float3 wi, float3 wo, float3 normal)
 // Normals", JCGT 2018). Compared with sampling all normals by D * cos it never wastes samples on
 // facets the viewer cannot see, and the weight f * cos / pdf comes out as F * G1(wi), which is at
 // most 1 (no fireflies at grazing angles).
-float3 sampleGlossyDirection(float alpha, float3 wo, float3 normal, float u1, float u2)
+float3 sampleGgxDirection(float alpha, float3 wo, float3 normal, float u1, float u2)
 {
     // A frame (t, b, normal) around the normal (Duff et al. 2017).
     const float sign0 = normal.z >= 0.0f ? 1.0f : -1.0f;
@@ -208,104 +196,112 @@ float3 sampleGlossyDirection(float alpha, float3 wo, float3 normal, float u1, fl
     return normalize(2.0f * dot(wo, h) * h - wo);
 }
 
-// ---- Plastic: a diffuse base under a clear glossy coat. Not a simulation of the light bending in
-// the coat: the BRDF is a sum of a white glossy lobe and a coloured diffuse lobe, and Fresnel
-// shares the energy between them. See docs/techniques.md.
+// ---- The dielectric: a diffuse base under a clear coat (plastic, paint, wood, stone). Not a
+// simulation of the light bending in the coat: the BRDF is a sum of a white GGX lobe and a
+// coloured diffuse lobe, and Fresnel shares the energy between them. See docs/techniques.md.
+// `specular` (glTF's KHR_materials_specular factor, in [0, 1]) scales the coat's Fresnel term; at 0
+// there is no coat, and the surface is purely diffuse (Lambertian).
 
 // Reflectance at normal incidence of a dielectric with an index of refraction of 1.5, which is
-// typical for plastic: ((1.5 - 1) / (1.5 + 1))^2.
-static const float kPlasticF0 = 0.04f;
+// typical: ((1.5 - 1) / (1.5 + 1))^2.
+static const float kDielectricF0 = 0.04f;
 
 // The share of light the coat reflects when it arrives at an angle with cosine `cosTheta`.
-float coatFresnel(float cosTheta)
+float coatFresnel(float cosTheta, float specular)
 {
-    return schlickFresnel(float3(kPlasticF0), cosTheta).x;
+    return specular * schlickFresnel(float3(kDielectricF0), cosTheta).x;
 }
 
-// The probability of sampling the glossy lobe rather than the diffuse one. It follows the Fresnel
-// share, but is kept away from 0 and 1 so that neither lobe is rarely sampled (which would make
-// the weight of its samples large).
-float plasticGlossyChoice(float cosO)
+// The probability of sampling the coat rather than the base. It follows the Fresnel share, but is
+// kept away from 0 and 1 so that neither lobe is rarely sampled (which would make the weight of
+// its samples large); scaled by `specular`, so that without a coat it is 0.
+float coatChoice(float cosO, float specular)
 {
-    return clamp(coatFresnel(cosO), 0.25f, 0.75f);
+    return specular * clamp(schlickFresnel(float3(kDielectricF0), cosO).x, 0.25f, 0.75f);
 }
 
-float3 evalPlastic(float3 color, float roughness, float3 wi, float3 wo, float3 normal)
+float3 evalDielectric(float3 color, float roughness, float specular, float3 wi, float3 wo,
+                      float3 normal)
 {
     const float cosI = dot(wi, normal);
     const float cosO = dot(wo, normal);
     if (!(cosI > 0.0f && cosO > 0.0f))
         return float3(0.0f);
-    const float3 coat = evalGlossy(float3(kPlasticF0), ggxAlpha(roughness), wi, wo, normal);
+    if (!(specular > 0.0f))
+        return color / kPi; // no coat: Lambertian
     // The diffuse lobe gets what the coat does not reflect, on the way in and on the way out. The
     // product is symmetric in wi and wo, so the BRDF stays reciprocal, and it never exceeds the
     // colour divided by pi.
-    const float3 base = color / kPi * ((1.0f - coatFresnel(cosO)) * (1.0f - coatFresnel(cosI)));
-    return coat + base;
+    const float through =
+        (1.0f - coatFresnel(cosO, specular)) * (1.0f - coatFresnel(cosI, specular));
+    const float3 base = color / kPi * through;
+    return specular * evalGgx(float3(kDielectricF0), ggxAlpha(roughness), wi, wo, normal) + base;
 }
 
-float pdfPlastic(float roughness, float3 wi, float3 wo, float3 normal)
+float pdfDielectric(float roughness, float specular, float3 wi, float3 wo, float3 normal)
 {
     const float cosI = dot(wi, normal);
     const float cosO = dot(wo, normal);
     if (!(cosI > 0.0f && cosO > 0.0f))
         return 0.0f;
-    const float choice = plasticGlossyChoice(cosO);
-    return choice * pdfGlossy(ggxAlpha(roughness), wi, wo, normal) + (1.0f - choice) * cosI / kPi;
+    if (!(specular > 0.0f))
+        return cosI / kPi; // no coat: only the diffuse lobe
+    const float choice = coatChoice(cosO, specular);
+    return choice * pdfGgx(ggxAlpha(roughness), wi, wo, normal) + (1.0f - choice) * cosI / kPi;
 }
 
 // Picks a lobe at random and samples a direction from it. The caller (sampleBsdf) evaluates the
 // BRDF and the pdf of the sum of both lobes there (evalBsdf, pdfBsdf), so the estimate stays
 // unbiased whichever lobe was picked.
-float3 samplePlasticDirection(float roughness, float3 wo, float3 normal, float u1, float u2)
+float3 sampleDielectricDirection(float roughness, float specular, float3 wo, float3 normal,
+                                 float u1, float u2)
 {
-    const float choice = plasticGlossyChoice(dot(wo, normal));
+    const float choice = coatChoice(dot(wo, normal), specular);
     if (u1 < choice)
-        return sampleGlossyDirection(ggxAlpha(roughness), wo, normal, u1 / choice, u2);
+        return sampleGgxDirection(ggxAlpha(roughness), wo, normal, u1 / choice, u2);
     return sampleDiffuseDirection(normal, (u1 - choice) / (1.0f - choice), u2);
 }
 
 // ---- The interface, by material type
 
+// A metal so smooth that it reflects like a mirror: metallic 1, and a roughness whose lobe is the
+// narrowest there is (ggxAlpha's floor, reached at roughness 0.0316 and below). The path tracer
+// samples only point lights and suns at it, and the denoiser's features look through it
+// (stepPath and pixelFeatures in path.slang).
+public bool isMirrorLike(MaterialData material)
+{
+    return material.type == kStandard && material.metallic >= 1.0f &&
+           material.roughness * material.roughness <= kMinGgxAlpha;
+}
+
+// The standard material: a blend of the metal and the coated dielectric by `metallic`, as glTF's
+// model defines it. A lobe with no weight is not evaluated (a matt wall pays for no coat or metal).
 public float3 evalBsdf(MaterialData material, float3 wi, float3 wo, float3 normal)
 {
-    const uint type = material.type;
-    const float3 color = material.color;
-    const float roughness = material.roughness;
-    if (type == kDiffuse)
-        return evalDiffuse(color, wi, normal);
-    if (type == kGlossy)
-        return evalGlossy(color, ggxAlpha(roughness), wi, wo, normal);
-    if (type == kPlastic)
-        return evalPlastic(color, roughness, wi, wo, normal);
-    if (type == kStandard)
-    {
-        // A blend of the metal and the coated dielectric, as glTF's model defines it.
-        const float m = material.metallic;
-        return (1.0f - m) * evalPlastic(color, roughness, wi, wo, normal) +
-               m * evalGlossy(color, ggxAlpha(roughness), wi, wo, normal);
-    }
-    return float3(0.0f); // a mirror: a delta lobe
+    if (material.type != kStandard)
+        return float3(0.0f); // glass: delta lobes only
+    const float m = material.metallic;
+    float3 result = float3(0.0f);
+    if (m < 1.0f)
+        result = (1.0f - m) * evalDielectric(material.color, material.roughness, material.specular,
+                                             wi, wo, normal);
+    if (m > 0.0f)
+        result += m * evalGgx(material.color, ggxAlpha(material.roughness), wi, wo, normal);
+    return result;
 }
 
 public float pdfBsdf(MaterialData material, float3 wi, float3 wo, float3 normal)
 {
-    const uint type = material.type;
-    const float roughness = material.roughness;
-    if (type == kDiffuse)
-        return pdfDiffuse(wi, normal);
-    if (type == kGlossy)
-        return pdfGlossy(ggxAlpha(roughness), wi, wo, normal);
-    if (type == kPlastic)
-        return pdfPlastic(roughness, wi, wo, normal);
-    if (type == kStandard)
-    {
-        // The sampler picks the metal's lobe with probability `metallic`.
-        const float m = material.metallic;
-        return (1.0f - m) * pdfPlastic(roughness, wi, wo, normal) +
-               m * pdfGlossy(ggxAlpha(roughness), wi, wo, normal);
-    }
-    return 0.0f;
+    if (material.type != kStandard)
+        return 0.0f;
+    // The sampler picks the metal's lobe with probability `metallic`.
+    const float m = material.metallic;
+    float result = 0.0f;
+    if (m < 1.0f)
+        result = (1.0f - m) * pdfDielectric(material.roughness, material.specular, wi, wo, normal);
+    if (m > 0.0f)
+        result += m * pdfGgx(ggxAlpha(material.roughness), wi, wo, normal);
+    return result;
 }
 
 public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool frontFace, float u1,
@@ -317,24 +313,6 @@ public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool fro
     const float roughness = material.roughness;
     const float ior = material.ior;
     isDelta = false;
-    if (type == kMirror)
-    {
-        // The BSDF of a delta lobe is colour / |cos| so that f * |cos| / pdf is the colour; the
-        // cosine is clamped so a grazing hit cannot give an infinite value (its |cos| factor then
-        // drives the weight to zero instead of NaN).
-        direction = normalize(reflect(-wo, normal));
-        f = color / max(abs(dot(direction, normal)), 1e-6f);
-        pdf = 1.0f;
-        isDelta = true;
-        return;
-    }
-    if (type == kDiffuse)
-    {
-        direction = sampleDiffuseDirection(normal, u1, u2);
-        f = color / kPi;
-        pdf = abs(dot(direction, normal)) / kPi;
-        return;
-    }
     if (type == kGlass)
     {
         // Into the glass from outside, or out of it; the normal faces the side `wo` is on.
@@ -348,7 +326,8 @@ public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool fro
         const bool reflects = u1 < reflectance || dot(refracted, refracted) < 0.5f;
         direction = reflects ? normalize(reflect(-wo, normal)) : normalize(refracted);
         // The weights are the reflectance and 1 - reflectance, the same as the probabilities, so
-        // every sample carries the colour: f * |cos| / pdf = colour, as for the mirror.
+        // every sample carries the colour: f * |cos| / pdf = colour. (A delta lobe's BSDF is
+        // colour / |cos|; the cosine is clamped so a grazing hit cannot give an infinite value.)
         f = color / max(abs(dot(direction, normal)), 1e-6f);
         pdf = 1.0f;
         isDelta = true;
@@ -365,22 +344,29 @@ public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool fro
         return;
     }
 
-    if (type == kStandard)
+    // The standard material. A matt one (no metal, no coat) is Lambertian: its sample, BSDF and
+    // pdf directly, as they are cheap (pdfBsdf and evalBsdf below give the same).
+    const float m = material.metallic;
+    if (!(m > 0.0f) && !(material.specular > 0.0f))
     {
-        // The metal's lobe with probability `metallic`, otherwise the dielectric's (u1 rescaled
-        // to [0, 1) for the one chosen); pdfBsdf below is the density of the two together.
-        const float m = material.metallic;
-        direction = u1 < m ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal,
-                                                   min(u1 / m, kBelowOne), u2)
-                           : samplePlasticDirection(roughness, wo, normal,
-                                                    min((u1 - m) / (1.0f - m), kBelowOne), u2);
+        direction = sampleDiffuseDirection(normal, u1, u2);
+        const float cosI = dot(direction, normal);
+        if (!(cosI > 0.0f && dot(wo, normal) > 0.0f))
+        {
+            f = float3(0.0f);
+            pdf = 1.0f;
+            return;
+        }
+        f = color / kPi;
+        pdf = cosI / kPi;
+        return;
     }
-    else
-    {
-        direction = type == kGlossy
-                        ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal, u1, u2)
-                        : samplePlasticDirection(roughness, wo, normal, u1, u2);
-    }
+    // Otherwise the metal's lobe with probability `metallic`, else the dielectric's (u1 rescaled
+    // to [0, 1) for the one chosen); pdfBsdf below is the density of the two together.
+    direction = u1 < m ? sampleGgxDirection(ggxAlpha(roughness), wo, normal,
+                                            min(u1 / m, kBelowOne), u2)
+                       : sampleDielectricDirection(roughness, material.specular, wo, normal,
+                                                   min((u1 - m) / (1.0f - m), kBelowOne), u2);
     pdf = pdfBsdf(material, direction, wo, normal);
     if (!(pdf > 0.0f))
     {
