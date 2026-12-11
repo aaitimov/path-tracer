@@ -35,6 +35,21 @@ Material Material::plastic(const Color &albedo, float roughness)
 	return Material(Type::Plastic, albedo, roughness, 1.f);
 }
 
+Material Material::standard(const Color &baseColor, float metallic, float roughness)
+{
+	if (!(metallic >= 0.f && metallic <= 1.f))
+	{
+		throw std::invalid_argument("Metallic must be in [0, 1]");
+	}
+	if (!(roughness >= 0.f && roughness <= 1.f))
+	{
+		throw std::invalid_argument("Roughness must be in [0, 1]");
+	}
+	Material material(Type::Standard, baseColor, roughness, 1.f);
+	material.m_metallic = metallic;
+	return material;
+}
+
 Material Material::glass(const Color &color, float ior)
 {
 	if (!(ior >= 1.f && ior <= 4.f))
@@ -72,6 +87,27 @@ Material Material::textured(TextureId texture) const
 TextureId Material::texture() const
 {
 	return m_texture;
+}
+
+Material Material::withMetallicRoughness(TextureId texture) const
+{
+	if (m_type != Type::Standard)
+	{
+		throw std::invalid_argument("Only a standard material has a metallic-roughness texture");
+	}
+	Material material = *this;
+	material.m_metallicRoughness = texture;
+	return material;
+}
+
+TextureId Material::metallicRoughness() const
+{
+	return m_metallicRoughness;
+}
+
+float Material::metallic() const
+{
+	return m_metallic;
 }
 
 const Color &Material::emission() const

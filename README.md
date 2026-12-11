@@ -119,7 +119,7 @@ The same room at three times of day: noon (`sunlit-room.json`), morning (`sunlit
 ## Current state
 
 - Triangle meshes and analytic spheres, in one bounding volume hierarchy over the whole scene (built with the surface area heuristic)
-- Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness), plastic (diffuse base under a glossy coat), glass (refraction with exact Fresnel; `scenes/cornell-glass.json`) and thin glass (a window pane that shadow rays pass through) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
+- Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness), plastic (diffuse base under a glossy coat), glTF's metallic-roughness material (a blend of the two, with metalness and roughness from a texture), glass (refraction with exact Fresnel; `scenes/cornell-glass.json`) and thin glass (a window pane that shadow rays pass through) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
 - Next-event estimation combined with BSDF sampling by multiple importance sampling (power heuristic)
 - Image textures for a material's colour (PNG, JPEG and others), placed by the mesh's texture coordinates; smooth shading with vertex normals
 - glTF 2.0 import (`.gltf`, `.glb`): meshes, materials mapped onto the ones above, base colour textures, cameras and lights

@@ -65,9 +65,6 @@ struct Data
 	}
 };
 
-// Roughness for plastic, which needs some (a perfectly smooth coat would be a delta lobe).
-constexpr float kMinPlasticRoughness = 0.01f;
-
 class Loader
 {
 	const std::string m_source;
@@ -372,23 +369,6 @@ private:
 		return id;
 	}
 
-	/* The mean of a metallic-roughness texture's green (roughness) and blue (metalness) channels,
-	 * in [0, 1]: they are plain numbers, not sRGB. Until those textures are read per point, a
-	 * material takes their average. */
-	glm::vec2 meanRoughnessMetallic(const cgltf_image &image)
-	{
-		const Texture texture = imageOf(image);
-		double green = 0.0;
-		double blue = 0.0;
-		for (const std::uint32_t texel : texture.texels())
-		{
-			green += static_cast<double>((texel >> 8u) & 0xffu);
-			blue += static_cast<double>((texel >> 16u) & 0xffu);
-		}
-		const auto count = static_cast<double>(texture.texels().size()) * 255.0;
-		return {static_cast<float>(green / count), static_cast<float>(blue / count)};
-	}
-
 	Texture decodeDataUri(const std::string &uri, const std::string &name)
 	{
 		const std::size_t comma = uri.find(',');
@@ -428,13 +408,14 @@ private:
 		if (gltf == nullptr)
 		{
 			// The glTF default: white, metallic 1, roughness 1.
-			return Material::glossy(Color(1.f, 1.f, 1.f), 1.f);
+			return Material::standard(Color(1.f, 1.f, 1.f), 1.f, 1.f);
 		}
 		const cgltf_material &m = *gltf;
 		Color base(1.f, 1.f, 1.f);
 		float metallic = 1.f;
 		float roughness = 1.f;
 		const cgltf_image *baseImage = nullptr;
+		const cgltf_image *valuesImage = nullptr; // metallic (blue) and roughness (green)
 		if (m.has_pbr_metallic_roughness != 0)
 		{
 			const cgltf_pbr_metallic_roughness &pbr = m.pbr_metallic_roughness;
@@ -446,14 +427,9 @@ private:
 			{
 				baseImage = pbr.base_color_texture.texture->image;
 			}
-			const cgltf_texture *values = pbr.metallic_roughness_texture.texture;
-			if (values != nullptr && values->image != nullptr)
+			if (pbr.metallic_roughness_texture.texture != nullptr)
 			{
-				// The factors multiply the texture's values; most models set them to 1 and keep
-				// the real values in the texture.
-				const glm::vec2 mean = meanRoughnessMetallic(*values->image);
-				roughness *= mean.x;
-				metallic *= mean.y;
+				valuesImage = pbr.metallic_roughness_texture.texture->image;
 			}
 		}
 		else if (m.has_pbr_specular_glossiness != 0)
@@ -470,6 +446,7 @@ private:
 			}
 		}
 		roughness = std::clamp(roughness, 0.f, 1.f);
+		metallic = std::clamp(metallic, 0.f, 1.f);
 
 		Material material = Material::diffuse(base);
 		bool textured = true;
@@ -481,17 +458,18 @@ private:
 			material = solid ? Material::glass(base, ior) : Material::thinGlass(base, ior);
 			textured = false;
 		}
-		else if (metallic >= 0.5f)
-		{
-			material = roughness > 0.f ? Material::glossy(base, roughness) : Material::mirror(base);
-		}
-		else if (m.has_specular != 0 && m.specular.specular_factor <= 0.f)
+		else if (m.has_specular != 0 && m.specular.specular_factor <= 0.f && metallic == 0.f &&
+				 valuesImage == nullptr)
 		{
 			material = Material::diffuse(base); // a dielectric without its specular reflection
 		}
 		else
 		{
-			material = Material::plastic(base, std::max(roughness, kMinPlasticRoughness));
+			material = Material::standard(base, metallic, roughness);
+			if (valuesImage != nullptr)
+			{
+				material = material.withMetallicRoughness(textureOf(*valuesImage));
+			}
 		}
 		if (textured && baseImage != nullptr)
 		{

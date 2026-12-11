@@ -638,3 +638,110 @@ TEST_CASE("glass: the IOR must be in [1, 4]")
 	CHECK_THROWS_AS(Material::thinGlass(Color(1.f, 1.f, 1.f), 4.5f), std::invalid_argument);
 	CHECK(Material::glass(Color(1.f, 1.f, 1.f), 1.33f).ior() == 1.33f);
 }
+
+TEST_CASE("standard: metallic and roughness must be in [0, 1]")
+{
+	const Color white(1.f, 1.f, 1.f);
+	CHECK_NOTHROW(Material::standard(white, 0.f, 0.f));
+	CHECK_NOTHROW(Material::standard(white, 1.f, 1.f));
+	CHECK_THROWS_AS(Material::standard(white, -0.1f, 0.5f), std::invalid_argument);
+	CHECK_THROWS_AS(Material::standard(white, 1.1f, 0.5f), std::invalid_argument);
+	CHECK_THROWS_AS(Material::standard(white, 0.5f, 1.1f), std::invalid_argument);
+	CHECK_THROWS_AS(Material::standard(white, std::nanf(""), 0.5f), std::invalid_argument);
+	CHECK_THROWS_AS(Material::standard(white, 0.5f, std::nanf("")), std::invalid_argument);
+	const Material m = Material::standard(white, 0.25f, 0.5f);
+	CHECK(m.type() == Material::Type::Standard);
+	CHECK(m.metallic() == 0.25f);
+	CHECK(m.roughness() == 0.5f);
+	CHECK_FALSE(isDelta(m));
+	CHECK_THROWS_AS(Material::plastic(white, 0.5f).withMetallicRoughness(0), std::invalid_argument);
+}
+
+TEST_CASE("standard: metallic 0 is plastic, metallic 1 is glossy, and between them a blend")
+{
+	const Vec3f normal(0.f, 1.f, 0.f);
+	const Color color(0.9f, 0.5f, 0.2f);
+	const float roughness = 0.4f;
+	const Material plastic = Material::plastic(color, roughness);
+	const Material glossy = Material::glossy(color, roughness);
+	std::mt19937 gen(9);
+	std::uniform_real_distribution<float> signedUnit(-1.f, 1.f);
+	for (int i = 0; i < 200; ++i)
+	{
+		const Vec3f wi =
+			normalize(Vec3f(signedUnit(gen), std::abs(signedUnit(gen)), signedUnit(gen)));
+		const Vec3f wo =
+			normalize(Vec3f(signedUnit(gen), std::abs(signedUnit(gen)), signedUnit(gen)));
+		const Color fp = evalBsdf(plastic, wi, wo, normal);
+		const Color fg = evalBsdf(glossy, wi, wo, normal);
+		const float pp = pdfBsdf(plastic, wi, wo, normal);
+		const float pg = pdfBsdf(glossy, wi, wo, normal);
+		for (const float m : {0.f, 0.3f, 1.f})
+		{
+			const Material standard = Material::standard(color, m, roughness);
+			const Color f = evalBsdf(standard, wi, wo, normal);
+			CHECK(f.r == doctest::Approx((1.f - m) * fp.r + m * fg.r).epsilon(1e-4));
+			CHECK(f.b == doctest::Approx((1.f - m) * fp.b + m * fg.b).epsilon(1e-4));
+			CHECK(pdfBsdf(standard, wi, wo, normal) ==
+				  doctest::Approx((1.f - m) * pp + m * pg).epsilon(1e-4));
+		}
+	}
+	// The samplers agree too, at the ends.
+	const Vec3f wo = normalize(Vec3f(0.3f, 1.f, 0.1f));
+	for (const float u1 : {0.1f, 0.6f, 0.95f})
+	{
+		const BsdfSample p =
+			sampleBsdf(Material::standard(color, 0.f, roughness), wo, normal, u1, 0.4f, true);
+		const BsdfSample q = sampleBsdf(plastic, wo, normal, u1, 0.4f, true);
+		CHECK(p.direction.x == doctest::Approx(q.direction.x));
+		CHECK(p.direction.z == doctest::Approx(q.direction.z));
+		const BsdfSample g =
+			sampleBsdf(Material::standard(color, 1.f, roughness), wo, normal, u1, 0.4f, true);
+		const BsdfSample h = sampleBsdf(glossy, wo, normal, u1, 0.4f, true);
+		CHECK(g.direction.x == doctest::Approx(h.direction.x));
+		CHECK(g.direction.z == doctest::Approx(h.direction.z));
+	}
+}
+
+TEST_CASE("standard: the pdf matches the sampler, and no more light leaves than arrives")
+{
+	const Vec3f normal(0.f, 1.f, 0.f);
+	for (float theta : {0.2f, 1.1f})
+	{
+		const Vec3f wo = normalize(Vec3f(std::sin(theta), std::cos(theta), 0.f));
+		for (float roughness : {0.f, 0.5f, 1.f})
+		{
+			const Material material = Material::standard(Color(1.f, 1.f, 1.f), 0.5f, roughness);
+			std::mt19937 gen(13);
+			std::uniform_real_distribution<float> unit(0.f, 1.f);
+			const int n = 200000;
+			int valid = 0;
+			double integral = 0.0;
+			double albedo = 0.0;
+			for (int i = 0; i < n; ++i)
+			{
+				const BsdfSample s = sampleBsdf(material, wo, normal, unit(gen), unit(gen), true);
+				REQUIRE(std::isfinite(s.pdf));
+				REQUIRE(std::isfinite(s.f.g));
+				valid += !s.f.isBlack();
+				albedo += s.f.g * absDot(normal, s.direction) / s.pdf;
+				const float cosT = unit(gen);
+				const float sinT = std::sqrt(1.f - cosT * cosT);
+				const float phi = unit(gen) * 6.2831853f;
+				integral += pdfBsdf(
+					material, Vec3f(sinT * std::cos(phi), cosT, sinT * std::sin(phi)), wo, normal);
+			}
+			integral *= 6.2831853 / n;
+			albedo /= n;
+			CAPTURE(theta);
+			CAPTURE(roughness);
+			CHECK(albedo <= 1.001);
+			CHECK(albedo > 0.4);
+			if (roughness >= 0.5f)
+			{
+				// Sharp lobes are too narrow for uniform sampling to integrate their pdf.
+				CHECK(static_cast<double>(valid) / n == doctest::Approx(integral).epsilon(0.02));
+			}
+		}
+	}
+}

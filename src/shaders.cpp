@@ -23,6 +23,7 @@ static_assert(static_cast<int>(Material::Type::Glossy) == 2);
 static_assert(static_cast<int>(Material::Type::Plastic) == 3);
 static_assert(static_cast<int>(Material::Type::Glass) == 4);
 static_assert(static_cast<int>(Material::Type::ThinGlass) == 5);
+static_assert(static_cast<int>(Material::Type::Standard) == 6);
 
 Float3 toSlang(const Vec3f &v)
 {
@@ -166,7 +167,9 @@ struct ShaderLayout
 	static_assert(offsetof(Sphere, m_center) == 0 && offsetof(Sphere, m_radius) == 12);
 	static_assert(offsetof(Sphere, m_material) == 16);
 
-	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 40);
+	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 48);
+	static_assert(offsetof(Material, m_metallic) == 40 &&
+				  offsetof(Material, m_metallicRoughness) == 44);
 	static_assert(offsetof(Material, m_color) == 0 && offsetof(Material, m_type) == 12);
 	static_assert(offsetof(Material, m_emission) == 16 && offsetof(Material, m_roughness) == 28);
 	static_assert(offsetof(Material, m_ior) == 32 && offsetof(Material, m_texture) == 36);
@@ -308,6 +311,23 @@ Color textureColorInScene(const SceneArrays &scene, TextureId texture, const Tex
 	at.y = uv.y;
 	const Float3 c = slangTextureColor(&view, texture, at);
 	return {c.x, c.y, c.z};
+}
+
+Material materialAtInScene(const SceneArrays &scene, MaterialId material, const TexCoord &uv)
+{
+	if (material >= scene.materials.size())
+	{
+		throw std::invalid_argument("No such material");
+	}
+	SceneView view = viewOf(scene);
+	Vector<float, 2> at;
+	at.x = uv.x;
+	at.y = uv.y;
+	const MaterialData data = slangMaterialAt(&view, material, at);
+	Material result = scene.materials[material];
+	static_assert(std::is_trivially_copyable_v<Material>);
+	std::memcpy(static_cast<void *>(&result), &data, sizeof(Material));
+	return result;
 }
 
 bool occludedInScene(const SceneArrays &scene, const Ray &ray, float tMin, float tMax)

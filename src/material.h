@@ -11,7 +11,8 @@ using MaterialId = std::uint32_t;
  * A surface is of one type. Diffuse scatters light equally in all directions (matt paint, chalk).
  * Mirror reflects it in the one mirror direction. Glossy is a rough metal: a blurred reflection
  * (brushed metal, a polished but not perfect surface). Plastic is a diffuse base under a glossy
- * coat (a billiard ball, a toy). */
+ * coat (a billiard ball, a toy). Standard is glTF's metallic-roughness material, which covers
+ * both and anything between them, with its values possibly varying across the surface. */
 class Material
 {
 public:
@@ -23,7 +24,8 @@ public:
 		Glossy,
 		Plastic,
 		Glass,
-		ThinGlass
+		ThinGlass,
+		Standard
 	};
 
 private:
@@ -35,6 +37,8 @@ private:
 	float m_roughness;
 	float m_ior;
 	TextureId m_texture = kNoTexture;
+	float m_metallic = 0.f;
+	TextureId m_metallicRoughness = kNoTexture;
 
 	Material(Type type, const Color &color, float roughness, float ior);
 
@@ -59,6 +63,12 @@ public:
 	 * refraction of 1.5). The coat's highlight is white, not tinted by `albedo`. `roughness` is of
 	 * the coat, in (0, 1], as for glossy(). Throws std::invalid_argument otherwise. */
 	static Material plastic(const Color &albedo, float roughness);
+
+	/* glTF's metallic-roughness material: a blend, by `metallic` in [0, 1], of glossy (a metal
+	 * whose reflection is tinted by `baseColor`) and plastic (a diffuse base of `baseColor` under a
+	 * clear coat), both of this `roughness` in [0, 1]. Throws std::invalid_argument outside those
+	 * ranges. */
+	static Material standard(const Color &baseColor, float metallic, float roughness);
 
 	/* Smooth glass, or any clear dielectric: at each surface the light either reflects or refracts,
 	 * with the Fresnel reflectance of index of refraction `ior` in [1, 4] (1.5 for glass, 1.33 for
@@ -85,6 +95,17 @@ public:
 
 	/* kNoTexture for a material without one. */
 	TextureId texture() const;
+
+	/* The same standard material, with its metallic and roughness multiplied by a texture's, as
+	 * glTF's metallicRoughnessTexture: blue is metalness and green roughness, read as plain
+	 * numbers (not sRGB). Throws std::invalid_argument for another type. */
+	Material withMetallicRoughness(TextureId texture) const;
+
+	/* kNoTexture for a material without one. */
+	TextureId metallicRoughness() const;
+
+	/* 0 for a type other than standard. */
+	float metallic() const;
 
 	/* Black for a material that does not emit. */
 	const Color &emission() const;
