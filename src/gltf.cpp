@@ -399,7 +399,7 @@ private:
 	 * nearest of this renderer's types. */
 	/* The texture coordinate set a material's textures use. A triangle holds one set, so it is
 	 * the first textured slot's: the base colour (or specular-glossiness diffuse) texture's, else
-	 * the metallic-roughness texture's; set 0 without textures. */
+	 * the metallic-roughness texture's, else the normal texture's; set 0 without textures. */
 	static cgltf_int uvSetOf(const cgltf_material *m)
 	{
 		if (m == nullptr)

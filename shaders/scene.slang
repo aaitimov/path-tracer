@@ -404,7 +404,8 @@ public SurfaceHit shadeTriangleHit(SurfaceHit hit, TriangleData triangle,
 
 /* `hit` (from shadeTriangleHit) with its shading normal tilted by a normal map, glTF's kind: in
  * tangent space, red along +u, green along +v (up the image), blue along the normal on the side
- * the winding faces, each channel mapped from [0, 1] to [-1, 1]; `scale` multiplies red and green.
+ * the vertex normals are on (glTF's convention, whichever way the triangle is wound), each channel
+ * mapped from [0, 1] to [-1, 1]; `scale` multiplies red and green.
  * The tangent frame is the triangle's own, from how its texture coordinates run across it (a
  * file's per-vertex tangents are not used), made perpendicular to the shading normal. A triangle
  * whose texture coordinates do not span an area, or a tilt the ray would arrive from behind of,
@@ -417,17 +418,23 @@ public SurfaceHit normalMapped(SceneView scene, SurfaceHit hit, uint normalMap, 
 	const float2 d1 = shading.uvB - uvA;
 	const float2 d2 = shading.uvC - uvA;
 	const float det = d1.x * d2.y - d2.x * d1.y;
-	if (!(abs(det) > 1e-12f))
+	// Relative to the edges' lengths, so that tiny texture coordinates (a dense mesh in a large
+	// atlas) still count; only a mapping that squashes the triangle to a line does not.
+	if (!(abs(det) > 1e-6f * length(d1) * length(d2)))
 	{
 		return hit;
 	}
 	// The directions in space along which u and v grow.
 	const float3 alongU = (triangle.e1 * d2.y - triangle.e2 * d1.y) / det;
 	const float3 alongV = (triangle.e2 * d1.x - triangle.e1 * d2.x) / det;
-	// The shading normal on the side the winding faces, where the map's blue points.
-	const float3 n = hit.frontFace ? hit.shadingNormal : -hit.shadingNormal;
+	// The shading normal on the side of the file's vertex normals, where the map's blue points:
+	// the winding side, unless the file's normals point against the winding.
+	const bool fileNormalsWithWinding =
+		dot(shading.normalA + shading.normalB + shading.normalC, triangle.normal) >= 0.0f;
+	const bool flip = hit.frontFace != fileNormalsWithWinding;
+	const float3 n = flip ? -hit.shadingNormal : hit.shadingNormal;
 	const float3 tangent = alongU - n * dot(n, alongU);
-	if (!(dot(tangent, tangent) > 1e-20f))
+	if (!(dot(tangent, tangent) > 1e-12f * dot(alongU, alongU)))
 	{
 		return hit;
 	}
@@ -441,7 +448,7 @@ public SurfaceHit normalMapped(SceneView scene, SurfaceHit hit, uint normalMap, 
 	{
 		return hit;
 	}
-	const float3 facing = normalize(hit.frontFace ? tilted : -tilted);
+	const float3 facing = normalize(flip ? -tilted : tilted);
 	if (dot(facing, direction) < 0.0f && dot(facing, hit.normal) > 0.0f)
 	{
 		hit.shadingNormal = facing;

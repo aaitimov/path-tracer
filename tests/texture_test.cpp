@@ -187,10 +187,12 @@ TEST_CASE("texture: each texture reads its own texels, and materials refer to ad
 
 namespace
 {
-// A unit square in the xy-plane, wound counter-clockwise seen from +z, with vertex normals +z and
-// texture coordinates from `uvAt` at its corners (x, y), its material `material`.
+// A unit square in the xy-plane with vertex normals +z, texture coordinates from `uvAt` at its
+// corners (x, y), and the material `normalMapped` with the normal map `map` at `scale`. Wound
+// counter-clockwise seen from +z, or clockwise (against its vertex normals) if `clockwise`.
 std::optional<Intersection> squareHit(const Material &normalMapped, const Texture &map,
-									  TexCoord (*uvAt)(float, float), const Ray &ray, float scale)
+									  TexCoord (*uvAt)(float, float), const Ray &ray, float scale,
+									  bool clockwise = false)
 {
 	Scene scene;
 	const TextureId texture = scene.addTexture(map);
@@ -202,8 +204,8 @@ std::optional<Intersection> squareHit(const Material &normalMapped, const Textur
 	for (int i = 0; i < 6; i += 3)
 	{
 		const auto &a = corners[i];
-		const auto &b = corners[i + 1];
-		const auto &c = corners[i + 2];
+		const auto &b = corners[clockwise ? i + 2 : i + 1];
+		const auto &c = corners[clockwise ? i + 1 : i + 2];
 		triangles.emplace_back(Point3f(a[0], a[1], 0.f), Point3f(b[0], b[1], 0.f),
 							   Point3f(c[0], c[1], 0.f), material);
 		const Normal3f up(0.f, 0.f, 1.f);
@@ -233,9 +235,9 @@ TexCoord mirrored(float x, float y)
 }
 
 Vec3f normalOf(const Material &material, std::uint32_t texel, TexCoord (*uvAt)(float, float),
-			   const Ray &ray, float scale = 1.f)
+			   const Ray &ray, float scale = 1.f, bool clockwise = false)
 {
-	const auto hit = squareHit(material, Texture(1, 1, {texel}), uvAt, ray, scale);
+	const auto hit = squareHit(material, Texture(1, 1, {texel}), uvAt, ray, scale, clockwise);
 	REQUIRE(hit);
 	return hit->shadingNormal;
 }
@@ -290,4 +292,25 @@ TEST_CASE("normal map: seen from behind the tilt mirrors, and the scale scales i
 	CHECK(grey.withNormalMap(texture).normalMap() == texture);
 	// A material may refer only to a texture the scene has.
 	CHECK_THROWS(scene.addMaterial(grey.withNormalMap(texture + 1)));
+}
+
+TEST_CASE("normal map: blue follows the vertex normals, however the triangles are wound")
+{
+	// Wound clockwise seen from +z, against its vertex normals (+z): from above, the bumps still
+	// tilt as for the counter-clockwise square, and from below as its underside.
+	const Material grey = Material::diffuse(Color(0.5f, 0.5f, 0.5f));
+	const std::uint32_t towardsU = 0x00c080c0u;
+	const Ray down(Point3f(0.3f, 0.6f, 1.f), Vec3f(0.f, 0.f, -1.f));
+	const Ray up(Point3f(0.3f, 0.6f, -1.f), Vec3f(0.f, 0.f, 1.f));
+	for (const Ray &ray : {down, up})
+	{
+		const Vec3f wound = normalOf(grey, towardsU, alongXY, ray, 1.f, false);
+		const Vec3f against = normalOf(grey, towardsU, alongXY, ray, 1.f, true);
+		CHECK(against.x == doctest::Approx(wound.x).epsilon(1e-4));
+		CHECK(against.z == doctest::Approx(wound.z).epsilon(1e-4));
+	}
+	// Tiny texture coordinates still count.
+	const Vec3f tiny = normalOf(
+		grey, towardsU, [](float x, float y) { return TexCoord(1e-6f * x, 1e-6f * y); }, down);
+	CHECK(tiny.x > 0.6f);
 }

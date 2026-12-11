@@ -111,7 +111,9 @@ public:
 
 	/* The same material with a normal map, as glTF's normalTexture: a tangent-space normal per
 	 * point that tilts the shading normal of a mesh with texture coordinates (normalMapped in
-	 * shaders/scene.slang); `scale` multiplies the tilt. Read as plain numbers, not sRGB. Throws
+	 * shaders/scene.slang); `scale` multiplies the tilt. Read as plain numbers, not sRGB. Only
+	 * meshes with shading data use it (Scene::addMesh): spheres and meshes without vertex normals
+	 * or texture coordinates have no tangent frame, and render without it. Throws
 	 * std::invalid_argument for a scale that is not finite. */
 	Material withNormalMap(TextureId texture, float scale = 1.f) const;
 
