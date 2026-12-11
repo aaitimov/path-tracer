@@ -282,6 +282,13 @@ TEST_CASE("bvh: something added after a query is found by the next one")
 	scene.addMesh(near);
 	CHECK(scene.intersect(ray)->material == 1);
 	CHECK_FALSE(scene.isPointVisible(Point3f(0, 0, 0), Point3f(0, 0, 7)));
+
+	// And again after the tree was rebuilt once.
+	std::vector<Triangle> nearer;
+	nearer.emplace_back(Point3f(-1, -1, 2), Point3f(1, -1, 2), Point3f(0, 1, 2), 0);
+	scene.addMesh(nearer);
+	CHECK(scene.intersect(ray)->t == doctest::Approx(2.f));
+	CHECK_FALSE(scene.isPointVisible(Point3f(0, 0, 0), Point3f(0, 0, 3)));
 }
 
 TEST_CASE("bvh: the first queries may come from many threads at once")
