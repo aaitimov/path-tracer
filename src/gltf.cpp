@@ -14,6 +14,7 @@
 #include <vector>
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include "gltf_extras.h"
 #include "light.h"
 #include "material.h"
 #include "objects.h"
@@ -74,6 +75,7 @@ class Loader
 	std::map<const cgltf_material *, MaterialId> m_materials;
 	std::map<const cgltf_image *, TextureId> m_textures;
 	bool m_haveCamera = false;
+	bool m_haveSky = false;
 	CameraSettings m_camera;
 	Point3f m_min{std::numeric_limits<float>::infinity()};
 	Point3f m_max{-std::numeric_limits<float>::infinity()};
@@ -103,6 +105,13 @@ public:
 		{
 			fail(m_source, "the scene has no triangles");
 		}
+		readSky(scene->extras.data);
+	}
+
+	/* Whether the scene's extras give a sky (readSky). */
+	bool haveSky() const
+	{
+		return m_haveSky;
 	}
 
 	CameraSettings camera() const
@@ -122,7 +131,7 @@ private:
 		}
 		if (node.camera != nullptr && !m_haveCamera)
 		{
-			setCamera(*node.camera, world);
+			setCamera(*node.camera, world, node.extras.data);
 		}
 		if (node.light != nullptr)
 		{
@@ -522,7 +531,35 @@ private:
 		return material;
 	}
 
-	void setCamera(const cgltf_camera &camera, const glm::mat4 &world)
+	/* This renderer's own extension of glTF, in the scene's extras: {"sky": {"horizon": [r, g, b],
+	 * "zenith": [r, g, b]}}, the gradient sky (Scene::setSky). Black is no sky. */
+	void readSky(const char *extras)
+	{
+		if (!extrasHas(extras, {"sky"}))
+		{
+			return;
+		}
+		const std::vector<double> horizon = extrasNumbers(extras, {"sky", "horizon"});
+		const std::vector<double> zenith = extrasNumbers(extras, {"sky", "zenith"});
+		const auto colorOf = [this](const std::vector<double> &rgb, const char *name) {
+			if (rgb.size() != 3 || !std::all_of(rgb.begin(), rgb.end(), [](double c) {
+					return std::isfinite(c) && c >= 0.0 && c <= 1e6;
+				}))
+			{
+				fail(m_source, std::string("the sky's ") + name +
+								   " must be three numbers in [0, 1e6] (extras.sky)");
+			}
+			return Color(static_cast<float>(rgb[0]), static_cast<float>(rgb[1]),
+						 static_cast<float>(rgb[2]));
+		};
+		m_scene.setSky({colorOf(horizon, "horizon"), colorOf(zenith, "zenith")});
+		m_haveSky = true;
+	}
+
+	/* The point the viewer orbits around can be in the camera node's extras, as
+	 * {"target": [x, y, z]} in world space: how far ahead of the camera it is counts, so that the
+	 * node's rotation alone sets the view; without it, or behind the camera, one unit ahead. */
+	void setCamera(const cgltf_camera &camera, const glm::mat4 &world, const char *extras)
 	{
 		if (camera.type != cgltf_camera_type_perspective)
 		{
@@ -539,6 +576,19 @@ private:
 		}
 		m_camera.position = position;
 		m_camera.target = position + glm::normalize(forward);
+		const std::vector<double> target = extrasNumbers(extras, {"target"});
+		if (target.size() == 3 &&
+			std::all_of(target.begin(), target.end(), [](double c) { return std::isfinite(c); }))
+		{
+			const Point3f t(static_cast<float>(target[0]), static_cast<float>(target[1]),
+							static_cast<float>(target[2]));
+			const Vec3f ahead = glm::normalize(forward);
+			const float distance = glm::dot(t - position, ahead);
+			if (distance > 0.f && std::isfinite(distance))
+			{
+				m_camera.target = position + ahead * distance;
+			}
+		}
 		m_camera.up = glm::normalize(up);
 		m_camera.fov = fov;
 		m_haveCamera = true;
@@ -649,7 +699,7 @@ LoadedScene loadGltfFile(const std::string &path)
 		throw std::runtime_error(message.rfind(path, 0) == 0 ? message : path + ": " + message);
 	}
 	loaded.camera = loader.camera();
-	if (!litByItself(*loaded.scene))
+	if (!loader.haveSky() && !litByItself(*loaded.scene))
 	{
 		// No light, nor a lamp-like material: a uniform white sky, as a studio would light a model.
 		loaded.scene->setSky({Color(1.f, 1.f, 1.f), Color(1.f, 1.f, 1.f)});
