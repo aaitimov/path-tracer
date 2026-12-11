@@ -44,9 +44,11 @@ Color toColor(const Float3 &v)
 
 using UInt4 = Vector<std::uint32_t, 4>;
 
-std::uint32_t typeOf(const Material &material)
+// A C++ object as the shader struct of the same layout (ShaderLayout). The generated functions
+// take non-const pointers but do not write.
+template <class Shader, class Cpp> Shader *asShader(const Cpp &item)
 {
-	return static_cast<std::uint32_t>(material.type());
+	return reinterpret_cast<Shader *>(const_cast<Cpp *>(&item));
 }
 } // namespace
 
@@ -63,21 +65,20 @@ BsdfSample sampleBsdf(const Material &material, const Vec3f &wo, const Normal3f 
 	Float3 f;
 	float pdf = 0.f;
 	bool delta = false;
-	slangSampleBsdf(typeOf(material), toSlang(material.color()), material.roughness(),
-					material.ior(), toSlang(wo), toSlang(normal), frontFace, u1, u2, &direction, &f,
-					&pdf, &delta);
+	slangSampleBsdf(asShader<MaterialData>(material), toSlang(wo), toSlang(normal), frontFace, u1,
+					u2, &direction, &f, &pdf, &delta);
 	return {toVector(direction), toColor(f), pdf, delta};
 }
 
 Color evalBsdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal)
 {
-	return toColor(slangEvalBsdf(typeOf(material), toSlang(material.color()), material.roughness(),
-								 toSlang(wi), toSlang(wo), toSlang(normal)));
+	return toColor(
+		slangEvalBsdf(asShader<MaterialData>(material), toSlang(wi), toSlang(wo), toSlang(normal)));
 }
 
 float pdfBsdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal)
 {
-	return slangPdfBsdf(typeOf(material), material.roughness(), toSlang(wi), toSlang(wo),
+	return slangPdfBsdf(asShader<MaterialData>(material), toSlang(wi), toSlang(wo),
 						toSlang(normal));
 }
 
@@ -123,7 +124,8 @@ unsigned Rng::nextIndex(unsigned count)
 	return value;
 }
 
-// The C++ types whose arrays the shaders read have the shaders' layouts (shaders/scene.slang): the
+// The C++ types whose arrays the shaders read have the shaders' layouts (shaders/scene.slang;
+// MaterialData in shaders/bsdf.slang): the
 // same size, and the members at the offsets the Slang declarations give them. The ray query tests
 // would fail on a mismatch too; these say where it is.
 struct ShaderLayout
@@ -194,11 +196,6 @@ template <class Shader, class Cpp> StructuredBuffer<Shader> bufferOf(const std::
 	return buffer;
 }
 
-template <class Shader, class Cpp> Shader *asShader(const Cpp &item)
-{
-	return reinterpret_cast<Shader *>(const_cast<Cpp *>(&item));
-}
-
 SceneView viewOf(const SceneArrays &scene)
 {
 	SceneView view;
@@ -234,7 +231,7 @@ std::optional<Intersection> toIntersection(const SurfaceHit &hit)
 	}
 	Intersection intersection(hit.t_0, hit.material_1, toVector(hit.normal_1));
 	intersection.frontFace = hit.frontFace_0;
-	intersection.emission = toColor(hit.emission_0);
+	intersection.emission = toColor(hit.emission_1);
 	return intersection;
 }
 } // namespace

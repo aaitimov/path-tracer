@@ -6,6 +6,7 @@
 // 12 bytes); in a constant buffer Metal would pad a float3 to 16. Slang numbers the buffers in the
 // order they are declared here, and src/metal_gpu.mm binds them in that order.
 
+import bsdf;
 import camera;
 import lights;
 import path;

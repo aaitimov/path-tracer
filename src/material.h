@@ -26,7 +26,7 @@ public:
 	};
 
 private:
-	// The layout is MaterialData in shaders/scene.slang (checked in src/shaders.cpp).
+	// The layout is MaterialData in shaders/bsdf.slang (checked in src/shaders.cpp).
 	friend struct ShaderLayout;
 	Color m_color;
 	Type m_type;

@@ -19,25 +19,22 @@ export __extern_cpp float3 slangToWorld(float3 s, float3 normal)
 	return toWorld(s, normal);
 }
 
-export __extern_cpp float3 slangEvalBsdf(uint type, float3 color, float roughness, float3 wi,
-										 float3 wo, float3 normal)
+export __extern_cpp float3 slangEvalBsdf(MaterialData material, float3 wi, float3 wo,
+										 float3 normal)
 {
-	return evalBsdf(type, color, roughness, wi, wo, normal);
+	return evalBsdf(material, wi, wo, normal);
 }
 
-export __extern_cpp float slangPdfBsdf(uint type, float roughness, float3 wi, float3 wo,
-									   float3 normal)
+export __extern_cpp float slangPdfBsdf(MaterialData material, float3 wi, float3 wo, float3 normal)
 {
-	return pdfBsdf(type, roughness, wi, wo, normal);
+	return pdfBsdf(material, wi, wo, normal);
 }
 
-export __extern_cpp void slangSampleBsdf(uint type, float3 color, float roughness, float ior,
-										 float3 wo, float3 normal, bool frontFace, float u1,
-										 float u2, out float3 direction, out float3 f,
-										 out float pdf, out bool isDelta)
+export __extern_cpp void slangSampleBsdf(MaterialData material, float3 wo, float3 normal,
+										 bool frontFace, float u1, float u2, out float3 direction,
+										 out float3 f, out float pdf, out bool isDelta)
 {
-	sampleBsdf(type, color, roughness, ior, wo, normal, frontFace, u1, u2, direction, f, pdf,
-			   isDelta);
+	sampleBsdf(material, wo, normal, frontFace, u1, u2, direction, f, pdf, isDelta);
 }
 
 // Random numbers (shaders/random.slang).
