@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include "environment.h"
+#include "image.h"
 
 namespace CLI
 {
@@ -22,11 +23,15 @@ struct RenderOptions
 	bool denoise = false;			   /* denoise the image before saving it (src/denoiser.h) */
 	bool cpu = false;				   /* render on the CPU even if there is a GPU */
 	EnvironmentOptions environment;	   /* replace the scene's environment map */
+	DisplayOptions display;			   /* exposure and tone mapping of the saved image */
 };
 
 /* Adds --environment, --environment-intensity and --environment-rotation to `app` (both programs
  * have them). */
 void addEnvironmentOptions(CLI::App &app, EnvironmentOptions &options);
+
+/* Adds --exposure and --tone-map to `app` (both programs have them). */
+void addDisplayOptions(CLI::App &app, DisplayOptions &options);
 
 /*
  * Parses argv into `options`. Returns nullopt when the render should go ahead. Otherwise the

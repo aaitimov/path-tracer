@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include <atomic>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -100,4 +101,65 @@ TEST_CASE("toRgba8 and encodeBmp agree on every pixel")
 			CHECK(static_cast<unsigned char>(bytes[at]) == rgba[i + 2]);
 		}
 	}
+}
+
+TEST_CASE("displayValue: the default clips, exposure scales by powers of two, filmic rolls off")
+{
+	const DisplayOptions clip;
+	CHECK(displayValue(0.25f, clip) == 0.25f);
+	CHECK(displayValue(7.f, clip) == 1.f);
+	CHECK(displayValue(-1.f, clip) == 0.f);
+	CHECK(displayValue(std::nanf(""), clip) == 0.f);
+
+	DisplayOptions brighter;
+	brighter.exposure = 1.f;
+	CHECK(displayValue(0.25f, brighter) == 0.5f);
+	DisplayOptions darker;
+	darker.exposure = -2.f;
+	CHECK(displayValue(2.f, darker) == 0.5f);
+
+	// The ACES fit: 0 stays 0; 1 goes to about 0.80; brighter light rolls off and reaches white at
+	// about 7.2; up to there every brighter input is brighter.
+	DisplayOptions filmic;
+	filmic.toneMap = ToneMap::Filmic;
+	CHECK(displayValue(0.f, filmic) == 0.f);
+	CHECK(displayValue(1.f, filmic) == doctest::Approx(0.8038f).epsilon(1e-3));
+	CHECK(displayValue(4.f, filmic) == doctest::Approx(0.9734f).epsilon(1e-3));
+	CHECK(displayValue(7.f, filmic) < 1.f);
+	CHECK(displayValue(7.5f, filmic) == 1.f);
+	CHECK(displayValue(100.f, filmic) == 1.f);
+	CHECK(displayValue(std::numeric_limits<float>::infinity(), filmic) == 1.f);
+	CHECK(displayValue(std::nanf(""), filmic) == 0.f);
+	float previous = 0.f;
+	for (float light = 0.01f; light < 7.f; light *= 1.1f)
+	{
+		const float value = displayValue(light, filmic);
+		CHECK(value > previous);
+		previous = value;
+	}
+}
+
+TEST_CASE("toRgba8 and encodeBmp apply the display options, the same way")
+{
+	Image image(1, 1);
+	image.set(0, 0, Color(0.25f, 2.f, 0.05f));
+	DisplayOptions display;
+	display.exposure = 1.f;
+	display.toneMap = ToneMap::Filmic;
+	std::vector<unsigned char> rgba;
+	toRgba8(image, rgba, display);
+	const auto byte = [&](float light) {
+		return static_cast<unsigned char>(
+			std::lround(std::pow(displayValue(light, display), 1.f / 2.2f) * 255.f));
+	};
+	CHECK(rgba[0] == byte(0.25f));
+	CHECK(rgba[1] == byte(2.f));
+	CHECK(rgba[1] < 255); // filmic: not clipped at 4 times the display's white
+	CHECK(rgba[2] == byte(0.05f));
+	std::ostringstream bmp;
+	encodeBmp(image, bmp, display);
+	const std::string bytes = bmp.str();
+	CHECK(static_cast<unsigned char>(bytes[54 + 2]) == rgba[0]); // BMP stores B, G, R
+	CHECK(static_cast<unsigned char>(bytes[54 + 1]) == rgba[1]);
+	CHECK(static_cast<unsigned char>(bytes[54]) == rgba[2]);
 }

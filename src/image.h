@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <iosfwd>
 #include <vector>
@@ -32,9 +33,29 @@ public:
 	void forEach(std::function<void(unsigned, unsigned)> callback) const;
 };
 
-void encodeBmp(const Image &image, std::ostream &out);
+/* How the image's light (any value from 0 up) becomes a displayable colour in [0, 1], before gamma
+ * encoding: scaled by 2^exposure, then tone mapped. */
+enum class ToneMap : std::uint8_t
+{
+	Clip,	// cut off at 1: values above it are white (the default, and the exact image below 1)
+	Filmic, // a smooth curve, like film's: bright values roll off, reaching white at about 7.2
+			// (Narkowicz's fit of the ACES curve)
+};
+
+struct DisplayOptions
+{
+	float exposure = 0.f; // in stops: +1 doubles the light, -1 halves it
+	ToneMap toneMap = ToneMap::Clip;
+};
+
+/* One channel of light as displayed, in [0, 1] (before gamma encoding). NaN gives 0. */
+float displayValue(float light, const DisplayOptions &display);
+
+/* Writes the image as a 24-bit BMP: each channel scaled, tone mapped (displayValue) and gamma
+ * encoded. */
+void encodeBmp(const Image &image, std::ostream &out, const DisplayOptions &display = {});
 
 /* The image as 8-bit RGBA, row by row from the top left, the way a window or texture wants it: each
- * channel clamped to [0, 1] and gamma encoded, exactly as encodeBmp does; alpha is 255. `out` is
- * resized to 4 * width * height bytes. */
-void toRgba8(const Image &image, std::vector<unsigned char> &out);
+ * channel as encodeBmp writes it; alpha is 255. `out` is resized to 4 * width * height bytes. */
+void toRgba8(const Image &image, std::vector<unsigned char> &out,
+			 const DisplayOptions &display = {});

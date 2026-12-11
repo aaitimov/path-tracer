@@ -85,12 +85,40 @@ void Image::forEach(std::function<void(unsigned, unsigned)> callback) const
 	}
 }
 
-inline unsigned char colorComponentToByte(float color, float gamma = 2.2f)
+float displayValue(float light, const DisplayOptions &display)
+{
+	float x = light;
+	if (display.exposure != 0.f)
+	{
+		x *= std::exp2(display.exposure);
+	}
+	if (display.toneMap == ToneMap::Filmic && x > 0.f)
+	{
+		// Narkowicz's fit of the ACES film curve: dark values nearly linear (slightly darkened),
+		// bright ones rolling off smoothly, reaching white at about 7.2 (it would go on to 1.03,
+		// and is cut off at 1 like the rest). Past 8 it is white; that also keeps infinity from
+		// giving inf / inf.
+		x = x >= 8.f ? 1.f : x * (2.51f * x + 0.03f) / (x * (2.43f * x + 0.59f) + 0.14f);
+	}
+	// The comparisons are false for NaN, which gives 0.
+	return x > 0.f ? (x < 1.f ? x : 1.f) : 0.f;
+}
+
+namespace
+{
+unsigned char colorComponentToByte(float color, float gamma = 2.2f)
 {
 	return static_cast<unsigned char>(std::lround(std::pow(color, 1.0f / gamma) * 255.f));
 }
 
-void toRgba8(const Image &image, std::vector<unsigned char> &out)
+// The channel as a byte; for the default display exactly the old clamp and gamma encoding.
+unsigned char displayByte(float light, const DisplayOptions &display)
+{
+	return colorComponentToByte(displayValue(light, display));
+}
+} // namespace
+
+void toRgba8(const Image &image, std::vector<unsigned char> &out, const DisplayOptions &display)
 {
 	out.resize(static_cast<std::size_t>(image.width()) * image.height() * 4);
 	std::size_t i = 0;
@@ -98,17 +126,16 @@ void toRgba8(const Image &image, std::vector<unsigned char> &out)
 	{
 		for (unsigned x = 0; x < image.width(); x++)
 		{
-			Color c = image.at(x, y);
-			c.clamp();
-			out[i++] = colorComponentToByte(c.r);
-			out[i++] = colorComponentToByte(c.g);
-			out[i++] = colorComponentToByte(c.b);
+			const Color &c = image.at(x, y);
+			out[i++] = displayByte(c.r, display);
+			out[i++] = displayByte(c.g, display);
+			out[i++] = displayByte(c.b, display);
 			out[i++] = 255;
 		}
 	}
 }
 
-void encodeBmp(const Image &image, std::ostream &out)
+void encodeBmp(const Image &image, std::ostream &out, const DisplayOptions &display)
 {
 	unsigned width = image.width();
 	unsigned height = image.height();
@@ -177,10 +204,9 @@ void encodeBmp(const Image &image, std::ostream &out)
 		const unsigned y = height - 1 - row;
 		for (unsigned x = 0; x < width; x++)
 		{
-			Color c = image.at(x, y);
-			c.clamp();
-			unsigned char bgr[3] = {colorComponentToByte(c.b), colorComponentToByte(c.g),
-									colorComponentToByte(c.r)};
+			const Color &c = image.at(x, y);
+			unsigned char bgr[3] = {displayByte(c.b, display), displayByte(c.g, display),
+									displayByte(c.r, display)};
 			out.write((char *)bgr, 3);
 		}
 		out.write(padding, rowPadding);
