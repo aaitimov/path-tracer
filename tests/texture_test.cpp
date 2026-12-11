@@ -1,6 +1,8 @@
 #include <doctest/doctest.h>
 #include <cmath>
+#include <array>
 #include <cstdint>
+#include <optional>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -9,6 +11,7 @@
 #include <vector>
 #include "image.h"
 #include "material.h"
+#include "objects.h"
 #include "scene.h"
 #include "shaders.h"
 #include "texture.h"
@@ -180,4 +183,134 @@ TEST_CASE("texture: each texture reads its own texels, and materials refer to ad
 					std::invalid_argument);
 	CHECK_THROWS_AS(Material::thinGlass(Color(1.f, 1.f, 1.f), 1.5f).textured(first),
 					std::invalid_argument);
+}
+
+namespace
+{
+// A unit square in the xy-plane with vertex normals +z, texture coordinates from `uvAt` at its
+// corners (x, y), and the material `normalMapped` with the normal map `map` at `scale`. Wound
+// counter-clockwise seen from +z, or clockwise (against its vertex normals) if `clockwise`.
+std::optional<Intersection> squareHit(const Material &normalMapped, const Texture &map,
+									  TexCoord (*uvAt)(float, float), const Ray &ray, float scale,
+									  bool clockwise = false)
+{
+	Scene scene;
+	const TextureId texture = scene.addTexture(map);
+	const MaterialId material = scene.addMaterial(normalMapped.withNormalMap(texture, scale));
+	std::vector<Triangle> triangles;
+	std::vector<TriangleShading> shading;
+	const std::array<std::array<float, 2>, 6> corners{
+		{{0.f, 0.f}, {1.f, 0.f}, {1.f, 1.f}, {0.f, 0.f}, {1.f, 1.f}, {0.f, 1.f}}};
+	for (int i = 0; i < 6; i += 3)
+	{
+		const auto &a = corners[i];
+		const auto &b = corners[clockwise ? i + 2 : i + 1];
+		const auto &c = corners[clockwise ? i + 1 : i + 2];
+		triangles.emplace_back(Point3f(a[0], a[1], 0.f), Point3f(b[0], b[1], 0.f),
+							   Point3f(c[0], c[1], 0.f), material);
+		const Normal3f up(0.f, 0.f, 1.f);
+		shading.emplace_back(
+			std::array<Normal3f, 3>{up, up, up},
+			std::array<TexCoord, 3>{uvAt(a[0], a[1]), uvAt(b[0], b[1]), uvAt(c[0], c[1])});
+	}
+	scene.addMesh(triangles, shading);
+	return scene.intersect(ray);
+}
+
+TexCoord alongXY(float x, float y)
+{
+	return TexCoord(x, y);
+}
+
+// u runs along +y and v along -x: the texture turned a quarter round.
+TexCoord turned(float x, float y)
+{
+	return TexCoord(y, -x);
+}
+
+// u runs along -x: the texture mirrored.
+TexCoord mirrored(float x, float y)
+{
+	return TexCoord(-x, y);
+}
+
+Vec3f normalOf(const Material &material, std::uint32_t texel, TexCoord (*uvAt)(float, float),
+			   const Ray &ray, float scale = 1.f, bool clockwise = false)
+{
+	const auto hit = squareHit(material, Texture(1, 1, {texel}), uvAt, ray, scale, clockwise);
+	REQUIRE(hit);
+	return hit->shadingNormal;
+}
+} // namespace
+
+TEST_CASE("normal map: red tilts the normal along u, green along v, as plain numbers")
+{
+	const Material grey = Material::diffuse(Color(0.5f, 0.5f, 0.5f));
+	const Ray down(Point3f(0.3f, 0.6f, 1.f), Vec3f(0.f, 0.f, -1.f));
+	// Red 192, green 128, blue 192: (0.506, 0.004, 0.506) in tangent space, about 45 degrees
+	// towards +u. As sRGB colour, 192 would be 0.53 and 128 0.22: a clearly different tilt.
+	const std::uint32_t towardsU = 0x00c080c0u;
+	const Vec3f n = normalOf(grey, towardsU, alongXY, down);
+	const Vec3f expected = glm::normalize(Vec3f(64.f, 0.5f, 64.f));
+	CHECK(n.x == doctest::Approx(expected.x).epsilon(1e-3));
+	CHECK(n.y == doctest::Approx(expected.y).epsilon(1e-2));
+	CHECK(n.z == doctest::Approx(expected.z).epsilon(1e-3));
+	// Green: along v (+y here).
+	const Vec3f g = normalOf(grey, 0x00c0c080u, alongXY, down);
+	CHECK(g.y == doctest::Approx(expected.x).epsilon(1e-3));
+	// The texture turned a quarter round: u is +y, so the tilt is too.
+	const Vec3f t = normalOf(grey, towardsU, turned, down);
+	CHECK(t.y == doctest::Approx(expected.x).epsilon(1e-3));
+	CHECK(std::abs(t.x) < 0.01f);
+	// Mirrored: u is -x, and v still +y.
+	CHECK(normalOf(grey, towardsU, mirrored, down).x == doctest::Approx(-expected.x).epsilon(1e-3));
+	CHECK(normalOf(grey, 0x00c0c080u, mirrored, down).y ==
+		  doctest::Approx(expected.x).epsilon(1e-3));
+	// The flat colour (128, 128, 255) leaves the normal as it was.
+	const Vec3f flat = normalOf(grey, 0x00ff8080u, alongXY, down);
+	CHECK(flat.z == doctest::Approx(1.f).epsilon(1e-4));
+}
+
+TEST_CASE("normal map: seen from behind the tilt mirrors, and the scale scales it")
+{
+	const Material grey = Material::diffuse(Color(0.5f, 0.5f, 0.5f));
+	const std::uint32_t towardsU = 0x00c080c0u;
+	const Ray up(Point3f(0.3f, 0.6f, -1.f), Vec3f(0.f, 0.f, 1.f));
+	const Vec3f n = normalOf(grey, towardsU, alongXY, up);
+	CHECK(n.x < -0.6f); // the same surface, seen from below: its normal turned round
+	CHECK(n.z < -0.6f);
+
+	// Half the scale, half the tilt: (0.253, 0.002, 0.506).
+	const Vec3f half = normalOf(grey, towardsU, alongXY,
+								Ray(Point3f(0.3f, 0.6f, 1.f), Vec3f(0.f, 0.f, -1.f)), 0.5f);
+	CHECK(half.x == doctest::Approx(glm::normalize(Vec3f(32.f, 0.25f, 64.f)).x).epsilon(1e-3));
+
+	Scene scene;
+	const TextureId texture = scene.addTexture(Texture(1, 1, {towardsU}));
+	CHECK_THROWS_AS(grey.withNormalMap(texture, std::nanf("")), std::invalid_argument);
+	CHECK(grey.withNormalMap(texture, 0.5f).normalScale() == 0.5f);
+	CHECK(grey.withNormalMap(texture).normalMap() == texture);
+	// A material may refer only to a texture the scene has.
+	CHECK_THROWS(scene.addMaterial(grey.withNormalMap(texture + 1)));
+}
+
+TEST_CASE("normal map: blue follows the vertex normals, however the triangles are wound")
+{
+	// Wound clockwise seen from +z, against its vertex normals (+z): from above, the bumps still
+	// tilt as for the counter-clockwise square, and from below as its underside.
+	const Material grey = Material::diffuse(Color(0.5f, 0.5f, 0.5f));
+	const std::uint32_t towardsU = 0x00c080c0u;
+	const Ray down(Point3f(0.3f, 0.6f, 1.f), Vec3f(0.f, 0.f, -1.f));
+	const Ray up(Point3f(0.3f, 0.6f, -1.f), Vec3f(0.f, 0.f, 1.f));
+	for (const Ray &ray : {down, up})
+	{
+		const Vec3f wound = normalOf(grey, towardsU, alongXY, ray, 1.f, false);
+		const Vec3f against = normalOf(grey, towardsU, alongXY, ray, 1.f, true);
+		CHECK(against.x == doctest::Approx(wound.x).epsilon(1e-4));
+		CHECK(against.z == doctest::Approx(wound.z).epsilon(1e-4));
+	}
+	// Tiny texture coordinates still count.
+	const Vec3f tiny = normalOf(
+		grey, towardsU, [](float x, float y) { return TexCoord(1e-6f * x, 1e-6f * y); }, down);
+	CHECK(tiny.x > 0.6f);
 }

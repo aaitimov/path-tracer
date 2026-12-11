@@ -21,7 +21,8 @@ TextureId Scene::addTexture(const Texture &texture)
 MaterialId Scene::addMaterial(const Material &material)
 {
 	const auto missing = [this](TextureId t) { return t != kNoTexture && t >= m_textures.size(); };
-	if (missing(material.texture()) || missing(material.metallicRoughness()))
+	if (missing(material.texture()) || missing(material.metallicRoughness()) ||
+		missing(material.normalMap()))
 	{
 		throw std::invalid_argument("A material uses a texture the scene does not have");
 	}
@@ -50,7 +51,10 @@ void Scene::addMesh(const std::vector<Triangle> &mesh, const std::vector<Triangl
 			m_areaLights.add(static_cast<std::uint32_t>(m_triangles.size()), triangle);
 		}
 		m_triangles.push_back(triangle);
-		m_triangles.back().m_smooth = shading.empty() ? 0 : 1;
+		// Bit 1: shading data; bit 2: also a normal map, so that a hit need not read the material
+		// to find out (about 2% of a GPU render of a scene with texture coordinates).
+		const bool normalMapped = m_materials[triangle.material()].normalMap() != kNoTexture;
+		m_triangles.back().m_smooth = shading.empty() ? 0u : normalMapped ? 3u : 1u;
 		m_shading.push_back(shading.empty() ? TriangleShading::flat(triangle) : shading[i]);
 	}
 	m_bvhStale = true;

@@ -121,8 +121,8 @@ The same room at three times of day: noon (`sunlit-room.json`), morning (`sunlit
 - Triangle meshes and analytic spheres, in one bounding volume hierarchy over the whole scene (built with the surface area heuristic)
 - Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness), plastic (diffuse base under a glossy coat), glTF's metallic-roughness material (a blend of the two, with metalness and roughness from a texture), glass (refraction with exact Fresnel; `scenes/cornell-glass.json`) and thin glass (a window pane that shadow rays pass through) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
 - Next-event estimation combined with BSDF sampling by multiple importance sampling (power heuristic)
-- Image textures for a material's colour, and for its metalness and roughness (PNG, JPEG and others), placed by the mesh's texture coordinates; smooth shading with vertex normals
-- glTF 2.0 import (`.gltf`, `.glb`): meshes, materials (glTF's own, or mapped onto the ones above), base colour and metallic-roughness textures, cameras and lights
+- Image textures for a material's colour, its metalness and roughness, and normal maps (PNG, JPEG and others), placed by the mesh's texture coordinates; smooth shading with vertex normals
+- glTF 2.0 import (`.gltf`, `.glb`): meshes, materials (glTF's own, or mapped onto the ones above), base colour, metallic-roughness and normal textures, cameras and lights
 - Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; the Cornell box scenes and the teapot are files in `scenes/` (image size is a command-line option)
 - Quasi-Monte Carlo sampling: each pixel's samples come from an Owen-scrambled Sobol sequence, so they spread evenly instead of clumping
 - One renderer for CPU and GPU, written in Slang: both programs render on the GPU with Metal on macOS (`--cpu` opts out), on the CPU elsewhere

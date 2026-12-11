@@ -217,7 +217,7 @@ TEST_CASE("gpu: standard materials with metallic-roughness textures render as on
 {
 	// Two smooth balls of glTF's material: one half metal, half dielectric, untextured; one whose
 	// metalness and roughness come from a striped texture (alternating a rough dielectric and a
-	// smooth metal), under a coloured base texture.
+	// smooth metal), under a coloured base texture and with a normal map.
 	const auto make = [] {
 		LoadedScene loaded = loadSceneByName("cornell");
 		Scene &scene = *loaded.scene;
@@ -227,10 +227,14 @@ TEST_CASE("gpu: standard materials with metallic-roughness textures render as on
 			scene.addTexture(Texture(2, 2, {0x002080ffu, 0x00ff8020u, 0x0080ff80u, 0x00ffffffu}));
 		const MaterialId blend =
 			scene.addMaterial(Material::standard(Color(0.9f, 0.7f, 0.3f), 0.5f, 0.3f));
+		// Bumps along u and v, from a 2 x 2 normal map.
+		const TextureId bumps =
+			scene.addTexture(Texture(2, 2, {0x00ff80c0u, 0x00ff8040u, 0x00ffc080u, 0x00ff4080u}));
 		const MaterialId textured =
 			scene.addMaterial(Material::standard(Color(1.f, 1.f, 1.f), 1.f, 1.f)
 								  .withMetallicRoughness(stripes)
-								  .textured(base));
+								  .textured(base)
+								  .withNormalMap(bumps, 0.8f));
 		addSmoothSphere(scene, Point3f(400.f, 100.f, 300.f), 90.f, blend);
 		addSmoothSphere(scene, Point3f(180.f, 120.f, 250.f), 100.f, textured);
 		Renderer result(loaded.camera.makeCamera(64, 64), std::move(loaded.scene));

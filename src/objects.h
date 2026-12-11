@@ -19,7 +19,8 @@ private:
 	Point3f m_a;
 	MaterialId m_material;
 	Vec3f m_e1;
-	std::uint32_t m_smooth = 0; // set by Scene::addMesh for a triangle with shading data
+	std::uint32_t m_smooth =
+		0; // set by Scene::addMesh: 1 with shading data, 3 with a normal map too
 	Vec3f m_e2;
 	float m_pad2 = 0.f;
 	Normal3f m_normal;
