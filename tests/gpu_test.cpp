@@ -186,6 +186,39 @@ void addSmoothSphere(Scene &scene, const Point3f &centre, float radius, Material
 }
 } // namespace
 
+TEST_CASE("gpu: analytic spheres render as on the CPU")
+{
+	// No scene file makes analytic spheres (glTF has only meshes), so add them in code: the
+	// Cornell box with a mirror, a glass, a metal and a plastic sphere, the mirror where the old
+	// mirror-spheres scene had it (seen near its silhouette, tests/sphere_test.cpp).
+	const auto make = [] {
+		LoadedScene loaded = loadSceneByName("cornell");
+		Scene &scene = *loaded.scene;
+		const MaterialId mirror = scene.addMaterial(Material::mirror(Color(1.f, 1.f, 1.f)));
+		const MaterialId glass = scene.addMaterial(Material::glass(Color(1.f, 1.f, 1.f), 1.5f));
+		const MaterialId metal = scene.addMaterial(Material::glossy(Color(0.9f, 0.7f, 0.3f), 0.2f));
+		const MaterialId plastic =
+			scene.addMaterial(Material::plastic(Color(0.2f, 0.3f, 0.8f), 0.1f));
+		scene.addSphere(Sphere(Point3f(240.f, 55.f, 225.f), 55.f, mirror));
+		scene.addSphere(Sphere(Point3f(400.f, 100.f, 300.f), 90.f, glass));
+		scene.addSphere(Sphere(Point3f(140.f, 200.f, 380.f), 60.f, metal));
+		scene.addSphere(Sphere(Point3f(380.f, 330.f, 200.f), 50.f, plastic));
+		Renderer result(loaded.camera.makeCamera(64, 64), std::move(loaded.scene));
+		result.setSeed(13);
+		return result;
+	};
+	Renderer cpu = make();
+	Renderer gpu = make();
+	if (!haveGpu(gpu))
+	{
+		return;
+	}
+	cpu.render(8);
+	gpu.render(8);
+	checkAgreement(cpu, gpu);
+	CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
+}
+
 TEST_CASE("gpu: smooth-shaded meshes render as on the CPU")
 {
 	// The Cornell box with a smooth glass ball and a smooth diffuse one.

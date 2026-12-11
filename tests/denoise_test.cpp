@@ -37,7 +37,7 @@ TEST_CASE("denoise: the albedo and normal images show the surfaces the pixels se
 	Renderer renderer(cornellBoxCamera(size, size), cornellBoxScene());
 	renderer.setSeed(1);
 	renderer.render(4);
-	// This pixel sees the floor, left of the short box: white (scenes/cornell.json), facing up.
+	// This pixel sees the floor, left of the short box: white (scenes/cornell.gltf), facing up.
 	const unsigned floorX = size * 5 / 16;
 	const unsigned floorY = size * 14 / 16;
 	const Color floorAlbedo = renderer.albedo().at(floorX, floorY);
@@ -88,7 +88,7 @@ TEST_CASE("denoise: a pixel that sees the sky has albedo 1 and no normal, as a l
 
 TEST_CASE("denoise: a pixel that sees glass has albedo 1 and the glass's normal")
 {
-	// scenes/sunlit-room.json: the middle of the window, the inner of its two panes of thin glass,
+	// scenes/sunlit-room.gltf: the middle of the window, the inner of its two panes of thin glass,
 	// facing the camera.
 	// The pane is slightly green; glass gets albedo 1 all the same, as the OIDN manual suggests.
 	LoadedScene loaded = loadSceneByName("sunlit-room");
@@ -107,7 +107,7 @@ TEST_CASE("denoise: a pixel that sees glass has albedo 1 and the glass's normal"
 
 TEST_CASE("denoise: the albedo seen in a mirror is that of the surface it reflects")
 {
-	// scenes/cornell-mirror-spheres.json: the two spheres are mirrors. Their pixels get the albedo
+	// scenes/cornell-mirror-spheres.gltf: the two spheres are mirrors. Their pixels get the albedo
 	// of what they reflect (the coloured walls among it), not one colour for the whole sphere.
 	LoadedScene loaded = loadSceneByName("cornell-mirror-spheres");
 	const unsigned size = 64;

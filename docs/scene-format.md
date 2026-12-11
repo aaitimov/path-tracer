@@ -56,7 +56,7 @@ Vectors and colours are arrays of 3 numbers. Colour components must not be negat
   texture coordinates a triangle shows the image's corner at its first vertex, which is rarely what you want. A sphere wraps the
   image around itself like a map of the Earth: v from its bottom (-y) to its top (+y), and u once around it, from -x through -z
   (u = 0.25) and +x (0.5) to +z (0.75), with the image's left and right edges meeting at -x.
-  Example: `{"type": "diffuse", "texture": "wood.png"}` (the desk in `scenes/sunlit-room.json`).
+  Example: `{"type": "diffuse", "texture": "wood.png"}` (as the desk in `scenes/sunlit-room.gltf` is).
 - `spheres`: `center`, `radius` (> 0), `material` (a name from `materials`).
 - `meshes`: either `obj` (a path, relative to the scene file) or `triangles` (a list of `[a, b, c]` vertex triples), plus `material`.
   An `obj` mesh may also have `materials`, a map from the material names the OBJ file gives with `usemtl` to scene material names

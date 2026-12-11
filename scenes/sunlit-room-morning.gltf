@@ -1,0 +1,560 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "path-tracer scripts/gltf_writer.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0,
+    1,
+    2
+   ],
+   "extras": {
+    "sky": {
+     "horizon": [
+      0.62,
+      0.68,
+      0.82
+     ],
+     "zenith": [
+      0.15,
+      0.27,
+      0.65
+     ]
+    }
+   }
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0
+  },
+  {
+   "camera": 0,
+   "translation": [
+    0.9,
+    1.5,
+    0.4
+   ],
+   "rotation": [
+    -0.008976959664610271,
+    0.9886464041125836,
+    0.06585774404144448,
+    0.13476074866299032
+   ],
+   "extras": {
+    "target": [
+     -0.1,
+     1.0,
+     4.0
+    ]
+   }
+  },
+  {
+   "rotation": [
+    -0.17781843307280656,
+    -0.20635552705767954,
+    -0.038166004050648294,
+    0.9614267301500854
+   ],
+   "extensions": {
+    "KHR_lights_punctual": {
+     "light": 0
+    }
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0
+     },
+     "indices": 1,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 2
+     },
+     "indices": 3,
+     "material": 1
+    },
+    {
+     "attributes": {
+      "POSITION": 4
+     },
+     "indices": 5,
+     "material": 2
+    },
+    {
+     "attributes": {
+      "POSITION": 6
+     },
+     "indices": 7,
+     "material": 3
+    },
+    {
+     "attributes": {
+      "POSITION": 8,
+      "TEXCOORD_0": 9
+     },
+     "indices": 10,
+     "material": 4
+    },
+    {
+     "attributes": {
+      "POSITION": 11
+     },
+     "indices": 12,
+     "material": 5
+    },
+    {
+     "attributes": {
+      "POSITION": 13
+     },
+     "indices": 14,
+     "material": 6
+    }
+   ],
+   "name": "sunlit-room"
+  }
+ ],
+ "materials": [
+  {
+   "name": "floor",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.45,
+     0.42,
+     0.4,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularFactor": 0
+    }
+   }
+  },
+  {
+   "name": "ceiling",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.85,
+     0.85,
+     0.85,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularFactor": 0
+    }
+   }
+  },
+  {
+   "name": "walls",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.8,
+     0.78,
+     0.74,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularFactor": 0
+    }
+   }
+  },
+  {
+   "name": "window",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.95,
+     0.98,
+     0.96,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0
+   },
+   "extensions": {
+    "KHR_materials_transmission": {
+     "transmissionFactor": 1
+    },
+    "KHR_materials_ior": {
+     "ior": 1.5
+    }
+   }
+  },
+  {
+   "name": "desk",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "baseColorTexture": {
+     "index": 0
+    }
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularFactor": 0
+    }
+   }
+  },
+  {
+   "name": "legs",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.4,
+     0.26,
+     0.15,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularFactor": 0
+    }
+   }
+  },
+  {
+   "name": "grass",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.18,
+     0.32,
+     0.09,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularFactor": 0
+    }
+   }
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3",
+   "min": [
+    -2.15,
+    0.0,
+    -0.15
+   ],
+   "max": [
+    2.15,
+    0.0,
+    4.15
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5123,
+   "count": 6,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3",
+   "min": [
+    -2.15,
+    2.7,
+    -0.15
+   ],
+   "max": [
+    2.15,
+    2.85,
+    4.15
+   ]
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 36,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 168,
+   "type": "VEC3",
+   "min": [
+    -2.15,
+    0.0,
+    -0.15
+   ],
+   "max": [
+    2.15,
+    2.7,
+    4.15
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5123,
+   "count": 252,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 8,
+   "type": "VEC3",
+   "min": [
+    -0.8,
+    1.0,
+    4.065
+   ],
+   "max": [
+    0.8,
+    2.2,
+    4.085
+   ]
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5123,
+   "count": 12,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3",
+   "min": [
+    -0.7,
+    0.72,
+    3.1
+   ],
+   "max": [
+    0.7,
+    0.76,
+    3.8
+   ]
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5123,
+   "count": 36,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5126,
+   "count": 96,
+   "type": "VEC3",
+   "min": [
+    -0.7,
+    0.0,
+    3.1
+   ],
+   "max": [
+    0.7,
+    0.72,
+    3.8
+   ]
+  },
+  {
+   "bufferView": 12,
+   "componentType": 5123,
+   "count": 144,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 13,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3",
+   "min": [
+    -500.0,
+    -0.01,
+    -500.0
+   ],
+   "max": [
+    500.0,
+    -0.01,
+    500.0
+   ]
+  },
+  {
+   "bufferView": 14,
+   "componentType": 5123,
+   "count": 6,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 48,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 48,
+   "byteLength": 12,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 60,
+   "byteLength": 288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 348,
+   "byteLength": 72,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 420,
+   "byteLength": 2016,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 2436,
+   "byteLength": 504,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 2940,
+   "byteLength": 96,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 3036,
+   "byteLength": 24,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 3060,
+   "byteLength": 288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 3348,
+   "byteLength": 192,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 3540,
+   "byteLength": 72,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 3612,
+   "byteLength": 1152,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 4764,
+   "byteLength": 288,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 5052,
+   "byteLength": 48,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 5100,
+   "byteLength": 12,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 5112,
+   "uri": "sunlit-room.bin"
+  }
+ ],
+ "images": [
+  {
+   "uri": "wood.png"
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  }
+ ],
+ "cameras": [
+  {
+   "type": "perspective",
+   "perspective": {
+    "yfov": 1.0471975511965976,
+    "znear": 0.01
+   }
+  }
+ ],
+ "extensions": {
+  "KHR_lights_punctual": {
+   "lights": [
+    {
+     "type": "directional",
+     "intensity": 6,
+     "color": [
+      1.0,
+      0.85,
+      0.65
+     ]
+    }
+   ]
+  }
+ },
+ "extensionsUsed": [
+  "KHR_lights_punctual",
+  "KHR_materials_ior",
+  "KHR_materials_specular",
+  "KHR_materials_transmission"
+ ]
+}

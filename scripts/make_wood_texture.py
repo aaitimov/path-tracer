@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates scenes/wood.png: the grain of a wooden desk top, for scenes/sunlit-room.json.
+"""Generates scenes/wood.png: the grain of a wooden desk top, for scenes/sunlit-room.gltf.
 
 Usage: scripts/make_wood_texture.py scenes/wood.png
 

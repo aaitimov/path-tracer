@@ -53,8 +53,8 @@ pre-commit install
 ## Run
 
 ```sh
-./build/path-tracer --scene scenes/cornell.json --samples 64
-./build/path-tracer --scene scenes/cornell.json -s 1000 --width 800 --height 800 --seed 42 -o render.bmp
+./build/path-tracer --scene scenes/cornell.gltf --samples 64
+./build/path-tracer --scene scenes/cornell.gltf -s 1000 --width 800 --height 800 --seed 42 -o render.bmp
 ./build/path-tracer --help
 ```
 
@@ -67,7 +67,7 @@ There is also an optional realtime viewer, `path-tracer-viewer`, that opens a wi
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
-| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)), or a glTF 2.0 file (`.gltf`, `.glb`; [what is read](docs/scene-format.md#gltf-files)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with a glass sphere, one with the Utah teapot, a glossy one, a plastic one, and a room with a desk lit by the sun through a window (`sunlit-room.json`, with `-morning` and `-sunset` versions) |
+| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)), or a glTF 2.0 file (`.gltf`, `.glb`; [what is read](docs/scene-format.md#gltf-files)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with a glass sphere, one with the Utah teapot, a glossy one, a plastic one, and a room with a desk lit by the sun through a window (`sunlit-room.gltf`, with `-morning` and `-sunset` versions) |
 | `--seed N` | random | Same seed and options give a bit-identical image on the same device (the GPU's agrees with the CPU's up to float rounding) |
 | `--cpu` | off | Render on the CPU even if there is a GPU. Without it the GPU renders where the build has one (Metal on macOS; on an M1, the teapot scene at 512 x 512 and 1000 samples per pixel took 28.5 s on the GPU and 64 s on all CPU cores), falling back to the CPU, saying why, if it cannot |
 | `--denoise` | off | Remove the remaining noise before saving, with Intel Open Image Denoise (a neural network); a few samples per pixel then give a clean image |
@@ -76,50 +76,50 @@ There is also an optional realtime viewer, `path-tracer-viewer`, that opens a wi
 
 512x512 at 10 and 1000 samples per pixel on an Apple M1: 10 spp takes about 1 second, 1000 spp about 1.5 to 2 minutes.
 
-A Cornell box (`--scene scenes/cornell.json`):
+A Cornell box (`--scene scenes/cornell.gltf`):
 
 | 10 spp | 1000 spp |
 | --- | --- |
 | ![Cornell box, 10 samples per pixel](docs/images/cornell-10spp.png) | ![Cornell box, 1000 samples per pixel](docs/images/cornell-1000spp.png) |
 
-The same room with the short box replaced by two perfect mirror spheres (`--scene scenes/cornell-mirror-spheres.json`). The spheres reflect the walls, the ceiling light and the open side of the box (the black patches):
+The same room with the short box replaced by two perfect mirror spheres (`--scene scenes/cornell-mirror-spheres.gltf`). The spheres reflect the walls, the ceiling light and the open side of the box (the black patches):
 
 | 10 spp | 1000 spp |
 | --- | --- |
 | ![Cornell box with two mirror spheres, 10 samples per pixel](docs/images/cornell-mirror-spheres-10spp.png) | ![Cornell box with two mirror spheres, 1000 samples per pixel](docs/images/cornell-mirror-spheres-1000spp.png) |
 
-The same with the front sphere made of glass (`--scene scenes/cornell-glass.json`, index of refraction 1.5). It shows the room upside down and mirrored, and focuses the ceiling light into a bright spot on the floor inside its shadow (a caustic). Light sampling cannot see through glass, so the caustic is found only by bounces that happen to hit the light through the sphere: it is still grainy at 1000 spp, which took 24 seconds at 512x512 on an M1. With `--denoise`, 128 spp look clean.
+The same with the front sphere made of glass (`--scene scenes/cornell-glass.gltf`, index of refraction 1.5). It shows the room upside down and mirrored, and focuses the ceiling light into a bright spot on the floor inside its shadow (a caustic). Light sampling cannot see through glass, so the caustic is found only by bounces that happen to hit the light through the sphere: it is still grainy at 1000 spp, which took 24 seconds at 512x512 on an M1. With `--denoise`, 128 spp look clean.
 
 | 10 spp | 1000 spp |
 | --- | --- |
 | ![Cornell box with a glass sphere, 10 samples per pixel](docs/images/cornell-glass-10spp.png) | ![Cornell box with a glass sphere, 1000 samples per pixel](docs/images/cornell-glass-1000spp.png) |
 
-A glossy Cornell box (`--scene scenes/cornell-glossy.json`): a gold teapot (roughness 0.2) and two silver spheres, a sharp one (roughness 0.08, right) and a blurred one (roughness 0.4, left). The reflections are of the walls, the light and the other objects. 1000 spp at 512x512 took 1 minute 20 seconds on an M1.
+A glossy Cornell box (`--scene scenes/cornell-glossy.gltf`): a gold teapot (roughness 0.2) and two silver spheres, a sharp one (roughness 0.08, right) and a blurred one (roughness 0.4, left). The reflections are of the walls, the light and the other objects. 1000 spp at 512x512 took 1 minute 20 seconds on an M1.
 
 | 10 spp | 1000 spp |
 | --- | --- |
 | ![Glossy Cornell box, 10 samples per pixel](docs/images/cornell-glossy-10spp.png) | ![Glossy Cornell box, 1000 samples per pixel](docs/images/cornell-glossy-1000spp.png) |
 
-A plastic Cornell box (`--scene scenes/cornell-plastic.json`): a yellow plastic teapot, a blue sphere with a sharp coat (roughness 0.08, right) and a white sphere with a broad one (roughness 0.4, left). The base carries the colour and the highlights are white, which is what separates plastic from the coloured highlights of the metals above.
+A plastic Cornell box (`--scene scenes/cornell-plastic.gltf`): a yellow plastic teapot, a blue sphere with a sharp coat (roughness 0.08, right) and a white sphere with a broad one (roughness 0.4, left). The base carries the colour and the highlights are white, which is what separates plastic from the coloured highlights of the metals above.
 
 | 10 spp | 1000 spp |
 | --- | --- |
 | ![Plastic Cornell box, 10 samples per pixel](docs/images/cornell-plastic-10spp.png) | ![Plastic Cornell box, 1000 samples per pixel](docs/images/cornell-plastic-1000spp.png) |
 
-The teapot scene (`scenes/cornell-teapot.json`, 6320 triangles from `scenes/teapot.obj`, shaded smoothly with computed vertex normals) is the many-triangle test case: 400x400 at 64 samples per pixel takes about 3 seconds on an M1. Before the BVH (testing every ray against every triangle) the same image took 6 minutes 11 seconds, and the two images are byte-identical. `scripts/make_teapot.py` regenerates the mesh from the Newell patch data.
+The teapot scene (`scenes/cornell-teapot.gltf`, 6320 triangles in `scenes/teapot.bin`, shaded smoothly with vertex normals) is the many-triangle test case: 400x400 at 64 samples per pixel takes about 3 seconds on an M1. Before the BVH (testing every ray against every triangle) the same image took 6 minutes 11 seconds, and the two images are byte-identical. `scripts/make_teapot.py` regenerates the mesh from the Newell patch data.
 
-A room lit by the sun through a double-glazed window in 15 cm thick walls (`--scene scenes/sunlit-room.json -s 256 --denoise`): a wooden desk (an image texture, `scenes/wood.png` from `scripts/make_wood_texture.py`) in front of the window, a patch of sunlight on the floor with the desk's shadow cut out of it, and the rest of the room lit by the sky through the window and by light bouncing off those patches. Outside is a plane of grass, which sends a little green light in. `scripts/make_sunlit_room.py` generates the room.
+A room lit by the sun through a double-glazed window in 15 cm thick walls (`--scene scenes/sunlit-room.gltf -s 256 --denoise`): a wooden desk (an image texture, `scenes/wood.png` from `scripts/make_wood_texture.py`) in front of the window, a patch of sunlight on the floor with the desk's shadow cut out of it, and the rest of the room lit by the sky through the window and by light bouncing off those patches. Outside is a plane of grass, which sends a little green light in. `scripts/make_sunlit_room.py` generates the room.
 
 ![Sunlit room, 256 samples per pixel, denoised](docs/images/sunlit-room.png)
 
-The same room at three times of day: noon (`sunlit-room.json`), morning (`sunlit-room-morning.json`, a low sun from the side) and sunset (`sunlit-room-sunset.json`, an orange sun as low as the morning one but from the other side, lighting only a strip of the desk). Only the sun and the sky differ.
+The same room at three times of day: noon (`sunlit-room.gltf`), morning (`sunlit-room-morning.gltf`, a low sun from the side) and sunset (`sunlit-room-sunset.gltf`, an orange sun as low as the morning one but from the other side, lighting only a strip of the desk). Only the sun and the sky differ.
 
 ![The sunlit room at noon, in the morning and at sunset, 256 samples per pixel, denoised](docs/images/sunlit-room-times.png)
 
 ## Current state
 
 - Triangle meshes and analytic spheres, in one bounding volume hierarchy over the whole scene (built with the surface area heuristic)
-- Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness), plastic (diffuse base under a glossy coat), glTF's metallic-roughness material (a blend of the two, with metalness and roughness from a texture), glass (refraction with exact Fresnel; `scenes/cornell-glass.json`) and thin glass (a window pane that shadow rays pass through) materials (`scenes/cornell-mirror-spheres.json` uses the mirror)
+- Diffuse, perfect-mirror, glossy (GGX microfacet metal with a roughness), plastic (diffuse base under a glossy coat), glTF's metallic-roughness material (a blend of the two, with metalness and roughness from a texture), glass (refraction with exact Fresnel; `scenes/cornell-glass.gltf`) and thin glass (a window pane that shadow rays pass through) materials (`scenes/cornell-mirror-spheres.gltf` uses the mirror)
 - Next-event estimation combined with BSDF sampling by multiple importance sampling (power heuristic)
 - Image textures for a material's colour, its metalness and roughness, its emission, and normal maps (PNG, JPEG and others), placed by the mesh's texture coordinates; smooth shading with vertex normals
 - glTF 2.0 import (`.gltf`, `.glb`): meshes, materials (glTF's own, or mapped onto the ones above), base colour, metallic-roughness, normal and emissive textures, cameras and lights

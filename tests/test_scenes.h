@@ -8,7 +8,7 @@
 /* The scenes under scenes/, loaded as the renderer loads them. */
 inline LoadedScene loadSceneByName(const std::string &name)
 {
-	return loadSceneFile(std::string(PT_SCENES_DIR) + "/" + name + ".json");
+	return loadSceneFile(std::string(PT_SCENES_DIR) + "/" + name + ".gltf");
 }
 
 inline std::unique_ptr<Scene> cornellBoxScene()

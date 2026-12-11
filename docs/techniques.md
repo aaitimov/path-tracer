@@ -27,7 +27,7 @@ below, with code. "PBRT" in the lists means this book.
   every surface from the same direction with the same irradiance E, and a surface at angle theta to
   it gets E cos theta. Like a point light it has no surface, so only light sampling finds it: one
   shadow ray towards it, with no end. `sampleLight` in `shaders/lights.slang`;
-  `scenes/sunlit-room.json`. The real sun is a small disc (half a degree), which softens shadows a
+  `scenes/sunlit-room.gltf`. The real sun is a small disc (half a degree), which softens shadows a
   little; this one is a point. Read: PBRT, the section on distant lights.
 - **Sky.** The light from every direction that hits nothing: here a gradient from a horizon colour
   to a zenith colour (`skyRadiance` in `shaders/lights.slang`). It is not sampled as a light: only

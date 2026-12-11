@@ -12,7 +12,7 @@ RUNS="${2:-5}"
 SAMPLES="${PT_BENCH_SAMPLES:-16}"
 SIZE="${PT_BENCH_SIZE:-256}"
 SEED=1
-SCENE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scenes/cornell.json"
+SCENE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scenes/cornell.gltf"
 
 WORK="$(mktemp -d)"
 OUT="$WORK/bench.bmp"
