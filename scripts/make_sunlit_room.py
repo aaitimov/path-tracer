@@ -3,9 +3,12 @@
 
 Usage: scripts/make_sunlit_room.py > scenes/sunlit-room.obj
 
-Units are metres, y is up (docs/conventions.md). The room spans x -2..2, y 0..2.7, z 0..4; the window
-is a hole in the back wall (z = 4), x -0.8..0.8, y 1..2.2, with a pane of glass in it (one quad, a
-thin-glass material). The desk stands in front of it. Faces are grouped by `usemtl` names (walls,
+Units are metres, y is up (docs/conventions.md). The room spans x -2..2, y 0..2.7, z 0..4 inside;
+the walls and the ceiling are WALL thick, outside that (whole boxes: the faces where boxes meet, or
+lie on the floor or under the ceiling, are inside the walls, where no ray reaches them). The floor
+is a single quad, reaching under the walls. The window is an opening through the back
+wall (z = 4), x -0.8..0.8, y 1..2.2, double glazed: two panes (quads of a thin-glass material) GAP
+apart in the middle of the opening. The desk stands in front of it. Faces are grouped by `usemtl` names (walls,
 floor, ceiling, window, desk, legs), which scenes/sunlit-room.json maps to its materials.
 
 The desk top has texture coordinates for its wood (scenes/wood.png, from scripts/make_wood_texture.py):
@@ -21,6 +24,8 @@ ROOM = (-2.0, 2.0, 0.0, 2.7, 0.0, 4.0)  # x0, x1, y0, y1, z0, z1
 WINDOW = (-0.8, 0.8, 1.0, 2.2)  # x0, x1, y0, y1, in the back wall
 DESK_TOP = (-0.7, 0.7, 0.72, 0.76, 3.1, 3.8)  # a box: x0, x1, y0, y1, z0, z1
 LEG = 0.05  # legs are LEG x LEG, under the corners of the top
+WALL = 0.15  # thickness of the walls and the ceiling
+GAP = 0.02  # between the two panes of the window
 
 vertices = []
 uvs = []  # one per vertex: (u, v), or None for a vertex without texture coordinates
@@ -58,17 +63,21 @@ def box(group, x0, x1, y0, y1, z0, z1, textured=False):
 
 x0, x1, y0, y1, z0, z1 = ROOM
 wx0, wx1, wy0, wy1 = WINDOW
-quad("floor", (x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1))
-quad("ceiling", (x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0))
-quad("walls", (x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0))  # front, behind the camera
-quad("walls", (x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0))  # left
-quad("walls", (x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1))  # right
+t = WALL
+# The floor reaches under the walls, so no light gets in below them.
+quad("floor", (x0 - t, y0, z0 - t), (x1 + t, y0, z0 - t), (x1 + t, y0, z1 + t), (x0 - t, y0, z1 + t))
+box("ceiling", x0 - t, x1 + t, y1, y1 + t, z0 - t, z1 + t)
+box("walls", x0 - t, x1 + t, y0, y1, z0 - t, z0)  # front, behind the camera
+box("walls", x0 - t, x0, y0, y1, z0, z1)  # left
+box("walls", x1, x1 + t, y0, y1, z0, z1)  # right
 # The back wall, around the window: left and right of it full height, below and above it between.
-quad("walls", (x0, y0, z1), (wx0, y0, z1), (wx0, y1, z1), (x0, y1, z1))
-quad("walls", (wx1, y0, z1), (x1, y0, z1), (x1, y1, z1), (wx1, y1, z1))
-quad("walls", (wx0, y0, z1), (wx1, y0, z1), (wx1, wy0, z1), (wx0, wy0, z1))
-quad("walls", (wx0, wy1, z1), (wx1, wy1, z1), (wx1, y1, z1), (wx0, y1, z1))
-quad("window", (wx0, wy0, z1), (wx1, wy0, z1), (wx1, wy1, z1), (wx0, wy1, z1))
+# The sides of these boxes that face the opening are its reveals.
+box("walls", x0 - t, wx0, y0, y1, z1, z1 + t)
+box("walls", wx1, x1 + t, y0, y1, z1, z1 + t)
+box("walls", wx0, wx1, y0, wy0, z1, z1 + t)
+box("walls", wx0, wx1, wy1, y1, z1, z1 + t)
+for z in (z1 + t / 2 - GAP / 2, z1 + t / 2 + GAP / 2):
+    quad("window", (wx0, wy0, z), (wx1, wy0, z), (wx1, wy1, z), (wx0, wy1, z))
 
 dx0, dx1, dy0, dy1, dz0, dz1 = DESK_TOP
 box("desk", dx0, dx1, dy0, dy1, dz0, dz1, textured=True)
