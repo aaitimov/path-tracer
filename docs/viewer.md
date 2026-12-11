@@ -30,7 +30,7 @@ Windows need nothing extra.
 ## Run
 
 ```sh
-./build/path-tracer-viewer --scene scenes/cornell-glossy.json
+./build/path-tracer-viewer --scene scenes/cornell-glossy.gltf
 ```
 
 | Input | Does |
@@ -79,7 +79,7 @@ The window can be resized; the image is rendered at the window's size.
 no display at all:
 
 ```sh
-SDL_VIDEODRIVER=dummy ./build/path-tracer-viewer --scene scenes/cornell.json --frames 30 \
+SDL_VIDEODRIVER=dummy ./build/path-tracer-viewer --scene scenes/cornell.gltf --frames 30 \
   --screenshot out.bmp --seed 1
 ```
 

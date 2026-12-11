@@ -170,7 +170,7 @@ TEST_CASE("a ray that misses a sphere is not blocked by it, whatever the range")
 TEST_CASE(
 	"a sphere seen from afar: hits lie on the surface, and a reflection does not hit it again")
 {
-	// The mirror sphere of scenes/cornell-mirror-spheres.json, seen from that scene's camera, over
+	// The mirror sphere of scenes/cornell-mirror-spheres.gltf, seen from that scene's camera, over
 	// 1000 units away. The textbook formula takes b^2 - c, two numbers near 10^6 here, whose
 	// difference loses most of its digits near the silhouette: a hit point could land several
 	// thousandths inside the sphere, more than the 1e-3 that the path tracer lifts the next ray off
