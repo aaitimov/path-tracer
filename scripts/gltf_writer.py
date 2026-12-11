@@ -2,8 +2,8 @@
 
 It builds the JSON of a .gltf file and its binary data: meshes from positions, optional normals and
 texture coordinates and triangle indices; materials as glTF dictionaries; nodes with cameras and
-lights (KHR_lights_punctual); and the scene's extras, where this renderer reads its sky
-(docs/scene-format.md, "glTF files"). Binary data goes into a .bin file next to the .gltf, or, for a
+lights (KHR_lights_punctual); and the scene's extras, where this renderer reads its sky or
+environment map (docs/scene-format.md, "glTF files"). Binary data goes into a .bin file next to the .gltf, or, for a
 small file, into the .gltf itself as base64.
 """
 
@@ -181,6 +181,12 @@ class Gltf:
     def sky(self, horizon, zenith):
         self.json["scenes"][0]["extras"] = {"sky": {"horizon": list(horizon),
                                                     "zenith": list(zenith)}}
+
+    def environment(self, image, intensity=1.0, rotation=0.0):
+        """An environment map (a Radiance .hdr file, `image` relative to the .gltf) that lights the
+        scene in place of the sky; rotation in degrees, to the left."""
+        self.json["scenes"][0]["extras"] = {"environment": {
+            "image": image, "intensity": intensity, "rotation": rotation}}
 
     def image(self, uri):
         self.json.setdefault("images", []).append({"uri": uri})

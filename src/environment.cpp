@@ -1,4 +1,5 @@
 #include "environment.h"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -47,6 +48,77 @@ Environment Environment::load(const std::string &path)
 		}
 	}
 	return environment;
+}
+
+EnvironmentDistribution::EnvironmentDistribution(const Environment &environment)
+{
+	const std::size_t width = environment.width;
+	const std::size_t height = environment.height;
+	if (width == 0 || height == 0)
+	{
+		return;
+	}
+	// The shader reads the map bilinearly, so the light in a texel's area comes from it and its
+	// neighbours: each texel weighs as the brightest of the 3 x 3 around it (columns wrap around,
+	// rows stop at the poles). Otherwise a bright texel's light spills into neighbours that light
+	// sampling seldom picks, and bounces that land there are fireflies.
+	std::vector<double> luminance(width * height);
+	for (std::size_t i = 0; i < width * height; ++i)
+	{
+		const float *texel = &environment.texels[3 * i];
+		luminance[i] = 0.2126 * texel[0] + 0.7152 * texel[1] + 0.0722 * texel[2];
+	}
+	std::vector<double> rowSums(height, 0.0);
+	conditional.resize(width * height);
+	for (std::size_t row = 0; row < height; ++row)
+	{
+		const double theta = (static_cast<double>(row) + 0.5) / static_cast<double>(height) * kPi;
+		const double sinTheta = std::sin(theta);
+		std::vector<double> running(width);
+		double sum = 0.0;
+		for (std::size_t column = 0; column < width; ++column)
+		{
+			double brightest = 0.0;
+			for (std::size_t r = row > 0 ? row - 1 : 0; r <= std::min(row + 1, height - 1); ++r)
+			{
+				for (std::size_t k = 0; k < 3; ++k)
+				{
+					const std::size_t c = (column + width - 1 + k) % width;
+					brightest = std::max(brightest, luminance[r * width + c]);
+				}
+			}
+			sum += brightest * sinTheta;
+			running[column] = sum;
+		}
+		rowSums[row] = sum;
+		for (std::size_t column = 0; column < width; ++column)
+		{
+			// A black row is never picked; its columns get even shares all the same.
+			conditional[row * width + column] =
+				sum > 0.0 ? static_cast<float>(running[column] / sum)
+						  : static_cast<float>((static_cast<double>(column) + 1.0) /
+											   static_cast<double>(width));
+		}
+		conditional[row * width + width - 1] = 1.f;
+	}
+	double total = 0.0;
+	for (const double sum : rowSums)
+	{
+		total += sum;
+	}
+	if (!(total > 0.0))
+	{
+		conditional.clear();
+		return;
+	}
+	marginal.resize(height);
+	double running = 0.0;
+	for (std::size_t row = 0; row < height; ++row)
+	{
+		running += rowSums[row];
+		marginal[row] = static_cast<float>(running / total);
+	}
+	marginal[height - 1] = 1.f;
 }
 
 void applyEnvironmentOptions(Scene &scene, const EnvironmentOptions &options)

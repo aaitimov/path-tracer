@@ -93,6 +93,7 @@ area shows whatever colour it stores. They repeat outside [0, 1].
   equirectangular (latitude-longitude): the top row is straight up, the bottom straight down, the middle column in the
   direction -z (ahead of a camera that has not been turned), and the columns to its right turn to the right. `intensity`
   (default 1, in [0, 1e6]) scales it, and `rotation` (degrees, default 0, in [-1e6, 1e6]) turns it to the left about the vertical
-  axis. A file with an environment map never gets the studio sky. The command line's `--environment`,
+  axis. A file with an environment map never gets the studio sky. The map is a light: light sampling
+  aims at its bright parts (an all-black one is not a light). The command line's `--environment`,
   `--environment-intensity` and `--environment-rotation` replace these; with `--environment`, the file's own image is not
   read (it may be missing), but its intensity and rotation still apply unless the command line gives others.

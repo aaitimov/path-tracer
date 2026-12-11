@@ -130,6 +130,11 @@ export __extern_cpp float slangLightPdf(LightsView lights, float3 from, float3 p
 	return lightPdfSolidAngle(lights, from, point, normal);
 }
 
+export __extern_cpp float slangEnvironmentPdf(LightsView lights, float3 direction)
+{
+	return environmentPdf(lights, direction);
+}
+
 export __extern_cpp bool slangPointVisible(SceneView scene, float3 from, float3 point)
 {
 	return isPointVisible(scene, from, point);

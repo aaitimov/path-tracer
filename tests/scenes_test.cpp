@@ -12,9 +12,10 @@
 
 TEST_CASE("scenes: the shipped scenes load, with one light, and the camera sees something")
 {
-	for (const char *name :
-		 {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot", "cornell-glossy",
-		  "cornell-plastic", "sunlit-room", "sunlit-room-morning", "sunlit-room-sunset"})
+	// The outdoor spheres' one light is their environment map.
+	for (const char *name : {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot",
+							 "cornell-glossy", "cornell-plastic", "sunlit-room",
+							 "sunlit-room-morning", "sunlit-room-sunset", "outdoor-spheres"})
 	{
 		CAPTURE(name);
 		LoadedScene loaded = loadSceneByName(name);

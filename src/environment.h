@@ -31,6 +31,31 @@ struct Environment
 	static Environment load(const std::string &path);
 };
 
+/* The environment map's brightness as a distribution to pick directions from, so that light
+ * sampling aims at its bright parts (sampleEnvironment in shaders/lights.slang). Each texel's
+ * weight is the luminance of the brightest texel of the 3 x 3 around it (the shader reads the map
+ * bilinearly, so their light reaches its area) times the sine of its row's angle from straight up
+ * (rows near the poles cover less of the sphere); a row is picked by `marginal`, then a column of
+ * it by `conditional`. Both hold running shares, so a texel's probability is the difference of two
+ * neighbours, which float subtraction gives exactly: the shader's pdf is the density it samples
+ * with. */
+struct EnvironmentDistribution
+{
+	std::vector<float> marginal; // per row: the share of rows 0..r, the last exactly 1
+	std::vector<float>
+		conditional; // per texel: the share of its row's columns 0..c, each row's last 1
+	// Empty for an empty or all-black map, which is then not sampled (a ray finds it only by
+	// leaving the scene).
+
+	EnvironmentDistribution() = default;
+	explicit EnvironmentDistribution(const Environment &environment);
+
+	bool empty() const
+	{
+		return marginal.empty();
+	}
+};
+
 /* The command line's environment options, which replace the scene file's environment map. */
 struct EnvironmentOptions
 {

@@ -131,8 +131,17 @@ void Scene::updateBvh() const
 SceneArrays Scene::arrays() const
 {
 	updateBvh();
-	return {m_triangles, m_shading,	   m_materials,	  m_textures, m_texels,
-			m_bvh,		 m_areaLights, m_pointLights, m_sky,	  m_environment};
+	return {m_triangles,
+			m_shading,
+			m_materials,
+			m_textures,
+			m_texels,
+			m_bvh,
+			m_areaLights,
+			m_pointLights,
+			m_sky,
+			m_environment,
+			m_environmentDistribution};
 }
 
 void Scene::setSky(const Sky &sky)
@@ -151,6 +160,7 @@ void Scene::setEnvironment(Environment environment)
 	}
 	checkEnvironmentIntensity(environment.intensity);
 	checkEnvironmentRotation(environment.rotation);
+	m_environmentDistribution = EnvironmentDistribution(environment);
 	m_environment = std::move(environment);
 }
 
@@ -178,7 +188,8 @@ std::optional<Intersection> Scene::intersect(const Ray &r) const
 
 unsigned Scene::numberOfLights() const
 {
-	return static_cast<unsigned>(m_pointLights.size()) + (m_areaLights.empty() ? 0u : 1u);
+	return static_cast<unsigned>(m_pointLights.size()) + (m_areaLights.empty() ? 0u : 1u) +
+		   (m_environmentDistribution.empty() ? 0u : 1u);
 }
 
 LightSample Scene::sampleLight(const Point3f &from, Rng &rng) const
