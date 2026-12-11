@@ -354,6 +354,10 @@ std::vector<TriangleShading> meshShading(const std::vector<Triangle> &triangles,
 		if (const auto &given = read[i].normals; given.has_value())
 		{
 			normals = given.value();
+			for (Normal3f &n : normals)
+			{
+				n = n == Normal3f(0.f) ? face : n; // nothing left of it after the scale
+			}
 		}
 		else if (smooth)
 		{
@@ -422,12 +426,16 @@ Mesh readMesh(const json &value, const MaterialTable &materials, const std::stri
 	const Vec3f translate = value.contains("translate") ? readVec3(field(value, "translate", where))
 														: Vec3f(0.f, 0.f, 0.f);
 	const auto transform = [&](const Point3f &p) { return p * scale + translate; };
-	// A normal goes through the inverse transpose of the transform: for a scale, divided by it.
-	const auto transformNormal = [&](const Normal3f &n) { return glm::normalize(n / scale); };
-	if (!(scale.x != 0.f && scale.y != 0.f && scale.z != 0.f))
-	{
-		fail(where + ".scale", "must not be zero");
-	}
+	// A normal goes through the inverse transpose of the transform; for a scale that is, up to a
+	// factor, the cofactor (sy sz, sx sz, sx sy), which never divides: a scale of 0 flattens the
+	// mesh, and its normals then point straight out of the plane. Zero if nothing is left of it
+	// (meshShading falls back to the face's normal).
+	const Vec3f cofactor(scale.y * scale.z, scale.x * scale.z, scale.x * scale.y);
+	const auto transformNormal = [&](const Normal3f &n) {
+		const Vec3f m = n * cofactor;
+		const float length = glm::length(m);
+		return length > 0.f && std::isfinite(length) ? m / length : Normal3f(0.f);
+	};
 
 	if (value.contains("obj") == value.contains("triangles"))
 	{

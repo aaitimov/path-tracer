@@ -51,12 +51,13 @@ Vectors and colours are arrays of 3 numbers. Colour components must not be negat
   (`"materials": {"wall": "white", "door": "wood"}`). Faces whose name is not in the map, and faces before any `usemtl`, use `material`,
   which is then optional: it is an error if such faces exist and there is no default. A name in the map that the OBJ does not use is an
   error that lists the names it does use. The `.mtl` file named by `mtllib` is never read.
-  Optional `scale` (a number, or `[x, y, z]`, none of them zero) and `translate` are applied in that order. Winding does not matter for how a surface reflects (surfaces are two-sided); it does for one that emits.
+  Optional `scale` (a number, or `[x, y, z]`) and `translate` are applied in that order. Winding does not matter for how a surface reflects (surfaces are two-sided); it does for one that emits.
   Shading: an OBJ face that gives vertex normals (`vn`) at all three corners of a triangle is shaded smoothly with them, and texture
   coordinates (`vt`) are kept the same way. `"smooth": true` computes vertex normals where the file gives none: at each vertex, the
   average of the normals of the faces that share it (weighted by their angles there), so a curved surface made of flat triangles looks
   curved. Vertices are shared if their positions are exactly equal; every edge is smoothed, so a sharp edge (a box's) should be in a
-  separate mesh. Example: `{"obj": "teapot.obj", "smooth": true, "material": "porcelain"}`.
+  separate mesh. `smooth` needs the faces wound consistently (all counter-clockwise seen from the same side): a face wound the other
+  way partly cancels its neighbours' normals. Example: `{"obj": "teapot.obj", "smooth": true, "material": "porcelain"}`.
 - `lights`: point lights, `{"type": "point", "position": [...], "intensity": ..., "color": [...]}` (`intensity` > 0,
   `color` defaults to white), and suns, `{"type": "sun", "direction": [...], "irradiance": ..., "color": [...]}`: light from
   infinitely far away, arriving from one direction everywhere, with hard shadows. `direction` points towards the sun (from the

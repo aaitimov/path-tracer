@@ -29,10 +29,11 @@ struct ObjData
 };
 
 /*
- * Parses OBJ text. Supported: `v x y z`, `vn x y z` (normalised; zero is an error), `vt u [v [w]]`
- * (v defaults to 0, w is ignored), and `f` with v, v/vt, v//vn or v/vt/vn corners (1-based, or
- * negative to count back from the latest one of their kind). Polygons with more than 3 corners are
- * fan-triangulated. `usemtl NAME` sets the material name of the faces that follow it (see
+ * Parses OBJ text. Supported: `v x y z`, `vn x y z` (normalised; a zero normal, as exporters write
+ * for degenerate faces, counts as none at the corners that use it), `vt u [v [w]]` (v defaults to
+ * 0, w is ignored), and `f` with v, v/vt, v//vn or v/vt/vn corners (1-based, or negative to count
+ * back from the latest one of their kind). Polygons with more than 3 corners are fan-triangulated.
+ * `usemtl NAME` sets the material name of the faces that follow it (see
  * ObjData::triangleMaterials). Every other statement (o, g, s, mtllib, ...) and `#` comments are
  * ignored; the .mtl file itself is never read. Throws std::runtime_error, naming `source` and the
  * line, on malformed input.

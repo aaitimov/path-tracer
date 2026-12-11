@@ -83,13 +83,16 @@ Corner parseCorner(const std::string &token, const ObjData &data, const std::str
 		}
 		else if (slash2 == std::string::npos)
 		{
-			fail(source, line, "'" + token + "' is not a vertex index");
+			fail(source, line, "'" + token + "' has an empty texture coordinate index");
 		}
 	}
 	if (slash2 != std::string::npos)
 	{
-		corner.normal = static_cast<int>(parseIndex(token.substr(slash2 + 1), data.normals.size(),
-													"normal", token, source, line));
+		const unsigned normal = parseIndex(token.substr(slash2 + 1), data.normals.size(), "normal",
+										   token, source, line);
+		// A zero normal (see `vn` in parseObj) counts as none.
+		corner.normal =
+			data.normals[normal] == Normal3f(0.f) ? ObjData::kNone : static_cast<int>(normal);
 	}
 	return corner;
 }
@@ -142,12 +145,11 @@ ObjData parseObj(std::istream &in, const std::string &source)
 			const Normal3f n(parseFloat(args[0], source, lineNumber),
 							 parseFloat(args[1], source, lineNumber),
 							 parseFloat(args[2], source, lineNumber));
+			// Exporters write a zero normal for a degenerate face: kept as zero, so that corners
+			// that use it count as having none, rather than rejecting the file.
 			const float length = glm::length(n);
-			if (!(length > 0.f && std::isfinite(length)))
-			{
-				fail(source, lineNumber, "a normal must not be zero");
-			}
-			data.normals.push_back(n / length);
+			data.normals.push_back(length > 0.f && std::isfinite(length) ? n / length
+																		 : Normal3f(0.f));
 		}
 		else if (keyword == "vt")
 		{

@@ -2,6 +2,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -151,8 +152,10 @@ namespace
 // `options` (JSON members, or "").
 LoadedScene objScene(const std::string &obj, const std::string &options)
 {
+	// A directory per scene: ctest runs the test cases in parallel.
 	const std::filesystem::path dir =
-		std::filesystem::temp_directory_path() / "pt_scene_file_test_shading";
+		std::filesystem::temp_directory_path() /
+		("pt_scene_file_test_" + std::to_string(std::hash<std::string>()(obj + options)));
 	std::filesystem::create_directories(dir);
 	{
 		std::ofstream file(dir / "mesh.obj");
@@ -244,9 +247,23 @@ TEST_CASE("scene file: an OBJ's own normals win over smooth, and bad options are
 	const std::string tri =
 		R"("materials": {"m": {"type": "diffuse", "color": [1, 1, 1]}}, "meshes": [{"material": "m", "triangles": [[[0, 0, 0], [1, 0, 0], [0, 1, 0]]])";
 	CHECK(mentions(errorOf(scene(tri + R"(, "smooth": 1}])")), "meshes[0].smooth: expected true"));
-	CHECK(mentions(errorOf(scene(tri + R"(, "scale": [1, 0, 1]}])")),
-				   "meshes[0].scale: must not be zero"));
 	CHECK_NOTHROW(parse(scene(tri + R"(, "smooth": true}])")));
+}
+
+TEST_CASE("scene file: a mesh flattened by a zero scale keeps normals out of its plane")
+{
+	// Normals leaning towards +x, on a quad in y = 0 squashed to nothing along y: what is left of
+	// them points straight up, out of the plane, and the mesh loads as before.
+	const LoadedScene loaded =
+		objScene("v -1 0 -1\nv 1 0 -1\nv 1 0 1\nv -1 0 1\nvn 1 1 0\nf 1//1 4//1 3//1 2//1\n",
+				 R"("scale": [0.5, 0, 1])");
+	const auto hit = loaded.scene->intersect(Ray(Vec3f(0.f, 5.f, 0.f), Vec3f(0.f, -1.f, 0.f)));
+	REQUIRE(hit);
+	CHECK(hit->shadingNormal.y == doctest::Approx(1.f));
+	// A normal with nothing left after the scale ((1, 0, 0), squashed along y and z) falls back
+	// to the face's.
+	CHECK_NOTHROW(objScene("v -1 0 -1\nv 1 0 -1\nv 1 0 1\nvn 1 0 0\nf 1//1 3//1 2//1\n",
+						   R"("scale": [1, 0, 0])"));
 }
 
 namespace

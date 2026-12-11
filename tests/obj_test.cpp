@@ -199,8 +199,6 @@ TEST_CASE("obj: a polygon's triangles keep each corner's normal and texture coor
 TEST_CASE("obj: bad normals, texture coordinates and their indices are rejected")
 {
 	const std::string tri = "v 0 0 0\nv 1 0 0\nv 0 1 0\n";
-	CHECK(errorOf(tri + "vn 0 0 0\n").find("line 4: a normal must not be zero") !=
-		  std::string::npos);
 	CHECK(errorOf(tri + "vn 0 1\n").find("a normal needs 3 coordinates") != std::string::npos);
 	CHECK(errorOf(tri + "vt\n").find("texture coordinates need") != std::string::npos);
 	CHECK(errorOf(tri + "vt nan 0\n").find("not a finite number") != std::string::npos);
@@ -208,10 +206,18 @@ TEST_CASE("obj: bad normals, texture coordinates and their indices are rejected"
 		  std::string::npos);
 	CHECK(errorOf(tri + "f 1/1 2/1 3/1\n").find("texture coordinate index 1 is out of range") !=
 		  std::string::npos);
-	CHECK(errorOf(tri + "f 1/ 2 3\n").find("is not a vertex index") != std::string::npos);
+	CHECK(errorOf(tri + "f 1/ 2 3\n").find("has an empty texture coordinate index") !=
+		  std::string::npos);
 	CHECK(errorOf(tri + "vn 0 0 1\nf 1//x 2 3\n").find("is not a normal index") !=
 		  std::string::npos);
 	// Negative indices count back from the latest normal.
 	const ObjData d = parse(tri + "vn 0 0 1\nvn 1 0 0\nf 1//-1 2//-2 3//-1\n");
 	CHECK(d.triangleNormals[0] == std::array<int, 3>{1, 0, 1});
+}
+
+TEST_CASE("obj: a zero normal, as exporters write for degenerate faces, counts as none")
+{
+	const ObjData d = parse("v 0 0 0\nv 1 0 0\nv 0 1 0\nvn 0 0 0\nvn 0 0 1\nf 1//1 2//2 3//2\n");
+	REQUIRE(d.triangles.size() == 1);
+	CHECK(d.triangleNormals[0] == std::array<int, 3>{ObjData::kNone, 1, 1});
 }
