@@ -22,7 +22,8 @@ private:
 	std::uint32_t m_smooth =
 		0; // set by Scene::addMesh: 1 with shading data, 3 with a normal map too
 	Vec3f m_e2;
-	float m_pad2 = 0.f;
+	// How many triangles the scene had before this one; set by Scene::addMesh (TriangleData.id).
+	std::uint32_t m_id = 0;
 	Normal3f m_normal;
 	float m_pad3 = 0.f;
 

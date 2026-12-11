@@ -31,7 +31,6 @@ enum Slot : NSUInteger
 	kTexels,
 	kSrgbToLinear,
 	kNodes,
-	kOrder,
 	kAreaTriangles,
 	kCumulativeArea,
 	kPointLights,
@@ -102,7 +101,6 @@ public:
 		m_buffers[kTexels] = buffer(scene.texels);
 		m_buffers[kSrgbToLinear] = buffer(srgbToLinearTable());
 		m_buffers[kNodes] = buffer(scene.bvh.nodes());
-		m_buffers[kOrder] = buffer(scene.bvh.order());
 		m_buffers[kAreaTriangles] = buffer(scene.areaLights.triangles());
 		m_buffers[kCumulativeArea] = buffer(scene.areaLights.cumulativeArea());
 		m_buffers[kPointLights] = buffer(scene.pointLights);

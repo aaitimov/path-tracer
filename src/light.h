@@ -65,6 +65,15 @@ public:
 		return m_triangles;
 	}
 
+	/* The scene's triangles were reordered: the one at index i is now at newIndex[i]. */
+	void renumber(const std::vector<std::uint32_t> &newIndex)
+	{
+		for (std::uint32_t &index : m_triangles)
+		{
+			index = newIndex[index];
+		}
+	}
+
 	const std::vector<float> &cumulativeArea() const
 	{
 		return m_cumulativeArea;

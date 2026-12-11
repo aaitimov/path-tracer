@@ -4,7 +4,10 @@
 
 namespace
 {
-constexpr std::size_t kMaxLeafSize = 4;
+// A leaf holds at most this many primitives (the SAH may stop earlier). Measured on an M1 against
+// 4: the sunlit room renders 13% faster on the GPU, other scenes about the same; 1 and 8 were no
+// better.
+constexpr std::size_t kMaxLeafSize = 2;
 // Below this depth the tree is not split any more: a node becomes a leaf. It keeps the recursion of
 // the build shallow, whatever the input (boxes spaced exponentially along a line would otherwise
 // make the tree as deep as there are boxes). No real scene comes close (the most skewed one tried

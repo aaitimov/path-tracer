@@ -32,7 +32,9 @@ __extern_cpp public struct TriangleData
 	public uint smooth; // bit 1: the triangle has shading data (SceneView::shading) to interpolate;
 						// bit 2: its material has a normal map
 	public float3 e2;
-	public float pad2;
+	// How many triangles the scene had before this one (Scene::addMesh): breaks ties between
+	// equally distant hits. The scene stores its triangles in the tree's order, not this one.
+	public uint id;
 	public float3 normal;  // unit length, on the side from which a, b, c are counter-clockwise
 	public float pad3;
 }
@@ -56,8 +58,9 @@ __extern_cpp public struct TriangleShadingData
 
 // The nodes are in depth-first order: an inner node is followed by its left child's subtree, then
 // its right child's. Its `offset` is the index just past its whole subtree, where the traversal
-// goes on if the ray misses it. A leaf has count > 0 primitives, at `offset` in SceneView::order;
-// the node after it is the next to visit either way.
+// goes on if the ray misses it. A leaf has count > 0 triangles, at `offset` in SceneView::triangles
+// (the scene stores them in the tree's order, so no index array is read on the way). The node
+// after a leaf is the next to visit either way.
 __extern_cpp public struct BvhNode
 {
 	public float3 boxMin;
@@ -90,8 +93,6 @@ __extern_cpp public struct SceneView
 	// The linear value of each 8-bit sRGB value (256 of them): cheaper than the curve's pow.
 	public StructuredBuffer<float> srgbToLinear;
 	public StructuredBuffer<BvhNode> nodes;
-	// Triangle indices grouped by leaf.
-	public StructuredBuffer<uint> order;
 	public uint nodeCount;
 }
 
@@ -185,8 +186,8 @@ bool emits(SceneView scene, uint material)
  * tMax) and returns its index (or kNoPrimitive); window panes (Material::thinGlass) it crosses
  * instead multiply `transmittance` by what they let through. Otherwise finds the nearest hit at a
  * distance above 0 and returns its index, with the distance in tMax. Of exactly equally distant
- * hits an emitting one wins (a light lying in a ceiling shows), and otherwise the lowest index,
- * whatever order the tree visits them in.
+ * hits an emitting one wins (a light lying in a ceiling shows), and otherwise the one added to the
+ * scene first (the lowest TriangleData.id), whatever order the tree visits them in.
  *
  * Without a stack: the nodes are in depth-first order, so the next node to visit after one is
  * entered, or after a leaf, is simply the next one, and after one is missed it is the node just
@@ -200,6 +201,7 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 	const float3 invDirection = 1.0f / direction;
 	const bool parallel = any(isinf(invDirection));
 	uint best = kNoPrimitive;
+	uint bestId = 0u;
 	bool bestEmits = false;
 	uint current = 0u;
 	while (current < scene.nodeCount)
@@ -213,7 +215,7 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 		}
 		for (uint i = 0u; i < node.count; ++i)
 		{
-			const uint index = scene.order[node.offset + i];
+			const uint index = node.offset + i;
 			const TriangleData triangle = scene.triangles[index];
 			float t = 0.0f;
 			if (!intersectTriangle(triangle, origin, direction, t))
@@ -242,15 +244,18 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 				}
 				continue;
 			}
-			if (!(t > 0.0f))
+			// Behind the nearest hit so far: no need to read its material (about 2% of a render of
+			// a big scene).
+			if (!(t > 0.0f) || (best != kNoPrimitive && t > tMax))
 			{
 				continue;
 			}
 			const bool hitEmits = emits(scene, material);
 			if (best == kNoPrimitive || t < tMax ||
-				(t == tMax && (hitEmits != bestEmits ? hitEmits : index < best)))
+				(hitEmits != bestEmits ? hitEmits : triangle.id < bestId))
 			{
 				best = index;
+				bestId = triangle.id;
 				bestEmits = hitEmits;
 				tMax = t;
 			}
