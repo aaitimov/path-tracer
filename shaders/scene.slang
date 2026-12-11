@@ -29,11 +29,28 @@ __extern_cpp public struct TriangleData
 	public float3 a;	   // a vertex; the others are a + e1 and a + e2
 	public uint material;  // index into SceneView::materials
 	public float3 e1;
-	public float pad1;
+	public uint smooth; // 1 if the triangle has shading data (SceneView::shading) to interpolate
 	public float3 e2;
 	public float pad2;
 	public float3 normal;  // unit length, on the side from which a, b, c are counter-clockwise
 	public float pad3;
+}
+
+// How a triangle is shaded, beside it in its own array (SceneView::shading, same index): a normal
+// and texture coordinates (uv) at each vertex, interpolated at the hit. Kept out of TriangleData so
+// that the traversal, which tests many triangles, reads no more memory; only the nearest hit reads
+// this. A flat triangle has its geometric normal at all three vertices. 64 bytes: float3 members
+// are followed by a 4-byte one, as in the other structs.
+__extern_cpp public struct TriangleShadingData
+{
+	public float3 normalA; // at vertex a; unit length, on either side of the triangle
+	public float uA;
+	public float3 normalB; // at b = a + e1
+	public float vA;
+	public float3 normalC; // at c = a + e2
+	public float pad;
+	public float2 uvB;
+	public float2 uvC;
 }
 
 __extern_cpp public struct SphereData
@@ -61,6 +78,7 @@ __extern_cpp public struct BvhNode
 __extern_cpp public struct SceneView
 {
 	public StructuredBuffer<TriangleData> triangles;
+	public StructuredBuffer<TriangleShadingData> shading; // one per triangle
 	public StructuredBuffer<SphereData> spheres;
 	public StructuredBuffer<MaterialData> materials;
 	public StructuredBuffer<BvhNode> nodes;
@@ -71,15 +89,21 @@ __extern_cpp public struct SceneView
 	public uint nodeCount;
 }
 
-// What a ray hit, with the normal turned to face the ray.
+// What a ray hit, with the normals turned to face the ray.
 __extern_cpp public struct SurfaceHit
 {
 	public float t;
 	public uint material;
+	// The geometric normal: of the surface itself. For offsetting rays off the surface, and for
+	// which side of it a direction is on.
 	public float3 normal;
 	public bool frontFace;	 // the ray arrived on the side the winding normal faces
 	public float3 emission; // black unless the surface emits towards the ray
 	public bool found;
+	// The shading normal: the vertex normals interpolated, for the BSDF. On the same side as
+	// `normal`; the two are equal on flat triangles and spheres.
+	public float3 shadingNormal;
+	public float2 uv; // texture coordinates
 }
 
 /* Moller-Trumbore ray/triangle intersection (Moller and Trumbore, "Fast, Minimum Storage
@@ -300,6 +324,8 @@ public SurfaceHit noHit()
 	hit.normal = float3(0.0f);
 	hit.frontFace = true;
 	hit.emission = float3(0.0f);
+	hit.shadingNormal = float3(0.0f);
+	hit.uv = float2(0.0f);
 	return hit;
 }
 
@@ -314,6 +340,46 @@ public SurfaceHit triangleHit(TriangleData triangle, float3 direction, float t)
 	// on the side the ray arrived from, whatever the triangle's winding.
 	hit.frontFace = dot(triangle.normal, direction) < 0.0f;
 	hit.normal = hit.frontFace ? triangle.normal : -triangle.normal;
+	hit.shadingNormal = hit.normal;
+	hit.uv = float2(0.0f);
+	return hit;
+}
+
+/* Where on the triangle the ray crosses its plane, as the weights (u, v) of the vertices b and c:
+ * the point is a + u e1 + v e2, and a's weight is 1 - u - v. The same formulas as
+ * intersectTriangle. */
+public float2 barycentrics(TriangleData triangle, float3 origin, float3 direction)
+{
+	const float3 p = cross(direction, triangle.e2);
+	const float det = dot(triangle.e1, p);
+	const float3 s = origin - triangle.a;
+	const float3 q = cross(s, triangle.e1);
+	return float2(dot(s, p), dot(direction, q)) / det;
+}
+
+/* `hit` (from triangleHit) with the triangle's shading: the vertex normals and texture coordinates
+ * interpolated where the ray crosses it. */
+public SurfaceHit shadeTriangleHit(SurfaceHit hit, TriangleData triangle,
+								   TriangleShadingData shading, float3 origin, float3 direction)
+{
+	const float2 uv = barycentrics(triangle, origin, direction);
+	const float wa = 1.0f - uv.x - uv.y;
+	hit.uv = wa * float2(shading.uA, shading.vA) + uv.x * shading.uvB + uv.y * shading.uvC;
+	const float3 n = wa * shading.normalA + uv.x * shading.normalB + uv.y * shading.normalC;
+	// Turned to face the ray, like the geometric normal: whichever way the file's normals point
+	// relative to the winding. If they nearly cancel out or lie almost in the surface, or the ray
+	// arrives from behind the interpolated normal (near a smooth mesh's silhouette, where the BSDFs
+	// could not handle the view direction: glass would refract from the wrong side), the geometric
+	// normal stays.
+	const float side = dot(n, hit.normal);
+	if (abs(side) > 1e-4f * length(n))
+	{
+		const float3 shading = normalize(side > 0.0f ? n : -n);
+		if (dot(shading, direction) < 0.0f)
+		{
+			hit.shadingNormal = shading;
+		}
+	}
 	return hit;
 }
 
@@ -328,6 +394,11 @@ public SurfaceHit sphereHit(SphereData sphere, float3 origin, float3 direction, 
 	// frontFace: the ray arrives from outside. The normal faces the incoming ray, as for triangles.
 	hit.frontFace = dot(normal, direction) < 0.0f;
 	hit.normal = hit.frontFace ? normal : -normal;
+	hit.shadingNormal = hit.normal;
+	// Longitude and latitude: u = 0 at -x, growing towards -z, around the y axis; v = 0 at the
+	// bottom (-y), 1 at the top.
+	hit.uv = float2(0.5f + atan2(normal.z, normal.x) / (2.0f * kPi),
+					acos(clamp(-normal.y, -1.0f, 1.0f)) / kPi);
 	return hit;
 }
 
@@ -344,7 +415,19 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	SurfaceHit hit;
 	if (index < scene.triangleCount)
 	{
-		hit = triangleHit(scene.triangles[index], direction, t);
+		const TriangleData triangle = scene.triangles[index];
+		hit = triangleHit(triangle, direction, t);
+		// A flat triangle keeps its geometric normal, and its texture coordinates are the
+		// barycentric ones (TriangleShading::flat), without reading its shading data: on the GPU
+		// that read made a render about 4% slower.
+		if (triangle.smooth != 0u)
+		{
+			hit = shadeTriangleHit(hit, triangle, scene.shading[index], origin, direction);
+		}
+		else
+		{
+			hit.uv = barycentrics(triangle, origin, direction);
+		}
 	}
 	else
 	{

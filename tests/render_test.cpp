@@ -5,6 +5,7 @@
 #include <cmath>
 #include <memory>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include "test_scenes.h"
@@ -873,6 +874,115 @@ TEST_CASE("path: a light behind the surface does not light it, even when nothing
 		const Color c =
 			renderer.tracePath(Ray(hit + Vec3f(0.f, 5.f, 0.f), Vec3f(0.f, -1.f, 0.f)), rng);
 		CHECK(c.r == 0.f);
+	}
+}
+
+namespace
+{
+// floorTriangle with the same vertex normal `normal` at all three corners: it shades as a plane
+// facing `normal`, while its geometry faces +y.
+void addTiltedFloor(Scene &scene, MaterialId material, const Normal3f &normal)
+{
+	scene.addMesh({floorTriangle(material)},
+				  {TriangleShading({normal, normal, normal}, std::array<TexCoord, 3>{})});
+}
+} // namespace
+
+TEST_CASE("path: a smooth normal shades a point light by its own cosine")
+{
+	// As "a point light gives exactly the direct light", but the vertex normals lean 30 degrees
+	// from the light straight above: the light arrives at cos 30 to the shading normal.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	addTiltedFloor(*scene, grey, Normal3f(0.5f, std::sqrt(3.f) / 2.f, 0.f));
+	const float intensity = 100.f;
+	scene->addPointLight({Point3f(-2.f, 4.f, 2.f), intensity, Color(1.f, 1.f, 1.f)});
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	const double pi = 3.14159265358979323846;
+	const double expected = intensity / pi / (4.0 * 16.0) * (0.5 / pi) * std::sqrt(3.0) / 2.0;
+	for (unsigned i = 0; i < 16; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		const Color c =
+			renderer.tracePath(Ray(Point3f(-2.f, 5.f, 2.f), Vec3f(0.f, -1.f, 0.f)), rng);
+		CHECK(c.r == doctest::Approx(expected).epsilon(1e-3));
+	}
+}
+
+TEST_CASE("path: a light behind the surface does not light it, even if the smooth normal faces it")
+{
+	// As "a light behind the surface does not light it", with vertex normals leaning towards the
+	// light: in front of the shading normal, but behind the surface itself.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	addTiltedFloor(*scene, grey, glm::normalize(Vec3f(1.f, 0.3f, -1.f)));
+	const Point3f light(20.f, -0.02f, -20.f);
+	scene->addPointLight({light, 1e6f, Color(1.f, 1.f, 1.f)});
+	const Point3f hit(-0.5f, 0.f, 0.5f);
+	REQUIRE(scene->isPointVisible(hit + Vec3f(0.f, 1e-3f, 0.f), light));
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	for (unsigned i = 0; i < 16; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		const Color c =
+			renderer.tracePath(Ray(hit + Vec3f(0.f, 5.f, 0.f), Vec3f(0.f, -1.f, 0.f)), rng);
+		CHECK(c.r == 0.f);
+	}
+}
+
+TEST_CASE("path: light under a floor does not leak through it along a smooth normal")
+{
+	// A floor whose vertex normals lean far over, and a lamp under it shining up at its underside.
+	// Bounces around the shading normal often point into the floor; they must end there, not go
+	// on from its far side, so the top of the floor gets no light at all.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.8f, 0.8f, 0.8f)));
+	const MaterialId lamp = scene->addMaterial(
+		Material::diffuse(Color(0.f, 0.f, 0.f)).emitting(Color(10.f, 10.f, 10.f)));
+	addTiltedFloor(*scene, grey, glm::normalize(Vec3f(1.f, 0.2f, 0.f)));
+	// Facing up (counter-clockwise from +y), under the floor's inside (x < z).
+	scene->addMesh({Triangle(Point3f(-5.f, -1.f, -5.f), Point3f(-5.f, -1.f, 5.f),
+							 Point3f(5.f, -1.f, 5.f), lamp)});
+	const Renderer renderer = pathTracer(std::move(scene));
+
+	double sum = 0.0;
+	for (unsigned i = 0; i < 256; ++i)
+	{
+		Rng rng(7, i, 0, 0);
+		sum += renderer.tracePath(Ray(Point3f(-2.f, 5.f, 2.f), Vec3f(0.f, -1.f, 0.f)), rng).r;
+	}
+	CHECK(sum == 0.0);
+}
+
+TEST_CASE("path: a floor with leaning normals under a uniform sky loses a known share of light")
+{
+	// A white floor under a sky of 1 reflects exactly 1 (as in "a floor under a uniform sky").
+	// With leaning vertex normals, the bounces sampled around the shading normal that point into
+	// the floor end there (no leaking), so some light is lost: a known bias, which grows with the
+	// lean (docs/techniques.md). Pinned here so a change to it is noticed.
+	const std::array<std::pair<float, double>, 4> expected{
+		{{0.f, 1.0}, {15.f, 0.982}, {30.f, 0.932}, {60.f, 0.749}}};
+	for (const auto &[degrees, value] : expected)
+	{
+		CAPTURE(degrees);
+		auto scene = std::make_unique<Scene>();
+		const MaterialId white = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
+		const float a = degrees * 3.14159265f / 180.f;
+		addTiltedFloor(*scene, white, Normal3f(std::sin(a), std::cos(a), 0.f));
+		// Under the floor, so light sampling adds nothing.
+		scene->addPointLight({Point3f(-2.f, -40.f, 2.f), 1.f, Color(1.f, 1.f, 1.f)});
+		scene->setSky({Color(1.f, 1.f, 1.f), Color(1.f, 1.f, 1.f)});
+		const Renderer renderer = pathTracer(std::move(scene));
+		double sum = 0.0;
+		const unsigned n = 4096;
+		for (unsigned i = 0; i < n; ++i)
+		{
+			Rng rng(7, i, 0, 0);
+			sum += renderer.tracePath(Ray(Point3f(-2.f, 5.f, 2.f), Vec3f(0.f, -1.f, 0.f)), rng).r;
+		}
+		CHECK(sum / n == doctest::Approx(value).epsilon(0.01));
 	}
 }
 

@@ -1,9 +1,11 @@
 #include <doctest/doctest.h>
 
+#include <array>
 #include <cmath>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "gpu.h"
 #include "renderer.h"
@@ -131,6 +133,83 @@ TEST_CASE("gpu: every scene renders as on the CPU, up to float rounding")
 		checkAgreement(cpu, gpu);
 		CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
 	}
+}
+
+namespace
+{
+// A sphere of triangles (an octahedron, each face split into 4^levels) with smooth normals: the
+// direction from the centre at each vertex. Leaning normals across each face, so every hit reads
+// and interpolates the shading data.
+void addSmoothSphere(Scene &scene, const Point3f &centre, float radius, MaterialId material)
+{
+	std::vector<std::array<Vec3f, 3>> faces;
+	const Vec3f x(1.f, 0.f, 0.f), y(0.f, 1.f, 0.f), z(0.f, 0.f, 1.f);
+	for (const Vec3f &sx : {x, -x})
+	{
+		for (const Vec3f &sy : {y, -y})
+		{
+			for (const Vec3f &sz : {z, -z})
+			{
+				// Counter-clockwise seen from outside.
+				const bool flip = (sx.x * sy.y * sz.z) < 0.f;
+				faces.push_back(flip ? std::array<Vec3f, 3>{sx, sz, sy}
+									 : std::array<Vec3f, 3>{sx, sy, sz});
+			}
+		}
+	}
+	for (int level = 0; level < 3; ++level)
+	{
+		std::vector<std::array<Vec3f, 3>> finer;
+		for (const auto &[a, b, c] : faces)
+		{
+			const Vec3f ab = glm::normalize(a + b), bc = glm::normalize(b + c),
+						ca = glm::normalize(c + a);
+			finer.push_back({a, ab, ca});
+			finer.push_back({ab, b, bc});
+			finer.push_back({ca, bc, c});
+			finer.push_back({ab, bc, ca});
+		}
+		faces = finer;
+	}
+	std::vector<Triangle> triangles;
+	std::vector<TriangleShading> shading;
+	for (const auto &[a, b, c] : faces)
+	{
+		triangles.emplace_back(centre + radius * a, centre + radius * b, centre + radius * c,
+							   material);
+		shading.emplace_back(
+			std::array<Normal3f, 3>{a, b, c},
+			std::array<TexCoord, 3>{TexCoord(0.f), TexCoord(1.f, 0.f), TexCoord(0.f, 1.f)});
+	}
+	scene.addMesh(triangles, shading);
+}
+} // namespace
+
+TEST_CASE("gpu: smooth-shaded meshes render as on the CPU")
+{
+	// The Cornell box with a smooth glass ball and a smooth diffuse one.
+	const auto make = [] {
+		LoadedScene loaded = loadSceneByName("cornell");
+		const MaterialId glass =
+			loaded.scene->addMaterial(Material::glass(Color(1.f, 1.f, 1.f), 1.5f));
+		const MaterialId white =
+			loaded.scene->addMaterial(Material::diffuse(Color(0.8f, 0.8f, 0.8f)));
+		addSmoothSphere(*loaded.scene, Point3f(400.f, 100.f, 300.f), 90.f, glass);
+		addSmoothSphere(*loaded.scene, Point3f(180.f, 260.f, 250.f), 70.f, white);
+		Renderer result(loaded.camera.makeCamera(64, 64), std::move(loaded.scene));
+		result.setSeed(11);
+		return result;
+	};
+	Renderer cpu = make();
+	Renderer gpu = make();
+	if (!haveGpu(gpu))
+	{
+		return;
+	}
+	cpu.render(8);
+	gpu.render(8);
+	checkAgreement(cpu, gpu);
+	CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
 }
 
 TEST_CASE("gpu: reset and a new camera size start again, as on the CPU")

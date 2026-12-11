@@ -18,6 +18,7 @@ private:
 	// Flat arrays: the triangles of all meshes together, and the spheres. The BVH covers both; its
 	// primitive i is triangle i, or sphere i - m_triangles.size().
 	std::vector<Triangle> m_triangles;
+	std::vector<TriangleShading> m_shading; // one per triangle
 	std::vector<Material> m_materials;
 	std::vector<Sphere> m_spheres;
 	std::vector<PointLight> m_pointLights;
@@ -48,8 +49,11 @@ public:
 	/* The add functions below throw std::invalid_argument if an object uses a material id that has
 	 * not been added yet, so queries can index the table without checking. */
 
-	/* Triangles whose material emits are lights as well as surfaces. */
-	void addMesh(const std::vector<Triangle> &mesh);
+	/* Triangles whose material emits are lights as well as surfaces. `shading` has the vertex
+	 * normals and texture coordinates of each triangle (smooth shading); empty for flat triangles
+	 * (TriangleShading::flat). Also throws if it is neither empty nor one per triangle. */
+	void addMesh(const std::vector<Triangle> &mesh,
+				 const std::vector<TriangleShading> &shading = {});
 
 	/* Also throws for an emitting material: spheres cannot be sampled as lights yet. */
 	void addSphere(const Sphere &sphere);

@@ -148,8 +148,18 @@ struct ShaderLayout
 
 	static_assert(sizeof(Triangle) == sizeof(TriangleData) && sizeof(Triangle) == 64);
 	static_assert(offsetof(Triangle, m_a) == 0 && offsetof(Triangle, m_material) == 12);
-	static_assert(offsetof(Triangle, m_e1) == 16 && offsetof(Triangle, m_e2) == 32);
+	static_assert(offsetof(Triangle, m_e1) == 16 && offsetof(Triangle, m_smooth) == 28);
+	static_assert(offsetof(Triangle, m_e2) == 32);
 	static_assert(offsetof(Triangle, m_normal) == 48);
+
+	static_assert(sizeof(TriangleShading) == sizeof(TriangleShadingData) &&
+				  sizeof(TriangleShading) == 64);
+	static_assert(offsetof(TriangleShading, m_normalA) == 0 &&
+				  offsetof(TriangleShading, m_uA) == 12);
+	static_assert(offsetof(TriangleShading, m_normalB) == 16 &&
+				  offsetof(TriangleShading, m_vA) == 28);
+	static_assert(offsetof(TriangleShading, m_normalC) == 32 &&
+				  offsetof(TriangleShading, m_uvB) == 48 && offsetof(TriangleShading, m_uvC) == 56);
 
 	static_assert(sizeof(Sphere) == sizeof(SphereData) && sizeof(Sphere) == 32);
 	static_assert(offsetof(Sphere, m_center) == 0 && offsetof(Sphere, m_radius) == 12);
@@ -214,6 +224,7 @@ SceneView viewOf(const SceneArrays &scene)
 {
 	SceneView view;
 	view.triangles_0 = bufferOf<TriangleData>(scene.triangles);
+	view.shading_0 = bufferOf<TriangleShadingData>(scene.shading);
 	view.spheres_0 = bufferOf<SphereData>(scene.spheres);
 	view.materials_0 = bufferOf<MaterialData>(scene.materials);
 	view.nodes_0 = bufferOf<BvhNode>(scene.bvh.nodes());
@@ -246,6 +257,8 @@ std::optional<Intersection> toIntersection(const SurfaceHit &hit)
 	Intersection intersection(hit.t_0, hit.material_1, toVector(hit.normal_1));
 	intersection.frontFace = hit.frontFace_0;
 	intersection.emission = toColor(hit.emission_1);
+	intersection.shadingNormal = toVector(hit.shadingNormal_0);
+	intersection.uv = TexCoord(hit.uv_0.x, hit.uv_0.y);
 	return intersection;
 }
 } // namespace

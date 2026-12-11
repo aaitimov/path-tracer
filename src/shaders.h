@@ -16,6 +16,7 @@
 struct SceneArrays
 {
 	const std::vector<Triangle> &triangles;
+	const std::vector<TriangleShading> &shading; // one per triangle
 	const std::vector<Sphere> &spheres;
 	const std::vector<Material> &materials;
 	const Bvh &bvh;

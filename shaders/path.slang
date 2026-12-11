@@ -107,7 +107,9 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	// faces the ray). Secondary rays start here so float error cannot place their origin behind
 	// the surface and make them hit the surface they just left.
 	const float3 point = path.origin + path.direction * hit.t + hit.normal * kSurfaceOffset;
-	const float3 normal = hit.normal;
+	// The BSDF sees the shading normal (smooth on a mesh with vertex normals); offsets and the
+	// sides of the surface go by the geometric one, hit.normal.
+	const float3 normal = hit.shadingNormal;
 	const MaterialData material = scene.materials[hit.material];
 	const float3 wo = -path.direction;
 
@@ -143,12 +145,13 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 		setDimension(rng, bounceDimension(path.depth, 0u));
 		const LightSampleData light = sampleLight(scene, lights, point, rng);
 		const float3 wi = light.direction;
-		// One-sided: a light behind the surface (cos <= 0) must not light it.
+		// One-sided: a light behind the surface (cos <= 0) must not light it, by either normal (a
+		// smooth normal can lean towards a light that the surface itself faces away from).
 		const float cosSurface = dot(wi, normal);
-		if (light.pdf > 0.0f && cosSurface > 0.0f && !isBlack(light.emission))
+		if (light.pdf > 0.0f && cosSurface > 0.0f && dot(wi, hit.normal) > 0.0f &&
+			!isBlack(light.emission))
 		{
-			const float3 f =
-				evalBsdf(material, wi, wo, normal) * cosSurface;
+			const float3 f = evalBsdf(material, wi, wo, normal) * cosSurface;
 			// A point light cannot be hit by a bounce, so light sampling is its only strategy.
 			float weight = 1.0f;
 			if (!light.isDelta)
@@ -175,6 +178,14 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	bool isDelta;
 	float3 direction;
 	sampleBsdf(material, wo, normal, hit.frontFace, u1, u2, direction, f, pdf, isDelta);
+	// A direction on one side of the shading normal but the other side of the surface itself (a
+	// reflection that would go into the surface, or a refraction out of it) would let light leak
+	// through: the path ends.
+	if ((dot(direction, normal) > 0.0f) != (dot(direction, hit.normal) > 0.0f))
+	{
+		path.done = true;
+		return;
+	}
 
 	// A direction through the surface (refraction) starts on the far side of it.
 	const bool through = dot(direction, hit.normal) < 0.0f;
@@ -308,18 +319,22 @@ public PixelFeatures pixelFeatures(SceneView scene, LightsView lights, CameraDat
 			{
 				// Glass, as the OIDN manual suggests: albedo 1, and the normal of its surface.
 				features.albedo += tint;
-				features.normal += hit.normal;
+				features.normal += hit.shadingNormal;
 				break;
 			}
-			if (material.type != kMirror || bounce + 1u == kFeatureMirrorBounces)
+			// A reflection about a smooth normal can point into the surface; stop at the mirror
+			// then, as a path would end there.
+			const float3 reflected = reflect(direction, hit.shadingNormal);
+			if (material.type != kMirror || bounce + 1u == kFeatureMirrorBounces ||
+				!(dot(reflected, hit.normal) > 0.0f))
 			{
 				features.albedo += tint * (isBlack(hit.emission) ? material.color : float3(1.0f));
-				features.normal += hit.normal;
+				features.normal += hit.shadingNormal;
 				break;
 			}
 			tint *= material.color;
 			origin = origin + direction * hit.t + hit.normal * kSurfaceOffset;
-			direction = reflect(direction, hit.normal);
+			direction = reflected;
 		}
 	}
 	if (samples > 0u)

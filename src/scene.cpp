@@ -9,8 +9,12 @@ MaterialId Scene::addMaterial(const Material &material)
 	return static_cast<MaterialId>(m_materials.size() - 1);
 }
 
-void Scene::addMesh(const std::vector<Triangle> &mesh)
+void Scene::addMesh(const std::vector<Triangle> &mesh, const std::vector<TriangleShading> &shading)
 {
+	if (!shading.empty() && shading.size() != mesh.size())
+	{
+		throw std::invalid_argument("A mesh needs shading data for every triangle, or none");
+	}
 	// Check the whole mesh first, so that a rejected one leaves the scene as it was.
 	if (!std::all_of(mesh.begin(), mesh.end(), [this](const Triangle &triangle) {
 			return triangle.material() < m_materials.size();
@@ -18,13 +22,16 @@ void Scene::addMesh(const std::vector<Triangle> &mesh)
 	{
 		throw std::invalid_argument("A mesh uses a material that is not in the scene");
 	}
-	for (const Triangle &triangle : mesh)
+	for (std::size_t i = 0; i < mesh.size(); ++i)
 	{
+		const Triangle &triangle = mesh[i];
 		if (!m_materials[triangle.material()].emission().isBlack())
 		{
 			m_areaLights.add(static_cast<std::uint32_t>(m_triangles.size()), triangle);
 		}
 		m_triangles.push_back(triangle);
+		m_triangles.back().m_smooth = shading.empty() ? 0 : 1;
+		m_shading.push_back(shading.empty() ? TriangleShading::flat(triangle) : shading[i]);
 	}
 	m_bvhStale = true;
 }
@@ -81,7 +88,8 @@ void Scene::updateBvh() const
 SceneArrays Scene::arrays() const
 {
 	updateBvh();
-	return {m_triangles, m_spheres, m_materials, m_bvh, m_areaLights, m_pointLights, m_sky};
+	return {m_triangles, m_shading,	   m_spheres,	  m_materials,
+			m_bvh,		 m_areaLights, m_pointLights, m_sky};
 }
 
 void Scene::setSky(const Sky &sky)
