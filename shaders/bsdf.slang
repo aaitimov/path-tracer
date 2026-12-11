@@ -20,7 +20,7 @@ __extern_cpp public struct MaterialData
     public float3 color;
     public uint type;       // kDiffuse, ...
     public float3 emission; // black unless the material emits
-    public float roughness; // glossy and plastic
+    public float roughness; // glossy, plastic and standard
     public float ior;       // glass and thin glass
     public uint texture;    // multiplies color (kNoTexture for none); never on glass
     public float metallic;  // standard: 0 is plastic, 1 glossy, and between them a blend
@@ -366,7 +366,8 @@ public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool fro
         // The metal's lobe with probability `metallic`, otherwise the dielectric's (u1 rescaled
         // to [0, 1) for the one chosen); pdfBsdf below is the density of the two together.
         const float m = material.metallic;
-        direction = u1 < m ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal, u1 / m, u2)
+        direction = u1 < m ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal,
+                                                   min(u1 / m, kBelowOne), u2)
                            : samplePlasticDirection(roughness, wo, normal,
                                                     min((u1 - m) / (1.0f - m), kBelowOne), u2);
     }

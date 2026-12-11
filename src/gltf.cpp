@@ -237,13 +237,7 @@ private:
 			}
 			const auto positions = read<3>(positionData);
 			const cgltf_accessor *normalData = attribute(primitive, cgltf_attribute_type_normal);
-			// The texture coordinates the base colour texture names (set 0 if none).
-			const cgltf_material *gltfMaterial = primitive.material;
-			const cgltf_int uvSet =
-				gltfMaterial != nullptr && gltfMaterial->has_pbr_metallic_roughness != 0 &&
-						gltfMaterial->pbr_metallic_roughness.base_color_texture.texture != nullptr
-					? gltfMaterial->pbr_metallic_roughness.base_color_texture.texcoord
-					: 0;
+			const cgltf_int uvSet = uvSetOf(primitive.material);
 			const cgltf_accessor *uvData =
 				attribute(primitive, cgltf_attribute_type_texcoord, uvSet);
 			const auto normals = normalData != nullptr && canTransformNormals
@@ -403,6 +397,28 @@ private:
 
 	/* glTF's metallic-roughness material (or an older specular-glossiness one), mapped onto the
 	 * nearest of this renderer's types. */
+	/* The texture coordinate set a material's textures use. A triangle holds one set, so it is
+	 * the first textured slot's: the base colour (or specular-glossiness diffuse) texture's, else
+	 * the metallic-roughness texture's; set 0 without textures. */
+	static cgltf_int uvSetOf(const cgltf_material *m)
+	{
+		if (m == nullptr)
+		{
+			return 0;
+		}
+		for (const cgltf_texture_view *view :
+			 {&m->pbr_metallic_roughness.base_color_texture,
+			  &m->pbr_specular_glossiness.diffuse_texture,
+			  &m->pbr_metallic_roughness.metallic_roughness_texture})
+		{
+			if (view->texture != nullptr)
+			{
+				return view->texcoord;
+			}
+		}
+		return 0;
+	}
+
 	Material convert(const cgltf_material *gltf)
 	{
 		if (gltf == nullptr)
@@ -462,6 +478,10 @@ private:
 				 valuesImage == nullptr)
 		{
 			material = Material::diffuse(base); // a dielectric without its specular reflection
+		}
+		else if (metallic == 1.f && roughness == 0.f && valuesImage == nullptr)
+		{
+			material = Material::mirror(base); // exact, rather than a very narrow lobe
 		}
 		else
 		{

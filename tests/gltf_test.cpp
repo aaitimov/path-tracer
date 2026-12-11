@@ -258,6 +258,8 @@ TEST_CASE("gltf: metallic-roughness materials are standard, glass and diffuse ma
 		 Material::Type::Standard, 1.f, 0.3f, 0.f},
 		{R"({"pbrMetallicRoughness": {"metallicFactor": 0.25, "roughnessFactor": 0}})",
 		 Material::Type::Standard, 0.25f, 0.f, 0.f},
+		{R"({"pbrMetallicRoughness": {"metallicFactor": 1, "roughnessFactor": 0}})",
+		 Material::Type::Mirror, 0.f, 0.f, 0.f},
 		{R"({"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.4}})",
 		 Material::Type::Standard, 0.f, 0.4f, 0.f},
 		{R"({"pbrMetallicRoughness": {"metallicFactor": 0}, "extensions": {"KHR_materials_specular": {"specularFactor": 0}}})",
@@ -503,6 +505,24 @@ TEST_CASE("gltf: a base colour texture is placed by the texture coordinates it n
 	REQUIRE(hit);
 	CHECK(hit->uv.x == doctest::Approx(0.75f));
 	CHECK(hit->uv.y == doctest::Approx(0.5f));
+
+	// Without a base colour texture, the set the metallic-roughness texture names, and the set a
+	// specular-glossiness diffuse texture names.
+	for (
+		const char *materials :
+		{R"([{"pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0, "texCoord": 1}}}])",
+		 R"([{"extensions": {"KHR_materials_pbrSpecularGlossiness": {"diffuseTexture": {"index": 0, "texCoord": 1}}}}])"})
+	{
+		CAPTURE(materials);
+		Square other;
+		other.secondUvs = true;
+		other.materials = materials;
+		other.extra = square.extra;
+		const LoadedScene otherLoaded = load(other);
+		const auto otherHit = otherLoaded.scene->intersect(kDown);
+		REQUIRE(otherHit);
+		CHECK(otherHit->uv.x == doctest::Approx(0.75f));
+	}
 }
 
 TEST_CASE("gltf: base64 sizes, with and without padding")

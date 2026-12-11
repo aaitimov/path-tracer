@@ -102,7 +102,10 @@ format for exchanging 3D scenes: Blender and most other tools export it, and sit
 [glTF sample assets](https://github.com/KhronosGroup/glTF-Sample-Assets) offer models in it. What is read:
 
 - **Meshes** of the default scene (or the first), placed by their nodes' transforms, with vertex normals and texture coordinates
-  (the set the base colour texture names, `TEXCOORD_0` by default). Triangles, triangle strips and fans; points and lines are
+  (one set per triangle: the one the base colour texture names, else the metallic-roughness texture's, `TEXCOORD_0` by
+  default; a material whose textures name different sets reads them all with that one). A primitive without texture
+  coordinates samples its textures at made-up ones (each triangle's corners at (0, 0), (1, 0) and (0, 1)); glTF requires them
+  when a material has textures. Triangles, triangle strips and fans; points and lines are
   skipped. Sparse accessors and quantized data (`KHR_mesh_quantization`) are read. A file that requires an extension this
   reader lacks, such as Draco or meshopt mesh compression or WebP and KTX2 images, is an error that names it. Skins, morph
   targets and animations are ignored (a skinned model renders in its bind pose).
@@ -115,7 +118,8 @@ format for exchanging 3D scenes: Blender and most other tools export it, and sit
   |---|---|
   | transmission (`KHR_materials_transmission`) with a volume (`KHR_materials_volume`, thickness > 0) | `glass`, with `KHR_materials_ior` (default 1.5) |
   | transmission without a volume (glTF's thin-walled case) | `thin-glass` |
-  | metallic 0 with `KHR_materials_specular` factor 0, and no metallic-roughness texture | `diffuse` |
+  | metallic 1 and roughness 0, without a metallic-roughness texture | `mirror` (exact, rather than a very narrow lobe) |
+  | metallic 0 with `KHR_materials_specular` factor 0, and no metallic-roughness texture | `diffuse` (otherwise the extension is ignored: the dielectric part keeps its 4% coat) |
   | older `KHR_materials_pbrSpecularGlossiness` | `standard` with metallic 0, the diffuse colour (and texture) and a roughness of 1 - glossiness |
   | no material | glTF's default: `standard`, white, metallic 1, roughness 1 |
 
