@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cctype>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -11,6 +12,7 @@
 #include <stdexcept>
 #include <utility>
 #include <nlohmann/json.hpp>
+#include "gltf.h"
 #include "light.h"
 #include "obj.h"
 
@@ -796,6 +798,13 @@ LoadedScene parseScene(std::istream &in, const std::string &source, const std::s
 
 LoadedScene loadSceneFile(const std::string &path)
 {
+	std::string extension = std::filesystem::u8path(path).extension().u8string();
+	std::transform(extension.begin(), extension.end(), extension.begin(),
+				   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+	if (extension == ".gltf" || extension == ".glb")
+	{
+		return loadGltfFile(path);
+	}
 	std::ifstream in(path);
 	if (!in)
 	{

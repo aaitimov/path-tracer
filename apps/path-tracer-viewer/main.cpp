@@ -369,7 +369,7 @@ int main(int argc, char **argv)
 	CLI::App app{"Shows a scene in a window and refines it as you look around.\n"
 				 "Left drag: orbit. Shift + left drag, or middle/right drag: pan. Wheel: zoom.\n"
 				 "R: reset the view. S: save the image. Esc: quit."};
-	app.add_option("--scene", options.scene, "JSON scene file")
+	app.add_option("--scene", options.scene, "Scene file: JSON, or glTF (.gltf, .glb)")
 		->required()
 		->check(CLI::ExistingFile);
 	app.add_option("--width", options.width, "Window width in pixels")

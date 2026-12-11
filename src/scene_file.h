@@ -31,5 +31,6 @@ struct LoadedScene
  */
 LoadedScene parseScene(std::istream &in, const std::string &source, const std::string &baseDir);
 
-/* Opens `path` and parses it; OBJ paths are relative to the file's directory. */
+/* Opens `path` and parses it; OBJ paths are relative to the file's directory. A `.gltf` or `.glb`
+ * file is read as glTF instead (loadGltfFile in gltf.h). */
 LoadedScene loadSceneFile(const std::string &path);
