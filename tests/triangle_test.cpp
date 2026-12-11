@@ -338,3 +338,19 @@ TEST_CASE("shading: invalid shading data is rejected")
 	const TriangleShading flat = TriangleShading::flat(makeTriangle());
 	CHECK_THROWS_AS(scene.addMesh({makeTriangle(), makeTriangle()}, {flat}), std::invalid_argument);
 }
+
+TEST_CASE("shading: a ray from behind the smooth normal (near a silhouette) gets the geometric one")
+{
+	// Normals leaning 60 degrees towards +x. A ray coming down steeply sees them; one grazing in
+	// from -x is in front of the surface but behind the leaning normal.
+	const Normal3f leaning(std::sqrt(3.f) / 2.f, 0.f, 0.5f);
+	const auto scene = shadedTriangleScene({leaning, leaning, leaning});
+	const auto steep = scene->intersect(Ray(Vec3f(0.5f, 0.5f, 3.f), Vec3f(0.f, 0.f, -1.f)));
+	REQUIRE(steep);
+	CHECK(steep->shadingNormal.x == doctest::Approx(leaning.x));
+	const Vec3f grazing = glm::normalize(Vec3f(1.f, 0.f, -0.3f));
+	const auto hit = scene->intersect(Ray(Vec3f(0.5f, 0.5f, 0.f) - grazing * 3.f, grazing));
+	REQUIRE(hit);
+	CHECK(hit->frontFace);
+	CHECK(hit->shadingNormal == hit->normal);
+}

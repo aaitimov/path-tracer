@@ -367,12 +367,18 @@ public SurfaceHit shadeTriangleHit(SurfaceHit hit, TriangleData triangle,
 	hit.uv = wa * float2(shading.uA, shading.vA) + uv.x * shading.uvB + uv.y * shading.uvC;
 	const float3 n = wa * shading.normalA + uv.x * shading.normalB + uv.y * shading.normalC;
 	// Turned to face the ray, like the geometric normal: whichever way the file's normals point
-	// relative to the winding. If they nearly cancel out, or lie almost in the surface, the
-	// geometric normal stays.
+	// relative to the winding. If they nearly cancel out or lie almost in the surface, or the ray
+	// arrives from behind the interpolated normal (near a smooth mesh's silhouette, where the BSDFs
+	// could not handle the view direction: glass would refract from the wrong side), the geometric
+	// normal stays.
 	const float side = dot(n, hit.normal);
 	if (abs(side) > 1e-4f * length(n))
 	{
-		hit.shadingNormal = normalize(side > 0.0f ? n : -n);
+		const float3 shading = normalize(side > 0.0f ? n : -n);
+		if (dot(shading, direction) < 0.0f)
+		{
+			hit.shadingNormal = shading;
+		}
 	}
 	return hit;
 }

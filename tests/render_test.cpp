@@ -5,6 +5,7 @@
 #include <cmath>
 #include <memory>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include "test_scenes.h"
@@ -953,6 +954,36 @@ TEST_CASE("path: light under a floor does not leak through it along a smooth nor
 		sum += renderer.tracePath(Ray(Point3f(-2.f, 5.f, 2.f), Vec3f(0.f, -1.f, 0.f)), rng).r;
 	}
 	CHECK(sum == 0.0);
+}
+
+TEST_CASE("path: a floor with leaning normals under a uniform sky loses a known share of light")
+{
+	// A white floor under a sky of 1 reflects exactly 1 (as in "a floor under a uniform sky").
+	// With leaning vertex normals, the bounces sampled around the shading normal that point into
+	// the floor end there (no leaking), so some light is lost: a known bias, which grows with the
+	// lean (docs/techniques.md). Pinned here so a change to it is noticed.
+	const std::array<std::pair<float, double>, 4> expected{
+		{{0.f, 1.0}, {15.f, 0.982}, {30.f, 0.932}, {60.f, 0.749}}};
+	for (const auto &[degrees, value] : expected)
+	{
+		CAPTURE(degrees);
+		auto scene = std::make_unique<Scene>();
+		const MaterialId white = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
+		const float a = degrees * 3.14159265f / 180.f;
+		addTiltedFloor(*scene, white, Normal3f(std::sin(a), std::cos(a), 0.f));
+		// Under the floor, so light sampling adds nothing.
+		scene->addPointLight({Point3f(-2.f, -40.f, 2.f), 1.f, Color(1.f, 1.f, 1.f)});
+		scene->setSky({Color(1.f, 1.f, 1.f), Color(1.f, 1.f, 1.f)});
+		const Renderer renderer = pathTracer(std::move(scene));
+		double sum = 0.0;
+		const unsigned n = 4096;
+		for (unsigned i = 0; i < n; ++i)
+		{
+			Rng rng(7, i, 0, 0);
+			sum += renderer.tracePath(Ray(Point3f(-2.f, 5.f, 2.f), Vec3f(0.f, -1.f, 0.f)), rng).r;
+		}
+		CHECK(sum / n == doctest::Approx(value).epsilon(0.01));
+	}
 }
 
 TEST_CASE("path: inside a closed box whose walls all emit, the radiance is emission / (1 - albedo)")

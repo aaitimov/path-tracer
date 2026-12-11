@@ -322,7 +322,11 @@ public PixelFeatures pixelFeatures(SceneView scene, LightsView lights, CameraDat
 				features.normal += hit.shadingNormal;
 				break;
 			}
-			if (material.type != kMirror || bounce + 1u == kFeatureMirrorBounces)
+			// A reflection about a smooth normal can point into the surface; stop at the mirror
+			// then, as a path would end there.
+			const float3 reflected = reflect(direction, hit.shadingNormal);
+			if (material.type != kMirror || bounce + 1u == kFeatureMirrorBounces ||
+				!(dot(reflected, hit.normal) > 0.0f))
 			{
 				features.albedo += tint * (isBlack(hit.emission) ? material.color : float3(1.0f));
 				features.normal += hit.shadingNormal;
@@ -330,7 +334,7 @@ public PixelFeatures pixelFeatures(SceneView scene, LightsView lights, CameraDat
 			}
 			tint *= material.color;
 			origin = origin + direction * hit.t + hit.normal * kSurfaceOffset;
-			direction = reflect(direction, hit.shadingNormal);
+			direction = reflected;
 		}
 	}
 	if (samples > 0u)

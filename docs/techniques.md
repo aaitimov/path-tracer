@@ -166,11 +166,21 @@ below, with code. "PBRT" in the lists means this book.
   Pictures", 1975), and the BSDF sees that *shading* normal while ray offsets and the sides of the
   surface go by the triangle's own *geometric* normal (`shadeTriangleHit` in `shaders/scene.slang`;
   the data is in `TriangleShadingData`, beside the triangles, so the traversal reads no more
-  memory). The two normals can disagree about which side a direction is on: a light behind the
-  surface but in front of the shading normal must not light it, and a bounce into the surface (or a
-  refraction out of it) would leak light through, so such a path ends (`stepPath`). Read: PBRT, the
-  sections on shading normals; Veach's thesis, section 5.3, on what they do to energy and
-  reciprocity.
+  memory). The two normals can disagree about which side a direction is on:
+  - Near a smooth mesh's silhouette the eye can be behind the shading normal but in front of the
+    surface; the BSDFs cannot handle that (glass would refract from the wrong side), so such a hit
+    keeps the geometric normal.
+  - A light behind the surface but in front of the shading normal must not light it.
+  - A bounce into the surface (or a refraction out of it) would leak light through, so such a path
+    ends (`stepPath`). That loses some light: a white floor under a uniform sky, which should
+    reflect all of it, reflects 98% with normals leaning 15 degrees from the face, 93% at 30 and 75%
+    at 60 (pinned in `render_test.cpp`). PBRT does the same; meshes from modelling tools rarely lean
+    more than a few degrees. Fixing it properly takes a microfacet model of the bent normal
+    (Schussler et al., "Microfacet-based Normal Mapping for Robust Monte Carlo Path Tracing",
+    SIGGRAPH Asia 2017).
+
+  Read: PBRT, the sections on shading normals; Veach's thesis, section 5.3, on what they do to
+  energy and reciprocity.
 - **Bounding volume hierarchy (BVH).** One tree over all the triangles and spheres of a scene
   (`Scene` in `src/scene.cpp`). Primitives are grouped in a tree of bounding boxes so that a ray
   skips whole groups it misses. It turned the 6320-triangle teapot from 6 minutes to 3 seconds.
