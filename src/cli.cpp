@@ -1,5 +1,6 @@
 #include "cli.h"
 #include <CLI/CLI.hpp>
+#include <map>
 
 namespace
 {
@@ -20,6 +21,20 @@ void addEnvironmentOptions(CLI::App &app, EnvironmentOptions &options)
 	app.add_option("--environment-rotation", options.rotation,
 				   "Turn the environment map about the vertical axis by this many degrees, to the "
 				   "left (default: the scene file's, or 0)");
+}
+
+void addDisplayOptions(CLI::App &app, DisplayOptions &options)
+{
+	app.add_option("--exposure", options.exposure,
+				   "Brighten (positive) or darken (negative) the image by this many stops: +1 "
+				   "doubles the light")
+		->check(CLI::Range(-20.f, 20.f));
+	const std::map<std::string, ToneMap> toneMaps{{"clip", ToneMap::Clip},
+												  {"filmic", ToneMap::Filmic}};
+	app.add_option("--tone-map", options.toneMap,
+				   "How light brighter than the display can show is drawn: clip (cut off at "
+				   "white) or filmic (rolled off smoothly, like film)")
+		->transform(CLI::CheckedTransformer(toneMaps, CLI::ignore_case));
 }
 
 std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOptions &options,
@@ -56,6 +71,7 @@ std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOpt
 				 "Render on the CPU even if there is a GPU (by default the GPU renders where the "
 				 "build has one: Metal on macOS)");
 	addEnvironmentOptions(app, options.environment);
+	addDisplayOptions(app, options.display);
 
 	try
 	{

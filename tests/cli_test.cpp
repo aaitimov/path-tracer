@@ -99,6 +99,23 @@ TEST_CASE("invalid values are rejected with a non-zero exit code and a message")
 	CHECK(parse({"--width", "0"}).exitCode.value_or(0) != 0);
 	CHECK(parse({"--height", "100000"}).exitCode.value_or(0) != 0);
 	CHECK(parse({"--seed", "-1"}).exitCode.value_or(0) != 0);
+	CHECK(parse({"--exposure", "21"}).exitCode.value_or(0) != 0);
+	CHECK(parse({"--exposure", "bright"}).exitCode.value_or(0) != 0);
+	CHECK(parse({"--tone-map", "reinhard"}).exitCode.value_or(0) != 0);
+}
+
+TEST_CASE("--exposure and --tone-map set the display options; by default the image is clipped")
+{
+	ParseOutcome defaults = parse({});
+	REQUIRE_FALSE(defaults.exitCode.has_value());
+	CHECK(defaults.options.display.exposure == 0.f);
+	CHECK(defaults.options.display.toneMap == ToneMap::Clip);
+
+	ParseOutcome r = parse({"--exposure", "-1.5", "--tone-map", "filmic"});
+	REQUIRE_FALSE(r.exitCode.has_value());
+	CHECK(r.options.display.exposure == -1.5f);
+	CHECK(r.options.display.toneMap == ToneMap::Filmic);
+	CHECK(parse({"--tone-map", "Clip"}).options.display.toneMap == ToneMap::Clip);
 }
 
 TEST_CASE("unknown options and stray positional arguments are rejected")

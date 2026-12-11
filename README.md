@@ -73,6 +73,8 @@ There is also an optional realtime viewer, `path-tracer-viewer`, that opens a wi
 | `--denoise` | off | Remove the remaining noise before saving, with Intel Open Image Denoise (a neural network); a few samples per pixel then give a clean image |
 | `--environment PATH` | the scene's | Light the scene with an environment map, an equirectangular Radiance HDR (`.hdr`) image of the surroundings such as [Poly Haven](https://polyhaven.com/hdris)'s; it replaces the scene's sky ([details](docs/scene-format.md)) |
 | `--environment-intensity X`, `--environment-rotation DEG` | the scene's, or 1 and 0 | Scale the environment map's light; turn it to the left about the vertical axis |
+| `--exposure EV` | 0 | Brighten (positive) or darken (negative) the saved image by this many stops, -20 to 20: +1 doubles the light |
+| `--tone-map clip\|filmic` | `clip` | How light brighter than the display's white is drawn: `clip` cuts it off at white (the image is exact below it); `filmic` rolls it off smoothly, like film, keeping detail in bright areas ([details](docs/techniques.md#other)) |
 
 ## Example renders
 
@@ -118,7 +120,7 @@ The same room at three times of day: noon (`sunlit-room.gltf`), morning (`sunlit
 
 ![The sunlit room at noon, in the morning and at sunset, 256 samples per pixel, denoised](docs/images/sunlit-room-times.png)
 
-Three spheres outdoors (`--scene scenes/outdoor-spheres.gltf`), lit only by an environment map, a photographed sky with the sun in it (`scenes/sky.hdr`: Poly Haven's [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest, CC0, shrunk to 512 x 256): matt blue paint, rough gold and glass. Light sampling aims at the map's bright parts, so the sun is found at once; the specks left are caustics, sunlight that reaches a surface off the gold or through the glass, which no light sampling can aim at. 640x400 at 1024 samples per pixel took 16 seconds. The ground is overexposed: there is no exposure control or tone mapping yet.
+Three spheres outdoors (`--scene scenes/outdoor-spheres.gltf --tone-map filmic --exposure -1`), lit only by an environment map, a photographed sky with the sun in it (`scenes/sky.hdr`: Poly Haven's [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest, CC0, shrunk to 512 x 256): matt blue paint, rough gold and glass. Light sampling aims at the map's bright parts, so the sun is found at once; the specks left are caustics, sunlight that reaches a surface off the gold or through the glass, which no light sampling can aim at. 640x400 at 1024 samples per pixel took 16 seconds. Sunlight is far brighter than the display's white, so the image is darkened by a stop and tone mapped with the filmic curve, which keeps the sunlit ground and the gold's highlight from washing out to white.
 
 ![Three spheres outdoors under a photographed sky, 1024 samples per pixel](docs/images/outdoor-spheres-1024spp.png)
 
@@ -128,6 +130,7 @@ Three spheres outdoors (`--scene scenes/outdoor-spheres.gltf`), lit only by an e
 - Three materials. Opaque surfaces are all glTF's metallic-roughness material: a blend, by metalness, of a metal (a GGX microfacet reflection tinted by the base colour) and a dielectric (a diffuse base under a clear coat), with a roughness, all three of which a texture can vary across the surface, and glTF's specular weight, which at 0 removes the coat and leaves a matt (Lambertian) surface. There are no perfect mirrors: roughness 0 is a very sharp reflection (`scenes/cornell-mirror-spheres.gltf`). Clear ones are glass (refraction with exact Fresnel; `scenes/cornell-glass.gltf`) and thin glass (a window pane that shadow rays pass through)
 - Next-event estimation combined with BSDF sampling by multiple importance sampling (power heuristic)
 - A gradient sky, or an environment map (an HDRI, from a Radiance `.hdr` file) that lights the scene, importance-sampled by its brightness
+- Exposure and tone mapping (clip or a filmic curve) for the saved and shown image
 - Image textures for a material's colour, its metalness and roughness, its emission, and normal maps (PNG, JPEG and others), placed by the mesh's texture coordinates; smooth shading with vertex normals
 - glTF 2.0 import (`.gltf`, `.glb`): meshes, materials (glTF's metallic-roughness with `KHR_materials_specular`'s factor, and transmission as glass), base colour, metallic-roughness, normal and emissive textures, cameras and lights
 - Scenes are glTF 2.0 files ([what is read](docs/scene-format.md)); the Cornell box scenes and the sunlit room in `scenes/` are written by scripts (image size is a command-line option)

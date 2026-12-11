@@ -40,6 +40,7 @@ struct Options
 	bool cpu = false;	  // render on the CPU even if there is a GPU
 	bool denoise = false; // start with denoising on (the D key toggles it)
 	EnvironmentOptions environment;
+	DisplayOptions display; // the starting exposure and tone mapping (keys change them)
 };
 
 constexpr Uint64 kTitleIntervalMilliseconds = 250;
@@ -57,14 +58,18 @@ std::string timestampedName()
 	return text;
 }
 
-bool saveBmp(const Image &image, const std::string &path)
+// The exposure keys' step, in stops, and how far they go.
+constexpr float kExposureStep = 0.5f;
+constexpr float kMaxExposure = 20.f;
+
+bool saveBmp(const Image &image, const DisplayOptions &display, const std::string &path)
 {
 	std::ofstream file(path, std::ios::binary);
 	if (!file)
 	{
 		return false;
 	}
-	encodeBmp(image, file);
+	encodeBmp(image, file, display);
 	return static_cast<bool>(file);
 }
 
@@ -92,7 +97,7 @@ public:
 		}
 	}
 
-	bool show(const Image &image)
+	bool show(const Image &image, const DisplayOptions &display)
 	{
 		if (m_texture == nullptr || image.width() != m_width || image.height() != m_height)
 		{
@@ -111,7 +116,7 @@ public:
 			}
 			SDL_SetTextureScaleMode(m_texture, SDL_SCALEMODE_LINEAR);
 		}
-		toRgba8(image, m_pixels);
+		toRgba8(image, m_pixels, display);
 		SDL_UpdateTexture(m_texture, nullptr, m_pixels.data(), static_cast<int>(4 * m_width));
 		SDL_RenderClear(m_renderer);
 		SDL_RenderTexture(m_renderer, m_texture, nullptr, nullptr); // stretched over the window
@@ -151,7 +156,7 @@ int run(const Options &options)
 	}
 
 	const std::string sceneName = std::filesystem::path(options.scene).filename().string();
-	Display display(sdlRenderer);
+	Display screen(sdlRenderer);
 
 	// Denoising: the denoised image is remade when the image has new samples, with OIDN's fast
 	// setting, and once more with its best (sharper, about 3 times slower) when refining stops.
@@ -177,6 +182,7 @@ int run(const Options &options)
 		denoisedSamples = 0;
 	};
 	setDenoise(options.denoise);
+	DisplayOptions display = options.display;
 	// What the window shows, and what S and --screenshot save.
 	auto shown = [&]() -> const Image & { return denoise ? denoised : renderer.image(); };
 	auto maxSamples = [&]() {
@@ -208,10 +214,27 @@ int run(const Options &options)
 			{
 				setDenoise(!denoise);
 			}
+			else if (event.key.key == SDLK_EQUALS || event.key.key == SDLK_KP_PLUS)
+			{
+				display.exposure = std::min(display.exposure + kExposureStep, kMaxExposure);
+			}
+			else if (event.key.key == SDLK_MINUS || event.key.key == SDLK_KP_MINUS)
+			{
+				display.exposure = std::max(display.exposure - kExposureStep, -kMaxExposure);
+			}
+			else if (event.key.key == SDLK_0)
+			{
+				display.exposure = 0.f;
+			}
+			else if (event.key.key == SDLK_T && !event.key.repeat)
+			{
+				display.toneMap =
+					display.toneMap == ToneMap::Clip ? ToneMap::Filmic : ToneMap::Clip;
+			}
 			else if (event.key.key == SDLK_S && !event.key.repeat)
 			{
 				const std::string name = timestampedName();
-				if (saveBmp(shown(), name))
+				if (saveBmp(shown(), display, name))
 				{
 					std::cout << "saved " << name << "\n";
 				}
@@ -320,7 +343,7 @@ int run(const Options &options)
 			}
 		}
 
-		if (!display.show(shown()))
+		if (!screen.show(shown(), display))
 		{
 			std::cerr << "Could not create a texture: " << SDL_GetError() << "\n";
 			exitCode = 1;
@@ -330,10 +353,17 @@ int run(const Options &options)
 		if (SDL_GetTicks() - lastTitle >= kTitleIntervalMilliseconds)
 		{
 			char title[256];
-			std::snprintf(title, sizeof title, "%s - %s - %u spp - %.0f ms per pass - %ux%u%s%s",
-						  sceneName.c_str(), device.c_str(), renderer.samples(), passMilliseconds,
-						  renderer.image().width(), renderer.image().height(),
-						  denoise ? " - denoised" : "", frame.preview ? " (preview)" : "");
+			char exposure[32] = "";
+			if (display.exposure != 0.f)
+			{
+				std::snprintf(exposure, sizeof exposure, " - %+.1f EV", display.exposure);
+			}
+			std::snprintf(
+				title, sizeof title, "%s - %s - %u spp - %.0f ms per pass - %ux%u%s%s%s%s",
+				sceneName.c_str(), device.c_str(), renderer.samples(), passMilliseconds,
+				renderer.image().width(), renderer.image().height(), denoise ? " - denoised" : "",
+				exposure, display.toneMap == ToneMap::Filmic ? " - filmic" : "",
+				frame.preview ? " (preview)" : "");
 			SDL_SetWindowTitle(window, title);
 			lastTitle = SDL_GetTicks();
 		}
@@ -346,7 +376,7 @@ int run(const Options &options)
 
 	if (exitCode == 0 && !options.screenshot.empty())
 	{
-		if (saveBmp(shown(), options.screenshot))
+		if (saveBmp(shown(), display, options.screenshot))
 		{
 			std::cout << "wrote " << options.screenshot << " (" << renderer.samples() << " spp, "
 					  << renderer.image().width() << "x" << renderer.image().height() << ")\n";
@@ -395,6 +425,7 @@ int main(int argc, char **argv)
 				   "(for tests; use with --screenshot)");
 	app.add_option("--screenshot", options.screenshot, "Write the final image to this BMP file");
 	addEnvironmentOptions(app, options.environment);
+	addDisplayOptions(app, options.display);
 	CLI11_PARSE(app, argc, argv);
 
 	try

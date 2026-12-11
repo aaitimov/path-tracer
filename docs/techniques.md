@@ -283,8 +283,18 @@ below, with code. "PBRT" in the lists means this book.
   `shaders/random.slang`. Read: Jarzynski and Olano, "Hash Functions for GPU Rendering" (JCGT
   2020); Salmon et al., "Parallel Random Numbers: As Easy as 1, 2, 3" (SC 2011) for the
   counter-based idea.
-- **Gamma.** Pixel values are linear light; the BMP stores them with gamma 2.2 (an approximation
-  of the sRGB curve). `src/image.cpp`.
+- **Exposure, tone mapping and gamma.** Pixel values are linear light, from 0 up; real light
+  (the sun in an environment map) can be thousands of times brighter than a display's white. On
+  the way to the BMP or the window each channel is scaled by 2^exposure (`--exposure`, in stops),
+  then tone mapped (`--tone-map`): `clip`, the default, cuts it off at 1, so that the image is
+  exact below 1 and brighter light is white; `filmic` rolls bright light off smoothly towards white
+  as film does, with Narkowicz's fit of the ACES curve (reaching white at about 7.2), which keeps
+  detail in sunlit surfaces and highlights. Then gamma 2.2 (an approximation of the sRGB curve).
+  It is applied per channel, so very bright colours lose saturation towards white; curves that
+  keep the hue (AgX, the full ACES transform) work on the colour as a whole. Rendering is not
+  affected: the image, the denoiser's input and the tests stay linear. `displayValue` in
+  `src/image.cpp`. Read: Reinhard et al., "Photographic Tone Reproduction for Digital Images"
+  (SIGGRAPH 2002); Narkowicz, "ACES Filmic Tone Mapping Curve" (2016, blog post).
 - **Metropolis light transport (MLT).** The project started as an MLT demo; it is not in the code
   any more. Read: Veach and Guibas, "Metropolis Light Transport" (SIGGRAPH 1997). A simpler variant
   that many implementations use mutates the random numbers that drive the path instead of the path
