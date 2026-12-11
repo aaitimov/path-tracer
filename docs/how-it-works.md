@@ -65,7 +65,7 @@ Now the scene is a handful of arrays (`SceneArrays`, `src/shaders.h`):
 |---|---|
 | `triangles` | every triangle of every mesh, 64 bytes each: a corner, two edges, the normal and a material index |
 | `spheres` | centre, radius, material index |
-| `materials` | type (diffuse, mirror, glossy, plastic), colour, roughness, emission |
+| `materials` | type (diffuse, mirror, glossy, plastic, standard, glass, thin glass), colour, roughness, metalness, IOR, emission, textures |
 | `bvh.nodes()`, `bvh.order()` | one BVH over all triangles and spheres together |
 | `areaLights` | indices of the emitting triangles and their running total of area, to pick one by area |
 | `pointLights` | position, intensity, colour |

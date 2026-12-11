@@ -10,6 +10,7 @@
 #include "gpu.h"
 #include "renderer.h"
 #include "test_scenes.h"
+#include "texture.h"
 
 /* The GPU renderer (src/gpu.h) runs the same Slang code as the CPU, with the same random numbers. A
  * path takes the same turns on both until float rounding, which differs (the GPU compiler may fuse
@@ -198,6 +199,42 @@ TEST_CASE("gpu: smooth-shaded meshes render as on the CPU")
 		addSmoothSphere(*loaded.scene, Point3f(180.f, 260.f, 250.f), 70.f, white);
 		Renderer result(loaded.camera.makeCamera(64, 64), std::move(loaded.scene));
 		result.setSeed(11);
+		return result;
+	};
+	Renderer cpu = make();
+	Renderer gpu = make();
+	if (!haveGpu(gpu))
+	{
+		return;
+	}
+	cpu.render(8);
+	gpu.render(8);
+	checkAgreement(cpu, gpu);
+	CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
+}
+
+TEST_CASE("gpu: standard materials with metallic-roughness textures render as on the CPU")
+{
+	// Two smooth balls of glTF's material: one half metal, half dielectric, untextured; one whose
+	// metalness and roughness come from a striped texture (alternating a rough dielectric and a
+	// smooth metal), under a coloured base texture.
+	const auto make = [] {
+		LoadedScene loaded = loadSceneByName("cornell");
+		Scene &scene = *loaded.scene;
+		const TextureId stripes =
+			scene.addTexture(Texture(4, 1, {0x0000ff00u, 0x00ff0000u, 0x00004000u, 0x00ff2000u}));
+		const TextureId base =
+			scene.addTexture(Texture(2, 2, {0x002080ffu, 0x00ff8020u, 0x0080ff80u, 0x00ffffffu}));
+		const MaterialId blend =
+			scene.addMaterial(Material::standard(Color(0.9f, 0.7f, 0.3f), 0.5f, 0.3f));
+		const MaterialId textured =
+			scene.addMaterial(Material::standard(Color(1.f, 1.f, 1.f), 1.f, 1.f)
+								  .withMetallicRoughness(stripes)
+								  .textured(base));
+		addSmoothSphere(scene, Point3f(400.f, 100.f, 300.f), 90.f, blend);
+		addSmoothSphere(scene, Point3f(180.f, 120.f, 250.f), 100.f, textured);
+		Renderer result(loaded.camera.makeCamera(64, 64), std::move(loaded.scene));
+		result.setSeed(5);
 		return result;
 	};
 	Renderer cpu = make();

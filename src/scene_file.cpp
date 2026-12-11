@@ -240,6 +240,8 @@ Material readSurface(const json &value, const std::string &where)
 		return Material::glass(color, ior);
 	case Type::ThinGlass:
 		return Material::thinGlass(color, ior);
+	case Type::Standard:
+		break; // glTF's material: JSON scenes have no name for it (kMaterialTypes)
 	}
 	fail(where + ".type", "unhandled material type"); // not reached: the switch covers them all
 }

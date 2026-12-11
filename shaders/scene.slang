@@ -483,22 +483,28 @@ public bool occluded(SceneView scene, float3 origin, float3 direction, float tMi
 // ---- Textures
 
 // The texel in column x and row y (from the top), each wrapped into the image; x and y are within a
-// texel of it (textureColor), so the wrapped values are never negative.
-float3 texel(SceneView scene, TextureData texture, float x, float y)
+// texel of it (textureValue), so the wrapped values are never negative. sRGB colour is decoded to
+// linear; otherwise each channel is a plain number in [0, 1].
+float3 texel(SceneView scene, TextureData texture, float x, float y, bool srgb)
 {
 	const float w = float(texture.width);
 	const float h = float(texture.height);
 	const uint column = min(uint(x - w * floor(x / w)), texture.width - 1u);
 	const uint row = min(uint(y - h * floor(y / h)), texture.height - 1u);
 	const uint packed = scene.texels[texture.offset + row * texture.width + column];
-	return float3(scene.srgbToLinear[packed & 0xffu], scene.srgbToLinear[(packed >> 8u) & 0xffu],
-				  scene.srgbToLinear[(packed >> 16u) & 0xffu]);
+	const uint3 channels = uint3(packed & 0xffu, (packed >> 8u) & 0xffu, (packed >> 16u) & 0xffu);
+	if (srgb)
+	{
+		return float3(scene.srgbToLinear[channels.x], scene.srgbToLinear[channels.y],
+					  scene.srgbToLinear[channels.z]);
+	}
+	return float3(channels) / 255.0f;
 }
 
-// The colour of a texture at texture coordinates uv, as linear colour: u runs left to right, v
-// bottom to top (OBJ's convention), and the image repeats outside [0, 1]. Bilinear: the four
-// nearest texels, weighted by how near each is (texel centres are at half-integer positions).
-public float3 textureColor(SceneView scene, uint index, float2 uv)
+// A texture's value at texture coordinates uv: u runs left to right, v bottom to top (OBJ's
+// convention), and the image repeats outside [0, 1]. Bilinear: the four nearest texels, weighted
+// by how near each is (texel centres are at half-integer positions).
+float3 textureValue(SceneView scene, uint index, float2 uv, bool srgb)
 {
 	const TextureData texture = scene.textures[index];
 	// Into [0, 1) first, so that scaling by the size cannot overflow, however large uv is (a
@@ -513,20 +519,39 @@ public float3 textureColor(SceneView scene, uint index, float2 uv)
 	const float y0 = floor(y);
 	const float fx = x - x0;
 	const float fy = y - y0;
-	const float3 top =
-		lerp(texel(scene, texture, x0, y0), texel(scene, texture, x0 + 1.0f, y0), fx);
-	const float3 bottom =
-		lerp(texel(scene, texture, x0, y0 + 1.0f), texel(scene, texture, x0 + 1.0f, y0 + 1.0f), fx);
+	const float3 top = lerp(texel(scene, texture, x0, y0, srgb),
+							texel(scene, texture, x0 + 1.0f, y0, srgb), fx);
+	const float3 bottom = lerp(texel(scene, texture, x0, y0 + 1.0f, srgb),
+							   texel(scene, texture, x0 + 1.0f, y0 + 1.0f, srgb), fx);
 	return lerp(top, bottom, fy);
 }
 
-// The material at a hit: the scene's, with its colour multiplied by its texture's at the hit.
-public MaterialData surfaceMaterial(SceneView scene, SurfaceHit hit)
+// The colour of a texture at texture coordinates uv, as linear colour (its texels are sRGB).
+public float3 textureColor(SceneView scene, uint index, float2 uv)
 {
-	MaterialData material = scene.materials[hit.material];
+	return textureValue(scene, index, uv, true);
+}
+
+// A material at texture coordinates uv: the scene's, with its textures applied there.
+public MaterialData materialAt(SceneView scene, uint index, float2 uv)
+{
+	MaterialData material = scene.materials[index];
 	if (material.texture != kNoTexture)
 	{
-		material.color *= textureColor(scene, material.texture, hit.uv);
+		material.color *= textureColor(scene, material.texture, uv);
+	}
+	if (material.metallicRoughness != kNoTexture)
+	{
+		// glTF's channels: green is roughness, blue is metalness.
+		const float3 value = textureValue(scene, material.metallicRoughness, uv, false);
+		material.roughness *= value.y;
+		material.metallic *= value.z;
 	}
 	return material;
+}
+
+// The material at a hit.
+public MaterialData surfaceMaterial(SceneView scene, SurfaceHit hit)
+{
+	return materialAt(scene, hit.material, hit.uv);
 }

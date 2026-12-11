@@ -109,13 +109,23 @@ below, with code. "PBRT" in the lists means this book.
   Disney" (SIGGRAPH course 2012); PBRT, the Fresnel section and the layered BSDF section;
   Weidlich and Wilkie, "Arbitrarily Layered Micro-Facet Surfaces" (GRAPHITE 2007) for the
   physically based version.
+- **glTF's metallic-roughness material (`standard`).** What glTF files, and most real-time and
+  film tools in some form, describe surfaces with: a base colour, a metalness and a roughness,
+  each of which a texture can vary across the surface. glTF defines it as a mix, by metalness, of
+  a metal (the base colour tints a GGX reflection) and a dielectric (the base colour is a diffuse
+  layer under a clear GGX coat), which here are the `glossy` and `plastic` BRDFs. The sampler
+  picks the metal's lobe with probability equal to the metalness, so the pdf is the same mix.
+  `shaders/bsdf.slang`; the textures are applied per hit by `materialAt` in
+  `shaders/scene.slang`. Read: the glTF 2.0 specification, appendix B (BRDF implementation);
+  Burley, "Physically Based Shading at Disney" (SIGGRAPH course 2012), where the metalness
+  parameter comes from.
 - **Why not Phong.** The renderer's very first materials were Phong-style (a diffuse plus specular
   blend). The plain Phong model is not physically based: it is not energy conserving and
   not reciprocal in general (modified variants fix some of this). Microfacet models are built on
   physical reasoning and avoid these problems. Read: PBRT, the chapter on reflection models.
 - **BRDF and BSDF.** A BRDF (bidirectional reflectance distribution function) says how much light
-  a surface reflects from each incoming direction into each outgoing one. Diffuse, mirror, glossy
-  and plastic only reflect, so theirs are BRDFs. Glass also lets light through, which a BTDF
+  a surface reflects from each incoming direction into each outgoing one. Diffuse, mirror, glossy,
+  plastic and standard only reflect, so theirs are BRDFs. Glass also lets light through, which a BTDF
   (transmittance) describes; the two together are the BSDF (scattering). The code's interface is
   the general one: `sampleBsdf`, `evalBsdf` and `pdfBsdf` in `shaders/bsdf.slang`.
 

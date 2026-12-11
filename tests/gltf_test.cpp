@@ -242,29 +242,32 @@ TEST_CASE("gltf: a mirroring transform keeps each triangle facing the way it did
 	}
 }
 
-TEST_CASE("gltf: materials map onto the nearest type")
+TEST_CASE("gltf: metallic-roughness materials are standard, glass and diffuse map onto their types")
 {
 	// One square per material.
 	struct Case
 	{
 		const char *material;
 		Material::Type type;
+		float metallic;
 		float roughness;
 		float ior;
 	};
 	const Case cases[] = {
 		{R"({"pbrMetallicRoughness": {"metallicFactor": 1, "roughnessFactor": 0.3}})",
-		 Material::Type::Glossy, 0.3f, 1.5f},
+		 Material::Type::Standard, 1.f, 0.3f, 0.f},
+		{R"({"pbrMetallicRoughness": {"metallicFactor": 0.25, "roughnessFactor": 0}})",
+		 Material::Type::Standard, 0.25f, 0.f, 0.f},
 		{R"({"pbrMetallicRoughness": {"metallicFactor": 1, "roughnessFactor": 0}})",
-		 Material::Type::Mirror, 0.f, 1.5f},
+		 Material::Type::Mirror, 0.f, 0.f, 0.f},
 		{R"({"pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.4}})",
-		 Material::Type::Plastic, 0.4f, 1.5f},
+		 Material::Type::Standard, 0.f, 0.4f, 0.f},
 		{R"({"pbrMetallicRoughness": {"metallicFactor": 0}, "extensions": {"KHR_materials_specular": {"specularFactor": 0}}})",
-		 Material::Type::Diffuse, 0.f, 1.5f},
+		 Material::Type::Diffuse, 0.f, 0.f, 0.f},
 		{R"({"extensions": {"KHR_materials_transmission": {"transmissionFactor": 1}, "KHR_materials_ior": {"ior": 1.33}}})",
-		 Material::Type::ThinGlass, 0.f, 1.33f},
+		 Material::Type::ThinGlass, 0.f, 0.f, 1.33f},
 		{R"({"extensions": {"KHR_materials_transmission": {"transmissionFactor": 1}, "KHR_materials_volume": {"thicknessFactor": 0.1}}})",
-		 Material::Type::Glass, 0.f, 1.5f},
+		 Material::Type::Glass, 0.f, 0.f, 1.5f},
 	};
 	for (const Case &c : cases)
 	{
@@ -274,6 +277,7 @@ TEST_CASE("gltf: materials map onto the nearest type")
 		const LoadedScene loaded = load(square);
 		const Material &m = loaded.scene->material(0);
 		CHECK(m.type() == c.type);
+		CHECK(m.metallic() == doctest::Approx(c.metallic));
 		CHECK(m.roughness() == doctest::Approx(c.roughness));
 		if (c.type == Material::Type::Glass || c.type == Material::Type::ThinGlass)
 		{
@@ -301,7 +305,8 @@ TEST_CASE("gltf: base colour, emission, and the default material")
 	// Without a material: glTF's default, white metal of roughness 1; and with no light at all,
 	// a uniform white sky.
 	const LoadedScene plain = load(Square());
-	CHECK(plain.scene->material(0).type() == Material::Type::Glossy);
+	CHECK(plain.scene->material(0).type() == Material::Type::Standard);
+	CHECK(plain.scene->material(0).metallic() == 1.f);
 	CHECK(plain.scene->material(0).roughness() == 1.f);
 	CHECK(plain.scene->numberOfLights() == 0);
 	CHECK(plain.scene->arrays().sky.horizon.r == 1.f);
@@ -444,40 +449,39 @@ TEST_CASE("gltf: triangle strips and fans, and sparse accessors")
 	CHECK(loaded.scene->intersect(Ray(Point3f(1.2f, 1.4f, 5.f), Vec3f(0.f, 0.f, -1.f))));
 }
 
-TEST_CASE("gltf: a metallic-roughness texture's mean values, and specular-glossiness materials")
+TEST_CASE("gltf: a metallic-roughness texture varies them across the surface; specular-glossiness")
 {
-	// A 1 x 1 texture: green is roughness, blue is metalness, and the factors (1, the defaults)
-	// multiply them. Green 1, blue 0: a dielectric of roughness 1; green 0, blue 1: a mirror.
-	struct Case
-	{
-		Color texel;
-		Material::Type type;
-		float roughness;
-	};
-	for (const Case &c : {Case{Color(0.f, 1.f, 0.f), Material::Type::Plastic, 1.f},
-						  Case{Color(0.f, 0.f, 1.f), Material::Type::Mirror, 0.f}})
-	{
-		Image image(1, 1);
-		image.set(0, 0, c.texel);
-		std::ostringstream bmp;
-		encodeBmp(image, bmp);
-		Square square;
-		square.materials =
-			R"([{"pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0}}}])";
-		square.extra =
-			R"("textures": [{"source": 0}], "images": [{"uri": "data:image/bmp;base64,)" +
-			base64(bmp.str()) + R"("}])";
-		const LoadedScene loaded = load(square);
-		CHECK(loaded.scene->material(0).type() == c.type);
-		CHECK(loaded.scene->material(0).roughness() == doctest::Approx(c.roughness));
-	}
+	// A 2 x 1 texture: green is roughness, blue is metalness, and the factors multiply them.
+	// Left: green 128 of 255, blue 0, a dielectric; right: green 0, blue 1, a smooth metal. The
+	// values are plain numbers, not sRGB colour (which would make 128 about 0.22). encodeBmp
+	// gamma-encodes, so the left texel is given as the colour whose byte is 128.
+	Image image(2, 1);
+	image.set(0, 0, Color(0.f, std::pow(128.f / 255.f, 2.2f), 0.f));
+	image.set(1, 0, Color(0.f, 0.f, 1.f));
+	std::ostringstream bmp;
+	encodeBmp(image, bmp);
+	Square square;
+	square.materials =
+		R"([{"pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0}, "roughnessFactor": 0.5}}])";
+	square.extra = R"("textures": [{"source": 0}], "images": [{"uri": "data:image/bmp;base64,)" +
+				   base64(bmp.str()) + R"("}])";
+	const LoadedScene loaded = load(square);
+	const Scene &scene = *loaded.scene;
+	REQUIRE(scene.material(0).metallicRoughness() == 0);
+	const Material left = materialAtInScene(scene.arrays(), 0, TexCoord(0.25f, 0.5f));
+	CHECK(left.roughness() == doctest::Approx(0.5f * 128.f / 255.f));
+	CHECK(left.metallic() == doctest::Approx(0.f));
+	const Material right = materialAtInScene(scene.arrays(), 0, TexCoord(0.75f, 0.5f));
+	CHECK(right.roughness() == doctest::Approx(0.f));
+	CHECK(right.metallic() == doctest::Approx(1.f));
 
 	Square old;
 	old.materials =
 		R"([{"extensions": {"KHR_materials_pbrSpecularGlossiness": {"diffuseFactor": [0.2, 0.4, 0.6, 1], "glossinessFactor": 0.75}}}])";
-	const LoadedScene loaded = load(old);
-	const Material &m = loaded.scene->material(0);
-	CHECK(m.type() == Material::Type::Plastic);
+	const LoadedScene oldLoaded = load(old);
+	const Material &m = oldLoaded.scene->material(0);
+	CHECK(m.type() == Material::Type::Standard);
+	CHECK(m.metallic() == 0.f);
 	CHECK(m.color().r == doctest::Approx(0.2f));
 	CHECK(m.roughness() == doctest::Approx(0.25f));
 }
@@ -501,6 +505,24 @@ TEST_CASE("gltf: a base colour texture is placed by the texture coordinates it n
 	REQUIRE(hit);
 	CHECK(hit->uv.x == doctest::Approx(0.75f));
 	CHECK(hit->uv.y == doctest::Approx(0.5f));
+
+	// Without a base colour texture, the set the metallic-roughness texture names, and the set a
+	// specular-glossiness diffuse texture names.
+	for (
+		const char *materials :
+		{R"([{"pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0, "texCoord": 1}}}])",
+		 R"([{"extensions": {"KHR_materials_pbrSpecularGlossiness": {"diffuseTexture": {"index": 0, "texCoord": 1}}}}])"})
+	{
+		CAPTURE(materials);
+		Square other;
+		other.secondUvs = true;
+		other.materials = materials;
+		other.extra = square.extra;
+		const LoadedScene otherLoaded = load(other);
+		const auto otherHit = otherLoaded.scene->intersect(kDown);
+		REQUIRE(otherHit);
+		CHECK(otherHit->uv.x == doctest::Approx(0.75f));
+	}
 }
 
 TEST_CASE("gltf: base64 sizes, with and without padding")

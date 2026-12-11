@@ -31,6 +31,10 @@ struct SceneArrays
  * textureColor in shaders/scene.slang). */
 Color textureColorInScene(const SceneArrays &scene, TextureId texture, const TexCoord &uv);
 
+/* Material `material` at texture coordinates `uv`, with its textures applied there (materialAt in
+ * shaders/scene.slang). */
+Material materialAtInScene(const SceneArrays &scene, MaterialId material, const TexCoord &uv);
+
 /* The nearest hit at a distance above 0. */
 std::optional<Intersection> intersectScene(const SceneArrays &scene, const Ray &ray);
 

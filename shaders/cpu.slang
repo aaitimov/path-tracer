@@ -194,3 +194,8 @@ export __extern_cpp float3 slangTextureColor(SceneView scene, uint texture, floa
 {
 	return textureColor(scene, texture, uv);
 }
+
+export __extern_cpp MaterialData slangMaterialAt(SceneView scene, uint material, float2 uv)
+{
+	return materialAt(scene, material, uv);
+}

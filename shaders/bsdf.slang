@@ -11,6 +11,7 @@ public static const uint kGlossy = 2u;
 public static const uint kPlastic = 3u;
 public static const uint kGlass = 4u;
 public static const uint kThinGlass = 5u; // a window pane: see Material::thinGlass
+public static const uint kStandard = 6u;  // glTF's metallic-roughness: see Material::standard
 
 // A material, as the scene's materials array holds it (Material in src/material.h has the same
 // layout). The BSDF functions take it whole, so a new field needs no new parameters.
@@ -19,9 +20,12 @@ __extern_cpp public struct MaterialData
     public float3 color;
     public uint type;       // kDiffuse, ...
     public float3 emission; // black unless the material emits
-    public float roughness; // glossy and plastic
+    public float roughness; // glossy, plastic and standard
     public float ior;       // glass and thin glass
     public uint texture;    // multiplies color (kNoTexture for none); never on glass
+    public float metallic;  // standard: 0 is plastic, 1 glossy, and between them a blend
+    public uint metallicRoughness; // standard: a texture whose blue and green multiply metallic
+                                   // and roughness (kNoTexture for none)
 }
 
 public static const float kPi = 3.14159265358979323846f;
@@ -270,6 +274,13 @@ public float3 evalBsdf(MaterialData material, float3 wi, float3 wo, float3 norma
         return evalGlossy(color, ggxAlpha(roughness), wi, wo, normal);
     if (type == kPlastic)
         return evalPlastic(color, roughness, wi, wo, normal);
+    if (type == kStandard)
+    {
+        // A blend of the metal and the coated dielectric, as glTF's model defines it.
+        const float m = material.metallic;
+        return (1.0f - m) * evalPlastic(color, roughness, wi, wo, normal) +
+               m * evalGlossy(color, ggxAlpha(roughness), wi, wo, normal);
+    }
     return float3(0.0f); // a mirror: a delta lobe
 }
 
@@ -283,6 +294,13 @@ public float pdfBsdf(MaterialData material, float3 wi, float3 wo, float3 normal)
         return pdfGlossy(ggxAlpha(roughness), wi, wo, normal);
     if (type == kPlastic)
         return pdfPlastic(roughness, wi, wo, normal);
+    if (type == kStandard)
+    {
+        // The sampler picks the metal's lobe with probability `metallic`.
+        const float m = material.metallic;
+        return (1.0f - m) * pdfPlastic(roughness, wi, wo, normal) +
+               m * pdfGlossy(ggxAlpha(roughness), wi, wo, normal);
+    }
     return 0.0f;
 }
 
@@ -343,8 +361,22 @@ public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool fro
         return;
     }
 
-    direction = type == kGlossy ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal, u1, u2)
-                                : samplePlasticDirection(roughness, wo, normal, u1, u2);
+    if (type == kStandard)
+    {
+        // The metal's lobe with probability `metallic`, otherwise the dielectric's (u1 rescaled
+        // to [0, 1) for the one chosen); pdfBsdf below is the density of the two together.
+        const float m = material.metallic;
+        direction = u1 < m ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal,
+                                                   min(u1 / m, kBelowOne), u2)
+                           : samplePlasticDirection(roughness, wo, normal,
+                                                    min((u1 - m) / (1.0f - m), kBelowOne), u2);
+    }
+    else
+    {
+        direction = type == kGlossy
+                        ? sampleGlossyDirection(ggxAlpha(roughness), wo, normal, u1, u2)
+                        : samplePlasticDirection(roughness, wo, normal, u1, u2);
+    }
     pdf = pdfBsdf(material, direction, wo, normal);
     if (!(pdf > 0.0f))
     {
