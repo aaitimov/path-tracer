@@ -135,5 +135,6 @@ format for exchanging 3D scenes: Blender and most other tools export it, and sit
 - **Lights** (`KHR_lights_punctual`): a point light is a `point` light, and a spot light too (its cone is ignored); a
   directional light is a `sun`. The intensity is used as it is (glTF's are photometric, candela and lux; this renderer has no
   units), so a model's lights may need a different brightness. Without any light, neither a light nor a material that glows
-  all over (one with an emissive texture only has glowing details), the sky is a uniform white of 1, like a photo studio's,
-  so that a model on its own is lit.
+  all over, the sky is a uniform white of 1, like a photo studio's, so that a model on its own is lit. A material with an
+  emissive texture counts as glowing details (a display, a visor), not as a lamp, however bright its texture: a scene lit
+  only by such materials gets the studio sky too.

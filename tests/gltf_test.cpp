@@ -485,6 +485,21 @@ TEST_CASE("gltf: a metallic-roughness texture varies them across the surface; sp
 	CHECK(glowingLoaded.scene->material(0).emission().g == 1.f);
 	CHECK(glowingLoaded.scene->arrays().sky.horizon.r == 1.f);
 
+	// A light that gives no light, or a lamp with no area, does not take the sky away.
+	Square dark;
+	dark.extra =
+		R"("extensionsUsed": ["KHR_lights_punctual"], "extensions": {"KHR_lights_punctual": {"lights": [{"type": "point", "intensity": 0}]}})";
+	dark.nodes = R"([{"mesh": 0}, {"extensions": {"KHR_lights_punctual": {"light": 0}}}])";
+	std::string darkJson = dark.json();
+	const std::string node0 = R"("scenes": [{"nodes": [0]}])";
+	darkJson.replace(darkJson.find(node0), node0.size(), R"("scenes": [{"nodes": [0, 1]}])");
+	TempDir darkDir("dark");
+	CHECK(loadSceneFile(darkDir.write("dark.gltf", darkJson)).scene->arrays().sky.horizon.r == 1.f);
+	Square flatLamp;
+	flatLamp.materials = R"([{"emissiveFactor": [1, 1, 1]}])";
+	flatLamp.indices = {0, 0, 1, 0, 0, 2};
+	CHECK(load(flatLamp).scene->arrays().sky.horizon.r == 1.f);
+
 	// A normal map, with its scale.
 	Square bumpy;
 	bumpy.materials = R"([{"normalTexture": {"index": 0, "scale": 0.5}}])";
