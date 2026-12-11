@@ -261,9 +261,11 @@ public:
 		{
 			fail(f.where, "expected a file name");
 		}
-		const std::string path = (std::filesystem::path(m_baseDir) / f.value.get<std::string>())
-									 .lexically_normal()
-									 .string();
+		// UTF-8, as Texture::load wants it (string() would use the Windows code page).
+		const std::string path =
+			(std::filesystem::path(m_baseDir) / std::filesystem::u8path(f.value.get<std::string>()))
+				.lexically_normal()
+				.u8string();
 		const auto known = m_ids.find(path);
 		if (known != m_ids.end())
 		{

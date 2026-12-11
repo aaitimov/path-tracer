@@ -39,6 +39,14 @@ Texture::Texture(unsigned width, unsigned height, std::vector<std::uint32_t> tex
 
 Texture Texture::load(const std::string &path)
 {
+	// stb_image would turn a high dynamic range file into 8 bits with its own curve, clipped at 1:
+	// wrong for a colour read as sRGB.
+	if (stbi_is_hdr(path.c_str()) != 0)
+	{
+		throw std::runtime_error("the image '" + path +
+								 "' is high dynamic range (.hdr), which a material's texture "
+								 "cannot be: use an 8-bit image");
+	}
 	int width = 0;
 	int height = 0;
 	int channels = 0;

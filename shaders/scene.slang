@@ -482,7 +482,8 @@ public bool occluded(SceneView scene, float3 origin, float3 direction, float tMi
 
 // ---- Textures
 
-// The texel in column x and row y (from the top), each wrapped into the image.
+// The texel in column x and row y (from the top), each wrapped into the image; x and y are within a
+// texel of it (textureColor), so the wrapped values are never negative.
 float3 texel(SceneView scene, TextureData texture, float x, float y)
 {
 	const float w = float(texture.width);
@@ -500,13 +501,14 @@ float3 texel(SceneView scene, TextureData texture, float x, float y)
 public float3 textureColor(SceneView scene, uint index, float2 uv)
 {
 	const TextureData texture = scene.textures[index];
-	if (!(isfinite(uv.x) && isfinite(uv.y)))
-	{
-		return texel(scene, texture, 0.0f, 0.0f);
-	}
-	// Distances from the top left of the image, in texels, from texel centres.
-	const float x = uv.x * float(texture.width) - 0.5f;
-	const float y = (1.0f - uv.y) * float(texture.height) - 0.5f;
+	// Into [0, 1) first, so that scaling by the size cannot overflow, however large uv is (a
+	// float that large is a whole number, which wraps to 0). Not a number: the corner.
+	float2 wrapped = uv - floor(uv);
+	wrapped.x = isfinite(wrapped.x) ? wrapped.x : 0.0f;
+	wrapped.y = isfinite(wrapped.y) ? wrapped.y : 0.0f;
+	// Distances from the top left of the image, in texels, from texel centres: in [-0.5, size).
+	const float x = wrapped.x * float(texture.width) - 0.5f;
+	const float y = (1.0f - wrapped.y) * float(texture.height) - 0.5f;
 	const float x0 = floor(x);
 	const float y0 = floor(y);
 	const float fx = x - x0;

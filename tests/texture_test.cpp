@@ -101,6 +101,23 @@ TEST_CASE("texture: a file that cannot be read gives an error that names it")
 	CHECK_THROWS_AS(Texture::load((file.dir / "missing.png").string()), std::runtime_error);
 }
 
+TEST_CASE("texture: a high dynamic range file is refused rather than clipped")
+{
+	// A 1 x 1 Radiance file: its header, then one texel as RGBE (twice the brightest 8-bit value).
+	const TempFile file("bright.hdr",
+						std::string("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n") +
+							"\x80\x80\x80\x82");
+	try
+	{
+		Texture::load(file.path.string());
+		FAIL("expected an error");
+	}
+	catch (const std::runtime_error &e)
+	{
+		CHECK(std::string(e.what()).find("high dynamic range") != std::string::npos);
+	}
+}
+
 TEST_CASE("texture: texel centres give the texel's colour; v runs up, so v = 1 is the top row")
 {
 	Scene scene;
@@ -123,6 +140,13 @@ TEST_CASE("texture: between texel centres the colour is blended (bilinear), and 
 	// Whole repeats away, and below zero, it is the same.
 	checkColor(colorAt(scene, id, 3.25f, 0.75f), 1.f, 0.f, 0.f);
 	checkColor(colorAt(scene, id, -0.75f, -1.25f), 1.f, 0.f, 0.f);
+	// Far away it is the same too, and coordinates too large to have a fraction give a colour.
+	checkColor(colorAt(scene, id, 1000.25f, 0.75f), 1.f, 0.f, 0.f);
+	for (const float huge : {5e9f, 1e36f, -1e36f, 3e38f})
+	{
+		const Color c = colorAt(scene, id, huge, huge);
+		CHECK((std::isfinite(c.r) && std::isfinite(c.g) && std::isfinite(c.b)));
+	}
 	// Coordinates that are not numbers still give a colour.
 	const Color c = colorAt(scene, id, std::nanf(""), 0.5f);
 	CHECK((std::isfinite(c.r) && std::isfinite(c.g) && std::isfinite(c.b)));

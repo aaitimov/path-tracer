@@ -25,8 +25,9 @@ public:
 	/* Throws std::invalid_argument if a size is zero or `texels` does not hold width x height. */
 	Texture(unsigned width, unsigned height, std::vector<std::uint32_t> texels);
 
-	/* Reads a PNG, JPEG, BMP, TGA or other image file stb_image reads. Throws std::runtime_error
-	 * with the reason if it cannot. */
+	/* Reads an 8-bit PNG, JPEG, BMP, TGA, GIF, PSD or PNM file (`path` in UTF-8). Throws
+	 * std::runtime_error with the reason if it cannot, and for a high dynamic range (.hdr) file.
+	 * The alpha channel is kept but nothing reads it yet. */
 	static Texture load(const std::string &path);
 
 	unsigned width() const;
