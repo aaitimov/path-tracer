@@ -140,20 +140,20 @@ below, with code. "PBRT" in the lists means this book.
   physical reasoning and avoid these problems. Read: PBRT, the chapter on reflection models.
 - **BRDF and BSDF.** A BRDF (bidirectional reflectance distribution function) says how much light
   a surface reflects from each incoming direction into each outgoing one. The standard material only
-  reflects, so its is a BRDF. Glass also lets light through, which a BTDF
-  (transmittance) describes; the two together are the BSDF (scattering). The code's interface is
+  reflects, so its is a BRDF. Glass also lets light through, which a BTDF (transmittance)
+  describes; the two together are the BSDF (scattering). The code's interface is
   the general one: `sampleBsdf`, `evalBsdf` and `pdfBsdf` in `shaders/bsdf.slang`.
 
-## Planned: more materials (issue #6)
+## Not yet: more materials
 
 - **Rough glass.** Frosted glass: the smooth glass above with a microfacet surface, so refraction
   is blurred like a glossy reflection. Read: Walter et al. 2007 (the GGX paper listed above covers
   rough refraction).
-- **Multiple scattering for rough metals.** Gets back the energy that single-scattering GGX loses
+- **Multiple scattering for rough metals (#136).** Gets back the energy that single-scattering GGX loses
   (up to 31% at the roughest setting). Read: Heitz, Hanika, d'Eon, Dachsbacher, "Multiple-Scattering
   Microfacet BSDFs with the Smith Model" (SIGGRAPH 2016); Kulla and Conty (above) for a cheaper
   approximation.
-- **Subsurface scattering (skin, snow, wax, marble).** Light enters the material, scatters inside
+- **Subsurface scattering (skin, snow, wax, marble; #135).** Light enters the material, scatters inside
   and leaves somewhere else. Two routes: a BSSRDF that approximates it (Jensen et al., "A
   Practical Model for Subsurface Light Transport", SIGGRAPH 2001; Christensen and Burley,
   "Approximate Reflectance Profiles for Efficient Subsurface Scattering", Pixar 2015), or
