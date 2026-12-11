@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Generates scenes/teapot.obj: the Utah teapot (Martin Newell, 1975), tessellated from its 32 bicubic
+"""Generates the Utah teapot as an OBJ file: the Utah teapot (Martin Newell, 1975), tessellated from its 32 bicubic
 Bezier patches. The patch data below is the classic public dataset (the same one three.js and the
 Graphics Gems/SPD teapot code use); the numbers were taken from three.js's TeapotGeometry.js (MIT,
 Copyright 2010-2026 three.js authors). The tessellation here is this project's own.
 
-Usage: scripts/make_teapot.py [segments] > scenes/teapot.obj
+Usage: scripts/make_teapot.py [segments] > teapot.obj
+
+scenes/teapot.bin (in the Cornell teapot scenes) was made from its output with the default segments,
+scaled and placed, with vertex normals averaged over the faces at each vertex weighted by their
+angles there (the converter in git history, #131).
 
 The mesh is 1 unit tall, stands on y = 0 and is centred on x = z = 0 (the spout points to +x).
 `segments` is the number of quads along each patch edge; the default 10 gives about 6200 triangles.

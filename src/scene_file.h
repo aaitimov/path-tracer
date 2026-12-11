@@ -1,5 +1,4 @@
 #pragma once
-#include <iosfwd>
 #include <memory>
 #include <string>
 #include "camera.h"
@@ -23,14 +22,7 @@ struct LoadedScene
 	CameraSettings camera;
 };
 
-/*
- * Reads a JSON scene description (see docs/scene-format.md). Relative "obj" paths are resolved
- * against `baseDir`. Throws std::runtime_error with a message naming `source` and the offending
- * part of the file on any problem: bad JSON, unknown keys, a wrong type, an unknown material name,
- * a missing OBJ file, no light source.
- */
-LoadedScene parseScene(std::istream &in, const std::string &source, const std::string &baseDir);
-
-/* Opens `path` and parses it; OBJ paths are relative to the file's directory. A `.gltf` or `.glb`
- * file is read as glTF instead (loadGltfFile in gltf.h). */
+/* Loads a glTF 2.0 scene, a `.gltf` or `.glb` file (loadGltfFile in gltf.h; what is read is in
+ * docs/scene-format.md). Throws std::runtime_error, naming the file, for any other extension or a
+ * file it cannot load. */
 LoadedScene loadSceneFile(const std::string &path);

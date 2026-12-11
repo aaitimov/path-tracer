@@ -1,6 +1,6 @@
 # path-tracer
 
-A small C++17 Monte Carlo path tracer. It renders scenes described in JSON files (four Cornell box scenes are included) to a BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
+A small C++17 Monte Carlo path tracer. It renders glTF 2.0 scenes (Cornell box scenes and a sunlit room are included, and models from Blender, Sketchfab and the like load too) to a BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
 
 ## Background
 
@@ -24,7 +24,7 @@ cmake -B build -DPT_BUILD_VIEWER=OFF
 cmake --build build
 ```
 
-Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/CLIUtils/CLI11), [nlohmann/json](https://github.com/nlohmann/json), [stb_image](https://github.com/nothings/stb), [cgltf](https://github.com/jkuhlmann/cgltf), [doctest](https://github.com/doctest/doctest)) and the [Slang](https://shader-slang.org) compiler are fetched automatically with CMake's FetchContent (glm, CLI11 and nlohmann/json are taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
+Dependencies ([glm](https://github.com/g-truc/glm), [CLI11](https://github.com/CLIUtils/CLI11), [stb_image](https://github.com/nothings/stb), [cgltf](https://github.com/jkuhlmann/cgltf), [doctest](https://github.com/doctest/doctest)) and the [Slang](https://shader-slang.org) compiler are fetched automatically with CMake's FetchContent (glm and CLI11 are taken from a system install instead if `find_package` finds one). Pass `-DPT_BUILD_TESTS=OFF` to skip the tests (and doctest).
 
 The renderer is written in the Slang shading language (`shaders/`), so that the CPU and GPU share it; the build turns it into C++ for the CPU and, on macOS, into Metal source for the GPU, which the program compiles when it starts (both programs render on the GPU where they can; no Metal compiler is needed to build). The compiler is a pinned release download (about 60 MB on an Apple Silicon Mac). To use one you already have, pass `-DSLANG_DIR=/path/to/slang`.
 
@@ -67,7 +67,7 @@ There is also an optional realtime viewer, `path-tracer-viewer`, that opens a wi
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
 | `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
-| `--scene PATH` | required | JSON scene file ([format](docs/scene-format.md)), or a glTF 2.0 file (`.gltf`, `.glb`; [what is read](docs/scene-format.md#gltf-files)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with a glass sphere, one with the Utah teapot, a glossy one, a plastic one, and a room with a desk lit by the sun through a window (`sunlit-room.gltf`, with `-morning` and `-sunset` versions) |
+| `--scene PATH` | required | glTF 2.0 file (`.gltf`, `.glb`; [what is read](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with a glass sphere, one with the Utah teapot, a glossy one, a plastic one, and a room with a desk lit by the sun through a window (`sunlit-room.gltf`, with `-morning` and `-sunset` versions) |
 | `--seed N` | random | Same seed and options give a bit-identical image on the same device (the GPU's agrees with the CPU's up to float rounding) |
 | `--cpu` | off | Render on the CPU even if there is a GPU. Without it the GPU renders where the build has one (Metal on macOS; on an M1, the teapot scene at 512 x 512 and 1000 samples per pixel took 28.5 s on the GPU and 64 s on all CPU cores), falling back to the CPU, saying why, if it cannot |
 | `--denoise` | off | Remove the remaining noise before saving, with Intel Open Image Denoise (a neural network); a few samples per pixel then give a clean image |
@@ -123,7 +123,7 @@ The same room at three times of day: noon (`sunlit-room.gltf`), morning (`sunlit
 - Next-event estimation combined with BSDF sampling by multiple importance sampling (power heuristic)
 - Image textures for a material's colour, its metalness and roughness, its emission, and normal maps (PNG, JPEG and others), placed by the mesh's texture coordinates; smooth shading with vertex normals
 - glTF 2.0 import (`.gltf`, `.glb`): meshes, materials (glTF's own, or mapped onto the ones above), base colour, metallic-roughness, normal and emissive textures, cameras and lights
-- Scenes are JSON files ([format](docs/scene-format.md)) with OBJ mesh import; the Cornell box scenes and the teapot are files in `scenes/` (image size is a command-line option)
+- Scenes are glTF 2.0 files ([what is read](docs/scene-format.md)); the Cornell box scenes and the sunlit room in `scenes/` are written by scripts (image size is a command-line option)
 - Quasi-Monte Carlo sampling: each pixel's samples come from an Owen-scrambled Sobol sequence, so they spread evenly instead of clumping
 - One renderer for CPU and GPU, written in Slang: both programs render on the GPU with Metal on macOS (`--cpu` opts out), on the CPU elsewhere
 - Optional denoising with Intel Open Image Denoise (`--denoise`), where the build includes it (see [Build](#build))
@@ -150,7 +150,7 @@ BSD 2-Clause, see [LICENSE](LICENSE). In short: you may use, modify and redistri
 
 ## Third-party notices
 
-The libraries are downloaded by CMake when you build; none of their code is stored in this repository. Their licences: [glm](https://github.com/g-truc/glm) (The Happy Bunny License or MIT), [CLI11](https://github.com/CLIUtils/CLI11) (BSD 3-Clause), [nlohmann/json](https://github.com/nlohmann/json) (MIT), [stb_image](https://github.com/nothings/stb) (public domain, or MIT), [cgltf](https://github.com/jkuhlmann/cgltf) (MIT), [Slang](https://github.com/shader-slang/slang) (Apache 2.0 with the LLVM exception; its compiler runs at build time and headers of its C++ runtime are compiled into the program) and, for the tests only, [doctest](https://github.com/doctest/doctest) (MIT). If you distribute a binary built from this code, include their notices.
+The libraries are downloaded by CMake when you build; none of their code is stored in this repository. Their licences: [glm](https://github.com/g-truc/glm) (The Happy Bunny License or MIT), [CLI11](https://github.com/CLIUtils/CLI11) (BSD 3-Clause), [stb_image](https://github.com/nothings/stb) (public domain, or MIT), [cgltf](https://github.com/jkuhlmann/cgltf) (MIT), [Slang](https://github.com/shader-slang/slang) (Apache 2.0 with the LLVM exception; its compiler runs at build time and headers of its C++ runtime are compiled into the program) and, for the tests only, [doctest](https://github.com/doctest/doctest) (MIT). If you distribute a binary built from this code, include their notices.
 
 - **Utah teapot.** The patch data is Martin Newell's (1975). The numbers in `scripts/make_teapot.py` were taken from three.js's `TeapotGeometry.js` (MIT, Copyright 2010-2026 three.js authors); the tessellation code is this project's own.
 - **Cornell box.** The scenes are hand-made reconstructions of the box introduced by Goral, Torrance, Greenberg and Battaile in "Modeling the Interaction of Light Between Diffuse Surfaces" (SIGGRAPH 1984), not the exact original data.

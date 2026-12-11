@@ -402,6 +402,8 @@ TEST_CASE("gltf: errors name the file")
 {
 	const TempDir dir("errors");
 	CHECK(mentions(errorOf((dir.path / "missing.gltf").string()), "missing.gltf: file not found"));
+	// Only glTF: any other file is an error that says what a scene is.
+	CHECK(mentions(errorOf(dir.write("old.json", "{}")), "old.json: not a glTF file"));
 	CHECK(mentions(errorOf(dir.write("bad.gltf", R"({"asset": {"version": "2.0"}, oops})")),
 				   "bad.gltf: invalid JSON"));
 	CHECK(mentions(errorOf(dir.write("short.gltf", "{")), "short.gltf: not a glTF file"));
