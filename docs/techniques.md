@@ -32,13 +32,20 @@ below, with code. "PBRT" in the lists means this book.
 - **Sky and environment map.** The light from every direction that hits nothing: a gradient from a
   horizon colour to a zenith colour, or an environment map, a photograph of real surroundings in
   high dynamic range (an "HDRI"), stored as an equirectangular (latitude-longitude) image and read
-  with bilinear filtering (`skyRadiance` in `shaders/lights.slang`). Neither is sampled as a light
-  yet: only bounces that leave the scene find it, so their contribution counts in full. That is
-  fine for a soft, even sky, but noisy for a small bright spot in an environment map (the sun in a
-  photo, a studio's softbox) and indoors, where the sky is a small window. Sampling it (picking
-  directions in proportion to the map's brightness, and weighting with MIS) fixes that. Read:
-  PBRT, the section on infinite area lights; Reinhard et al., "High Dynamic Range Imaging" for the
-  format; Ward's Radiance HDR (RGBE) format.
+  with bilinear filtering (`skyRadiance` in `shaders/lights.slang`). The environment map is a light:
+  light sampling picks directions in proportion to its brightness (`sampleEnvironment`), and a
+  bounce that leaves the scene is weighted against it with MIS, so a small bright spot (the sun in
+  a photo, a studio's softbox) is found at once. The distribution is piecewise constant over the
+  texels: a row by its share of the map, then a column of it, from running totals searched by
+  bisection (`EnvironmentDistribution` in `src/environment.h`). Each texel weighs as its
+  luminance times the sine of its angle from straight up (rows near the poles cover less of the
+  sphere), and the brightest of the 3 x 3 texels around it, because bilinear filtering spreads a
+  texel's light into its neighbours' area; without that, bounces landing next to the sun were
+  fireflies. On the outdoor spheres scene this cut the error at 64 samples per pixel from 61 to
+  7.7 (on 0-255). The gradient sky is not sampled: bounces that leave the scene find it, which
+  is fine for a soft sky but noisy indoors, where the sky is a small window. Read: PBRT, the
+  sections on infinite area lights and on sampling 2D functions; Reinhard et al., "High Dynamic
+  Range Imaging" for the format; Ward's Radiance HDR (RGBE) format.
 - **Multiple importance sampling (MIS).** A light can be found two ways: by sampling a point on it
   (next-event estimation) or by a bounce that happens to hit it. Each way is good where the other
   is bad (a small light is found reliably by sampling it, a glossy surface sends its bounces in

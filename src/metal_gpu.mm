@@ -35,6 +35,8 @@ enum Slot : NSUInteger
 	kCumulativeArea,
 	kPointLights,
 	kEnvironment,
+	kEnvironmentMarginal,
+	kEnvironmentConditional,
 	kImage,
 	kPass,
 	kSlots
@@ -106,6 +108,8 @@ public:
 		m_buffers[kCumulativeArea] = buffer(scene.areaLights.cumulativeArea());
 		m_buffers[kPointLights] = buffer(scene.pointLights);
 		m_buffers[kEnvironment] = buffer(scene.environment.texels);
+		m_buffers[kEnvironmentMarginal] = buffer(scene.environmentDistribution.marginal);
+		m_buffers[kEnvironmentConditional] = buffer(scene.environmentDistribution.conditional);
 		m_buffers[kImage] = nil; // sized on the first render
 		m_buffers[kPass] = nil;	 // as many bands as the first render needs
 		if (m_queue == nil)

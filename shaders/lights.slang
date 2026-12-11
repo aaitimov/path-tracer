@@ -57,6 +57,12 @@ __extern_cpp public struct LightsView
 	public uint environmentHeight;
 	public float environmentIntensity;
 	public float environmentRotation;
+	// The map's brightness as a distribution, for light sampling (EnvironmentDistribution in
+	// src/environment.h): running shares per row (environmentHeight of them) and per texel. Not
+	// sampled (environmentSampled 0) if the map is empty or all black.
+	public StructuredBuffer<float> environmentMarginal;
+	public StructuredBuffer<float> environmentConditional;
+	public uint environmentSampled;
 }
 
 // The environment map's texel in column x (wrapped around) and row y (clamped), scaled by its
@@ -103,7 +109,8 @@ float3 environmentRadiance(LightsView lights, float3 direction)
 // The light arriving from the sky along `direction` (unit length): the environment map's, if there
 // is one, and otherwise the gradient's, the horizon's colour at and below the horizon, blending
 // linearly with the height of the direction into the zenith's colour straight up. Light sampling
-// does not aim at the sky; only rays that leave the scene find it.
+// aims at an environment map (sampleEnvironment), not at the gradient, which only rays that leave
+// the scene find.
 public float3 skyRadiance(LightsView lights, float3 direction)
 {
 	if (lights.environmentWidth > 0u)
@@ -122,11 +129,97 @@ __extern_cpp public struct LightSampleData
 	public bool isDelta;	 // a point light or a sun: a bounce never hits it
 }
 
-// The number of lights sampleLight chooses between: each point light or sun, plus one for all the emitting
-// triangles together.
+// The number of lights sampleLight chooses between: each point light or sun, plus one for all the
+// emitting triangles together, plus one for the environment map.
 public uint numberOfLights(LightsView lights)
 {
-	return lights.pointLightCount + (lights.areaTriangleCount > 0u ? 1u : 0u);
+	return lights.pointLightCount + (lights.areaTriangleCount > 0u ? 1u : 0u) +
+		   lights.environmentSampled;
+}
+
+// The first of `count` running shares from `first` that is above u (in [0, 1); the last share is
+// 1, so there is one).
+uint firstAbove(StructuredBuffer<float> shares, uint first, uint count, float u)
+{
+	uint low = 0u;
+	uint high = count - 1u;
+	while (low < high)
+	{
+		const uint middle = (low + high) / 2u;
+		if (shares[first + middle] > u)
+		{
+			high = middle;
+		}
+		else
+		{
+			low = middle + 1u;
+		}
+	}
+	return low;
+}
+
+// The probability of item i of `shares` (a running total): its share minus the one before.
+float shareOf(StructuredBuffer<float> shares, uint first, uint i)
+{
+	return shares[first + i] - (i > 0u ? shares[first + i - 1u] : 0.0f);
+}
+
+// The density per unit solid angle of picking a direction with the given angle from straight up,
+// in texel (column, row): the texel's probability spread evenly over its area in (u, v), whose
+// size on the sphere is 2 pi^2 sin(theta) per unit of (u, v).
+float environmentPdfAt(LightsView lights, uint column, uint row, float sinTheta)
+{
+	if (!(sinTheta > 0.0f))
+	{
+		return 0.0f;
+	}
+	const float rowShare = shareOf(lights.environmentMarginal, 0u, row);
+	const float columnShare =
+		shareOf(lights.environmentConditional, row * lights.environmentWidth, column);
+	const float texels = float(lights.environmentWidth) * float(lights.environmentHeight);
+	return rowShare * columnShare * texels / (2.0f * kPi * kPi * sinTheta);
+}
+
+// The density per unit solid angle with which sampleEnvironment picks `direction` (unit length),
+// without the choice between lights; 0 if the map is not sampled.
+public float environmentPdf(LightsView lights, float3 direction)
+{
+	if (lights.environmentSampled == 0u)
+	{
+		return 0.0f;
+	}
+	const float2 uv = environmentUv(lights, direction);
+	const uint width = lights.environmentWidth;
+	const uint height = lights.environmentHeight;
+	const uint column = min(uint(uv.x * float(width)), width - 1u);
+	const uint row = min(uint(uv.y * float(height)), height - 1u);
+	const float sinTheta = sqrt(max(0.0f, 1.0f - direction.y * direction.y));
+	return environmentPdfAt(lights, column, row, sinTheta);
+}
+
+// A direction towards the environment map, picked in proportion to its brightness from two
+// numbers in [0, 1): a row by the first, a column of it by the second, and a point within the
+// texel by what is left of each. `pdf` is its density per unit solid angle.
+float3 sampleEnvironment(LightsView lights, float u1, float u2, out float pdf)
+{
+	const uint row = firstAbove(lights.environmentMarginal, 0u, lights.environmentHeight, u1);
+	const float rowBefore = row > 0u ? lights.environmentMarginal[row - 1u] : 0.0f;
+	const float inRow = (u1 - rowBefore) / (lights.environmentMarginal[row] - rowBefore);
+	const uint width = lights.environmentWidth;
+	const uint first = row * width;
+	const uint column = firstAbove(lights.environmentConditional, first, width, u2);
+	const float columnBefore =
+		column > 0u ? lights.environmentConditional[first + column - 1u] : 0.0f;
+	const float inColumn =
+		(u2 - columnBefore) / (lights.environmentConditional[first + column] - columnBefore);
+	const float u = (float(column) + saturate(inColumn)) / float(width);
+	const float v = (float(row) + saturate(inRow)) / float(lights.environmentHeight);
+	// The inverse of environmentUv.
+	const float longitude = (u - 0.5f) * 2.0f * kPi - lights.environmentRotation;
+	const float theta = v * kPi;
+	const float sinTheta = sin(theta);
+	pdf = environmentPdfAt(lights, column, row, sinTheta);
+	return float3(sinTheta * sin(longitude), cos(theta), -sinTheta * cos(longitude));
 }
 
 // A point of the triangle, uniformly by area, from two numbers in [0, 1).
@@ -241,7 +334,8 @@ float2 sampledTexCoord(SceneView scene, uint index, TriangleData triangle, float
 public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 from, inout Rng rng)
 {
 	const uint count = numberOfLights(lights);
-	// Index 0 is the emitting triangles, if there are any; the point lights and suns follow.
+	// Index 0 is the emitting triangles, if there are any; the point lights and suns follow, and
+	// the environment map is last.
 	// Dimensions: this one, the next for the triangle, and a pair for the point on it
 	// (bounceDimension in shaders/path.slang). With one light there is nothing to choose, and its
 	// dimension is skipped.
@@ -285,6 +379,24 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 			return sample;
 		}
 		--index;
+	}
+
+	if (lights.environmentSampled != 0u && index == lights.pointLightCount)
+	{
+		// The triangle's dimension goes unused; the pair picks the direction.
+		skipDimension(rng);
+		const float2 u = nextFloat2(rng);
+		float pdf = 0.0f;
+		sample.direction = sampleEnvironment(lights, u.x, u.y, pdf);
+		if (!(pdf > 0.0f))
+		{
+			return sample;
+		}
+		sample.pdf = pdf / float(count);
+		sample.emission =
+			skyRadiance(lights, sample.direction) *
+			shadowTransmittance(scene, from, sample.direction, kShadowEpsilon, kFarAway);
+		return sample;
 	}
 
 	const PointLightData light = lights.pointLights[index];

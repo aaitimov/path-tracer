@@ -26,6 +26,7 @@ struct SceneArrays
 	const std::vector<PointLight> &pointLights;
 	const Sky &sky;
 	const Environment &environment; // replaces the sky if not empty
+	const EnvironmentDistribution &environmentDistribution;
 };
 
 /* The colour of texture `texture` at texture coordinates `uv`, as linear colour (bilinear; see
@@ -53,6 +54,10 @@ LightSample sampleLightInScene(const SceneArrays &scene, const Point3f &from, Rn
  * whose normal there, on the side facing `from`, is `normal`. */
 float lightPdfInScene(const SceneArrays &scene, const Point3f &from, const Point3f &point,
 					  const Normal3f &normal);
+
+/* The density per unit solid angle with which light sampling picks `direction` (unit length) on
+ * the environment map, without the choice between lights; 0 if it is not sampled. */
+float environmentPdfInScene(const SceneArrays &scene, const Vec3f &direction);
 
 /* True if nothing lies between the two points (apart from surfaces right at either end). */
 bool pointVisibleInScene(const SceneArrays &scene, const Point3f &from, const Point3f &point);
@@ -82,7 +87,8 @@ struct GpuPass
 	std::uint32_t environmentWidth; // 0: no environment map
 	std::uint32_t environmentHeight;
 	float environmentIntensity;
-	float environmentRotation; // radians
+	float environmentRotation;		  // radians
+	std::uint32_t environmentSampled; // 1 if light sampling picks the environment map
 };
 
 /* A GpuPass with the sizes of the scene's arrays filled in and the rest zero. */

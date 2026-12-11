@@ -24,6 +24,8 @@ StructuredBuffer<uint> areaTriangles;
 StructuredBuffer<float> cumulativeArea;
 StructuredBuffer<PointLightData> pointLights;
 StructuredBuffer<float> environment;
+StructuredBuffer<float> environmentMarginal;
+StructuredBuffer<float> environmentConditional;
 
 // The image as 3 floats per pixel, row by row: the running mean, read and written. (C++'s Color
 // is 3 floats; src/shaders.cpp checks that.)
@@ -49,6 +51,7 @@ struct Pass
 	uint environmentHeight;
 	float environmentIntensity;
 	float environmentRotation;
+	uint environmentSampled;
 }
 // One element, laid out as GpuPass in src/shaders.h.
 StructuredBuffer<Pass> passes;
@@ -105,6 +108,9 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	lights.environmentHeight = pass.environmentHeight;
 	lights.environmentIntensity = pass.environmentIntensity;
 	lights.environmentRotation = pass.environmentRotation;
+	lights.environmentMarginal = environmentMarginal;
+	lights.environmentConditional = environmentConditional;
+	lights.environmentSampled = pass.environmentSampled;
 
 	uint x = pixel % width;
 	uint y = pixel / width;

@@ -97,9 +97,18 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	const SurfaceHit hit = intersectScene(scene, path.origin, path.direction);
 	if (!hit.found)
 	{
-		// The ray leaves the scene and sees the sky. Light sampling never picks the sky, so this
-		// is its only strategy and it counts in full.
-		path.color = path.color + path.throughput * skyRadiance(lights, path.direction);
+		// The ray leaves the scene and sees the sky. Light sampling never picks the gradient sky,
+		// so its light counts in full; an environment map it may have picked, so weight the two
+		// strategies against each other, as for an emitting surface (not after a bounce without
+		// light sampling, nor at the camera).
+		float weight = 1.0f;
+		if (path.depth > 0u && !path.specularBounce && lights.environmentSampled != 0u)
+		{
+			const float lightPdf =
+				environmentPdf(lights, path.direction) / float(numberOfLights(lights));
+			weight = powerHeuristic(path.previousBsdfPdf, lightPdf);
+		}
+		path.color = path.color + path.throughput * skyRadiance(lights, path.direction) * weight;
 		path.done = true;
 		return;
 	}

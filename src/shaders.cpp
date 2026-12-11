@@ -188,7 +188,7 @@ struct ShaderLayout
 	static_assert(offsetof(Bvh::Node, boxMin) == 0 && offsetof(Bvh::Node, offset) == 12);
 	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, count) == 28);
 
-	static_assert(sizeof(GpuPass) == 148 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
+	static_assert(sizeof(GpuPass) == 152 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
 
 	static void copyCamera(const Camera &camera, std::uint32_t (&out)[16])
 	{
@@ -259,6 +259,9 @@ LightsView lightsOf(const SceneArrays &scene)
 	view.environmentHeight_0 = scene.environment.height;
 	view.environmentIntensity_0 = scene.environment.intensity;
 	view.environmentRotation_0 = environmentRotationRadians(scene.environment);
+	view.environmentMarginal_0 = bufferOf<float>(scene.environmentDistribution.marginal);
+	view.environmentConditional_0 = bufferOf<float>(scene.environmentDistribution.conditional);
+	view.environmentSampled_0 = scene.environmentDistribution.empty() ? 0u : 1u;
 	return view;
 }
 
@@ -361,6 +364,12 @@ float lightPdfInScene(const SceneArrays &scene, const Point3f &from, const Point
 	return slangLightPdf(&lights, toSlang(from), toSlang(point), toSlang(normal));
 }
 
+float environmentPdfInScene(const SceneArrays &scene, const Vec3f &direction)
+{
+	LightsView lights = lightsOf(scene);
+	return slangEnvironmentPdf(&lights, toSlang(direction));
+}
+
 bool pointVisibleInScene(const SceneArrays &scene, const Point3f &from, const Point3f &point)
 {
 	SceneView view = viewOf(scene);
@@ -434,6 +443,7 @@ GpuPass gpuPassOf(const SceneArrays &scene)
 	result.environmentHeight = scene.environment.height;
 	result.environmentIntensity = scene.environment.intensity;
 	result.environmentRotation = environmentRotationRadians(scene.environment);
+	result.environmentSampled = scene.environmentDistribution.empty() ? 0u : 1u;
 	return result;
 }
 

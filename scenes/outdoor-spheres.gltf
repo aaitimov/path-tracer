@@ -1,0 +1,316 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "path-tracer scripts/gltf_writer.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "extras": {
+    "environment": {
+     "image": "sky.hdr",
+     "intensity": 1.0,
+     "rotation": 200.0
+    }
+   }
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0
+  },
+  {
+   "mesh": 1,
+   "translation": [
+    -1.25,
+    0.5,
+    0
+   ]
+  },
+  {
+   "mesh": 2,
+   "translation": [
+    0.0,
+    0.5,
+    0
+   ]
+  },
+  {
+   "mesh": 3,
+   "translation": [
+    1.25,
+    0.5,
+    0
+   ]
+  },
+  {
+   "camera": 0,
+   "translation": [
+    0.6,
+    1.0,
+    4.2
+   ],
+   "rotation": [
+    -0.06425195835225235,
+    0.07074180211218145,
+    0.00456624608816622,
+    0.9954126946540734
+   ],
+   "extras": {
+    "target": [
+     0,
+     0.45,
+     0
+    ]
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1
+     },
+     "indices": 2,
+     "material": 0
+    }
+   ],
+   "name": "ground"
+  },
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 3,
+      "NORMAL": 4
+     },
+     "indices": 5,
+     "material": 1
+    }
+   ],
+   "name": "blue paint"
+  },
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 3,
+      "NORMAL": 4
+     },
+     "indices": 5,
+     "material": 2
+    }
+   ],
+   "name": "gold"
+  },
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 3,
+      "NORMAL": 4
+     },
+     "indices": 5,
+     "material": 3
+    }
+   ],
+   "name": "glass"
+  }
+ ],
+ "materials": [
+  {
+   "name": "ground",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.4,
+     0.4,
+     0.4,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularFactor": 0
+    }
+   }
+  },
+  {
+   "name": "blue paint",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.1,
+     0.25,
+     0.7,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  },
+  {
+   "name": "gold",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     1.0,
+     0.78,
+     0.34,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.25
+   }
+  },
+  {
+   "name": "glass",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0
+   },
+   "extensions": {
+    "KHR_materials_transmission": {
+     "transmissionFactor": 1
+    },
+    "KHR_materials_volume": {
+     "thicknessFactor": 1
+    },
+    "KHR_materials_ior": {
+     "ior": 1.5
+    }
+   }
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3",
+   "min": [
+    -100.0,
+    0,
+    -100.0
+   ],
+   "max": [
+    100.0,
+    0,
+    100.0
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5123,
+   "count": 6,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 2562,
+   "type": "VEC3",
+   "min": [
+    -0.5,
+    -0.5,
+    -0.5
+   ],
+   "max": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 2562,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5123,
+   "count": 15360,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 48,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 48,
+   "byteLength": 48,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 96,
+   "byteLength": 12,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 108,
+   "byteLength": 30744,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 30852,
+   "byteLength": 30744,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 61596,
+   "byteLength": 30720,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 92316,
+   "uri": "outdoor-spheres.bin"
+  }
+ ],
+ "cameras": [
+  {
+   "type": "perspective",
+   "perspective": {
+    "yfov": 0.5585053606381855,
+    "znear": 0.01
+   }
+  }
+ ],
+ "extensionsUsed": [
+  "KHR_materials_ior",
+  "KHR_materials_specular",
+  "KHR_materials_transmission",
+  "KHR_materials_volume"
+ ]
+}
