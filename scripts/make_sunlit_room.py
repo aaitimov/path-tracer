@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generates the sunlit room: scenes/sunlit-room.gltf, -morning.gltf and -sunset.gltf (one room at
-three times of day) and the geometry they share, scenes/sunlit-room.bin.
+"""Generates the sunlit room: scenes/sunlit-room.gltf, -morning.gltf, -sunset.gltf and -night.gltf
+(one room at four times of day) and the geometry they share, scenes/sunlit-room.bin.
 
 Usage: scripts/make_sunlit_room.py
 
@@ -17,10 +17,14 @@ The desk top has texture coordinates for its wood (scenes/wood.png, from scripts
 the top spans the whole image, u along its width and v along its depth, and the edges take a strip
 of it at the same scale.
 
-The times of day differ only in the sun and the sky (TIMES); tests/scenes_test.cpp checks that
-the three files stay the same room.
+A desk lamp stands on the desk: a round base, a stem, and a shade open at the top and the bottom
+(a single surface, so no light gets through it) around a bulb. The bulb glows only at night.
+
+The times of day differ only in the sun (the moon at night), the sky and whether the lamp is on
+(TIMES); tests/scenes_test.cpp checks that the four files stay the same room.
 """
 
+import math
 import os
 import sys
 
@@ -33,6 +37,9 @@ DESK_TOP = (-0.7, 0.7, 0.72, 0.76, 3.1, 3.8)  # a box: x0, x1, y0, y1, z0, z1
 LEG = 0.05  # legs are LEG x LEG, under the corners of the top
 WALL = 0.15  # thickness of the walls and the ceiling
 GAP = 0.02  # between the two panes of the window
+LAMP = (0.42, 3.55)  # x, z of the lamp's stem on the desk
+BULB = 0.03  # the bulb's radius
+SIDES = 48  # around the lamp's round parts
 
 vertices = []
 uvs = []  # one per vertex: (u, v), or None for a vertex without texture coordinates
@@ -92,6 +99,63 @@ for lx in (dx0, dx1 - LEG):
     for lz in (dz0, dz1 - LEG):
         box("legs", lx, lx + LEG, 0.0, dy0, lz, lz + LEG)
 
+# The lamp, with normals (round parts are smooth): group -> (positions, normals, indices).
+lamp = {}
+
+
+def add(group, positions, normals, indices):
+    p, n, i = lamp.setdefault(group, ([], [], []))
+    base = len(p)
+    p.extend(positions)
+    n.extend(normals)
+    i.extend(base + k for k in indices)
+
+
+def ring(radius, y, slope=0.0):
+    """Points around the lamp's axis at height y, and their normals (tilted up by `slope`)."""
+    lx, lz = LAMP
+    points, normals = [], []
+    for k in range(SIDES + 1):  # the last repeats the first
+        a = 2 * math.pi * k / SIDES
+        c, s = math.cos(a), math.sin(a)
+        points.append((lx + radius * c, y, lz + radius * s))
+        normals.append(gltf_writer.normalize((c, slope, s)))
+    return points, normals
+
+
+def band(group, r0, y0, r1, y1):
+    """The side of a cone from radius r0 at y0 to r1 at y1, facing out."""
+    slope = (r0 - r1) / (y1 - y0)
+    bottom, normals = ring(r0, y0, slope)
+    top, _ = ring(r1, y1, slope)
+    indices = []
+    for k in range(SIDES):
+        a, b, c, d = k, k + 1, SIDES + 1 + k + 1, SIDES + 1 + k  # bottom, bottom, top, top
+        indices += [a, d, c, a, c, b]
+    add(group, bottom + top, normals + normals, indices)
+
+
+def disc(group, radius, y):
+    """A flat disc facing up."""
+    points, _ = ring(radius, y)
+    lx, lz = LAMP
+    centre = len(points)
+    indices = []
+    for k in range(SIDES):
+        indices += [centre, k + 1, k]
+    add(group, points + [(lx, y, lz)], [(0.0, 1.0, 0.0)] * (len(points) + 1), indices)
+
+
+desk_top = DESK_TOP[3]
+band("lamp", 0.07, desk_top, 0.07, desk_top + 0.02)  # the base
+disc("lamp", 0.07, desk_top + 0.02)
+band("lamp", 0.008, desk_top + 0.02, 0.008, desk_top + 0.3)  # the stem, up to the bulb
+bulb_y = desk_top + 0.3 + BULB
+points, faces = gltf_writer.icosphere(3)
+add("bulb", [(LAMP[0] + BULB * x, bulb_y + BULB * y, LAMP[1] + BULB * z) for x, y, z in points],
+    points, [i for face in faces for i in face])
+band("shade", 0.13, desk_top + 0.24, 0.06, desk_top + 0.44)
+
 quad("grass", (-500.0, -0.01, -500.0), (-500.0, -0.01, 500.0), (500.0, -0.01, 500.0),
      (500.0, -0.01, -500.0))
 
@@ -103,29 +167,44 @@ MATERIALS = {
     "legs": {"color": [0.4, 0.26, 0.15]},
     "window": {"color": [0.95, 0.98, 0.96], "thin-glass": 1.5},
     "grass": {"color": [0.18, 0.32, 0.09]},
+    "lamp": {"color": [0.05, 0.05, 0.05], "metallic": 1, "roughness": 0.3},
+    "shade": {"color": [0.85, 0.8, 0.7]},
+    "bulb": {"color": [0.9, 0.9, 0.9]},
 }
+BULB_GLOW = [150.0, 105.0, 55.0]  # the bulb's emission when the lamp is on: a warm white
 
-# name: the sun (where it is, its irradiance and colour) and the sky (horizon, zenith).
+# name: the sun (where it is, its irradiance and colour), the sky (horizon, zenith), and whether
+# the lamp is on.
 TIMES = {
-    "sunlit-room": ([-0.25, 1.2, 1.0], 8, [1.0, 0.96, 0.9], [0.5, 0.65, 0.9], [0.12, 0.25, 0.7]),
+    "sunlit-room": ([-0.25, 1.2, 1.0], 8, [1.0, 0.96, 0.9], [0.5, 0.65, 0.9], [0.12, 0.25, 0.7],
+                    False),
     "sunlit-room-morning": ([-0.45, 0.42, 1.0], 6, [1.0, 0.85, 0.65], [0.62, 0.68, 0.82],
-                            [0.15, 0.27, 0.65]),
+                            [0.15, 0.27, 0.65], False),
     "sunlit-room-sunset": ([0.45, 0.38, 1.0], 5, [1.0, 0.5, 0.22], [0.8, 0.45, 0.25],
-                           [0.08, 0.12, 0.3]),
+                           [0.08, 0.12, 0.3], False),
+    # The moon: a few hundred thousand times dimmer than the sun in reality, much less here so that
+    # its light still shows next to the lamp.
+    "sunlit-room-night": ([0.3, 0.9, 1.0], 0.15, [0.65, 0.75, 1.0], [0.012, 0.016, 0.03],
+                          [0.002, 0.003, 0.009], True),
 }
 
 
-def material(gltf, name, textures):
+def material(gltf, name, textures, lamp_on=False):
     spec = MATERIALS[name]
     m = {"name": name,
          "pbrMetallicRoughness": {"baseColorFactor": spec.get("color", [1, 1, 1]) + [1],
-                                  "metallicFactor": 0, "roughnessFactor": 1}}
+                                  "metallicFactor": spec.get("metallic", 0),
+                                  "roughnessFactor": spec.get("roughness", 1)}}
+    if name == "bulb" and lamp_on:
+        glow = gltf_writer.emission(BULB_GLOW)
+        m["emissiveFactor"] = glow["emissiveFactor"]
+        m.update({"extensions": glow["extensions"]} if "extensions" in glow else {})
     if "thin-glass" in spec:
         m["pbrMetallicRoughness"]["roughnessFactor"] = 0
         m["extensions"] = {"KHR_materials_transmission": {"transmissionFactor": 1},
                            "KHR_materials_ior": {"ior": spec["thin-glass"]}}
-    else:
-        m["extensions"] = {"KHR_materials_specular": {"specularFactor": 0}}  # diffuse
+    elif "metallic" not in spec:
+        m.setdefault("extensions", {})["KHR_materials_specular"] = {"specularFactor": 0}  # diffuse
     if "texture" in spec:
         if spec["texture"] not in textures:
             textures[spec["texture"]] = gltf.image(spec["texture"])
@@ -134,7 +213,7 @@ def material(gltf, name, textures):
 
 
 def write(directory):
-    for name, (towards, irradiance, color, horizon, zenith) in TIMES.items():
+    for name, (towards, irradiance, color, horizon, zenith, lamp_on) in TIMES.items():
         gltf = gltf_writer.Gltf()
         room = gltf.buffer("sunlit-room.bin")
         textures = {}
@@ -152,6 +231,9 @@ def write(directory):
                 indices += [base, base + 1, base + 2, base, base + 2, base + 3]
             primitives.append(gltf.primitive(room, material(gltf, group, textures), positions,
                                              indices, uvs=coordinates if textured else None))
+        for group, (positions, normals, indices) in lamp.items():
+            primitives.append(gltf.primitive(room, material(gltf, group, textures, lamp_on),
+                                             positions, indices, normals=normals))
         gltf.node({"mesh": gltf.mesh(primitives, "sunlit-room")})
         gltf.camera([0.9, 1.5, 0.4], [-0.1, 1.0, 4.0], [0, 1, 0], 60)
         gltf.sun(towards, irradiance, color)
