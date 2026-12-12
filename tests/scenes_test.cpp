@@ -10,38 +10,56 @@
 
 // The scenes in scenes/: that they load, and what they hold.
 
-TEST_CASE("scenes: the shipped scenes load, with one light, and the camera sees something")
+TEST_CASE("scenes: the shipped scenes load, with their lights, and the camera sees something")
 {
-	// The outdoor spheres' one light is their environment map.
-	for (const char *name : {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot",
-							 "cornell-glossy", "cornell-plastic", "sunlit-room",
-							 "sunlit-room-morning", "sunlit-room-sunset", "outdoor-spheres"})
+	// The outdoor spheres' one light is their environment map; the night room has the moon and the
+	// lamp's bulb.
+	for (const char *name :
+		 {"cornell", "cornell-mirror-spheres", "cornell-glass", "cornell-teapot", "cornell-glossy",
+		  "cornell-plastic", "sunlit-room", "sunlit-room-morning", "sunlit-room-sunset",
+		  "sunlit-room-night", "outdoor-spheres"})
 	{
 		CAPTURE(name);
 		LoadedScene loaded = loadSceneByName(name);
-		CHECK(loaded.scene->numberOfLights() == 1);
+		CHECK(loaded.scene->numberOfLights() ==
+			  (std::string(name) == "sunlit-room-night" ? 2u : 1u));
 		Camera camera = loaded.camera.makeCamera(16, 16);
 		CHECK(loaded.scene->intersect(camera.generateRay(8.f, 8.f)).has_value());
 	}
 }
 
-TEST_CASE("scenes: the sunlit room's times of day differ only in the sun and the sky")
+TEST_CASE("scenes: the sunlit room's times of day differ only in the sun, the sky and the lamp")
 {
-	// scripts/make_sunlit_room.py writes all three from one room; a change to the room by hand has
-	// to go into all three.
+	// scripts/make_sunlit_room.py writes all four from one room; a change to the room by hand has
+	// to go into all four.
 	const LoadedScene noon = loadSceneByName("sunlit-room");
 	const SceneArrays room = noon.scene->arrays();
-	for (const char *name : {"sunlit-room-morning", "sunlit-room-sunset"})
+	CHECK(room.areaLights.empty()); // the lamp is off by day
+	for (const char *name : {"sunlit-room-morning", "sunlit-room-sunset", "sunlit-room-night"})
 	{
 		CAPTURE(name);
+		const bool night = std::string(name) == "sunlit-room-night";
 		const LoadedScene other = loadSceneByName(name);
 		const SceneArrays arrays = other.scene->arrays();
 		REQUIRE(arrays.triangles.size() == room.triangles.size());
 		CHECK(std::memcmp(arrays.triangles.data(), room.triangles.data(),
 						  room.triangles.size() * sizeof(Triangle)) == 0);
 		REQUIRE(arrays.materials.size() == room.materials.size());
-		CHECK(std::memcmp(arrays.materials.data(), room.materials.data(),
-						  room.materials.size() * sizeof(Material)) == 0);
+		// At night the lamp's bulb glows: one material differs, by its emission only.
+		std::size_t glowing = 0;
+		for (std::size_t i = 0; i < room.materials.size(); ++i)
+		{
+			Material material = arrays.materials[i];
+			if (night && std::memcmp(&material.emission(), &room.materials[i].emission(),
+									 sizeof(Color)) != 0)
+			{
+				++glowing;
+				material = material.emitting(room.materials[i].emission());
+			}
+			CHECK(std::memcmp(&material, &room.materials[i], sizeof(Material)) == 0);
+		}
+		CHECK(glowing == (night ? 1u : 0u));
+		CHECK(arrays.areaLights.empty() == !night);
 		REQUIRE(arrays.shading.size() == room.shading.size());
 		CHECK(std::memcmp(arrays.shading.data(), room.shading.data(),
 						  room.shading.size() * sizeof(TriangleShading)) == 0);

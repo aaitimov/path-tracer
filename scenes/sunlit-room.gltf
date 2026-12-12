@@ -118,6 +118,30 @@
      },
      "indices": 14,
      "material": 6
+    },
+    {
+     "attributes": {
+      "POSITION": 15,
+      "NORMAL": 16
+     },
+     "indices": 17,
+     "material": 7
+    },
+    {
+     "attributes": {
+      "POSITION": 18,
+      "NORMAL": 19
+     },
+     "indices": 20,
+     "material": 8
+    },
+    {
+     "attributes": {
+      "POSITION": 21,
+      "NORMAL": 22
+     },
+     "indices": 23,
+     "material": 9
     }
    ],
    "name": "sunlit-room"
@@ -245,6 +269,55 @@
      0.18,
      0.32,
      0.09,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularFactor": 0
+    }
+   }
+  },
+  {
+   "name": "lamp",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.05,
+     0.05,
+     0.05,
+     1
+    ],
+    "metallicFactor": 1,
+    "roughnessFactor": 0.3
+   }
+  },
+  {
+   "name": "bulb",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.9,
+     0.9,
+     0.9,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 1
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularFactor": 0
+    }
+   }
+  },
+  {
+   "name": "shade",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.85,
+     0.8,
+     0.7,
      1
     ],
     "metallicFactor": 0,
@@ -417,6 +490,90 @@
    "componentType": 5123,
    "count": 6,
    "type": "SCALAR"
+  },
+  {
+   "bufferView": 15,
+   "componentType": 5126,
+   "count": 246,
+   "type": "VEC3",
+   "min": [
+    0.35,
+    0.76,
+    3.48
+   ],
+   "max": [
+    0.49,
+    1.06,
+    3.6199999999999997
+   ]
+  },
+  {
+   "bufferView": 16,
+   "componentType": 5126,
+   "count": 246,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 17,
+   "componentType": 5123,
+   "count": 720,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 18,
+   "componentType": 5126,
+   "count": 642,
+   "type": "VEC3",
+   "min": [
+    0.39,
+    1.06,
+    3.52
+   ],
+   "max": [
+    0.44999999999999996,
+    1.12,
+    3.5799999999999996
+   ]
+  },
+  {
+   "bufferView": 19,
+   "componentType": 5126,
+   "count": 642,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 20,
+   "componentType": 5123,
+   "count": 3840,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 21,
+   "componentType": 5126,
+   "count": 98,
+   "type": "VEC3",
+   "min": [
+    0.29,
+    1.0,
+    3.42
+   ],
+   "max": [
+    0.55,
+    1.2,
+    3.6799999999999997
+   ]
+  },
+  {
+   "bufferView": 22,
+   "componentType": 5126,
+   "count": 98,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 23,
+   "componentType": 5123,
+   "count": 288,
+   "type": "SCALAR"
   }
  ],
  "bufferViews": [
@@ -509,11 +666,65 @@
    "byteOffset": 5100,
    "byteLength": 12,
    "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 5112,
+   "byteLength": 2952,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 8064,
+   "byteLength": 2952,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 11016,
+   "byteLength": 1440,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 12456,
+   "byteLength": 7704,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 20160,
+   "byteLength": 7704,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 27864,
+   "byteLength": 7680,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 35544,
+   "byteLength": 1176,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 36720,
+   "byteLength": 1176,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 37896,
+   "byteLength": 576,
+   "target": 34963
   }
  ],
  "buffers": [
   {
-   "byteLength": 5112,
+   "byteLength": 38472,
    "uri": "sunlit-room.bin"
   }
  ],

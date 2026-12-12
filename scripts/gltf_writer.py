@@ -217,6 +217,34 @@ class Gltf:
         return files
 
 
+def icosphere(subdivisions):
+    """Unit-sphere positions and triangles (counter-clockwise from outside)."""
+    t = (1.0 + math.sqrt(5.0)) / 2.0
+    points = [normalize(p) for p in
+              [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t),
+               (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]]
+    faces = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4),
+             (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8),
+             (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    for _ in range(subdivisions):
+        middles = {}
+
+        def middle(a, b):
+            key = (min(a, b), max(a, b))
+            if key not in middles:
+                points.append(normalize(
+                    [(p + q) / 2 for p, q in zip(points[a], points[b])]))
+                middles[key] = len(points) - 1
+            return middles[key]
+
+        new_faces = []
+        for a, b, c in faces:
+            ab, bc, ca = middle(a, b), middle(b, c), middle(c, a)
+            new_faces += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+        faces = new_faces
+    return points, faces
+
+
 def emission(rgb):
     """glTF's emissiveFactor is at most 1: a brighter emission as a factor and a strength
     (KHR_materials_emissive_strength)."""

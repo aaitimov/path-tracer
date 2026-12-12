@@ -10,7 +10,6 @@ Units are metres, y is up. The spheres, 1 m across, stand on the ground (y = 0) 
 matt blue paint, rough gold, and glass. The ground is a 200 m square of matt grey.
 """
 
-import math
 import os
 import sys
 
@@ -20,34 +19,6 @@ import gltf_writer  # noqa: E402
 SUBDIVISIONS = 4  # 20 * 4^4 = 5120 triangles per sphere
 RADIUS = 0.5
 ROTATION = 200.0  # degrees: puts the sun to the left of the camera, behind the spheres
-
-
-def icosphere(subdivisions):
-    """Unit-sphere positions and triangles (counter-clockwise from outside)."""
-    t = (1.0 + math.sqrt(5.0)) / 2.0
-    points = [gltf_writer.normalize(p) for p in
-              [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t),
-               (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]]
-    faces = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4),
-             (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8),
-             (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
-    for _ in range(subdivisions):
-        middles = {}
-
-        def middle(a, b):
-            key = (min(a, b), max(a, b))
-            if key not in middles:
-                points.append(gltf_writer.normalize(
-                    [(p + q) / 2 for p, q in zip(points[a], points[b])]))
-                middles[key] = len(points) - 1
-            return middles[key]
-
-        new_faces = []
-        for a, b, c in faces:
-            ab, bc, ca = middle(a, b), middle(b, c), middle(c, a)
-            new_faces += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
-        faces = new_faces
-    return points, faces
 
 
 def main():
@@ -63,7 +34,7 @@ def main():
         buffer, ground, [(-size, 0, -size), (-size, 0, size), (size, 0, size), (size, 0, -size)],
         [0, 1, 2, 0, 2, 3], normals=[(0, 1, 0)] * 4)], "ground")})
 
-    points, faces = icosphere(SUBDIVISIONS)
+    points, faces = gltf_writer.icosphere(SUBDIVISIONS)
     sphere = gltf.geometry(buffer, [[c * RADIUS for c in p] for p in points],
                            [i for f in faces for i in f], normals=points)
     materials = [
