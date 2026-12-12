@@ -484,7 +484,9 @@ private:
 			// Glass: a volume makes it solid; without one it is thin-walled, a pane.
 			const float ior = m.has_ior != 0 ? std::clamp(m.ior.ior, 1.f, 4.f) : 1.5f;
 			const bool solid = m.has_volume != 0 && m.volume.thickness_factor > 0.f;
-			material = solid ? Material::glass(base, ior) : Material::thinGlass(base, ior);
+			// Solid glass is as rough as the material says; a pane is always smooth.
+			material =
+				solid ? Material::glass(base, ior, roughness) : Material::thinGlass(base, ior);
 			textured = false;
 		}
 		else

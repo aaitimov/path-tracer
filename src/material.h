@@ -59,12 +59,15 @@ public:
 	 * channel. */
 	static Material diffuse(const Color &albedo);
 
-	/* Smooth glass, or any clear dielectric: at each surface the light either reflects or refracts,
-	 * with the Fresnel reflectance of index of refraction `ior` in [1, 4] (1.5 for glass, 1.33 for
+	/* Glass, or any clear dielectric: at each surface the light either reflects or refracts, with
+	 * the Fresnel reflectance of index of refraction `ior` in [1, 4] (1.5 for glass, 1.33 for
 	 * water) choosing between them. `color` multiplies the light at every crossing; [1, 1, 1] is
 	 * clear. Light sampling cannot see through it, so lights behind solid glass reach the scene
-	 * only through bounces. Throws std::invalid_argument for an `ior` out of range. */
-	static Material glass(const Color &color, float ior);
+	 * only through bounces. `roughness` in [0, 1], on the same scale as the standard material's:
+	 * 0 is smooth glass (exact reflection and refraction), above it frosted glass, a GGX
+	 * microsurface that blurs both (at 0.0316 and below it is still smooth). Throws
+	 * std::invalid_argument for an `ior` or `roughness` out of range. */
+	static Material glass(const Color &color, float ior, float roughness = 0.f);
 
 	/* A thin pane of glass, such as a window: one surface that stands for both sides of the pane.
 	 * Light passes straight through it (no refraction, as the two sides cancel) or reflects, with

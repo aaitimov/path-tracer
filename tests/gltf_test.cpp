@@ -273,7 +273,12 @@ TEST_CASE("gltf: metallic-roughness materials are standard, with a specular weig
 		{R"({"extensions": {"KHR_materials_transmission": {"transmissionFactor": 1}, "KHR_materials_ior": {"ior": 1.33}}})",
 		 Material::Type::ThinGlass, 0.f, 0.f, 1.33f},
 		{R"({"extensions": {"KHR_materials_transmission": {"transmissionFactor": 1}, "KHR_materials_volume": {"thicknessFactor": 0.1}}})",
-		 Material::Type::Glass, 0.f, 0.f, 1.5f},
+		 Material::Type::Glass, 0.f, 1.f, 1.5f},
+		{R"({"pbrMetallicRoughness": {"roughnessFactor": 0.4}, "extensions": {"KHR_materials_transmission": {"transmissionFactor": 1}, "KHR_materials_volume": {"thicknessFactor": 0.1}}})",
+		 Material::Type::Glass, 0.f, 0.4f, 1.5f},
+		// A pane is always smooth, whatever its roughness.
+		{R"({"pbrMetallicRoughness": {"roughnessFactor": 0.4}, "extensions": {"KHR_materials_transmission": {"transmissionFactor": 1}}})",
+		 Material::Type::ThinGlass, 0.f, 0.f, 1.5f},
 	};
 	for (const Case &c : cases)
 	{

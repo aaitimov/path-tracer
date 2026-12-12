@@ -11,7 +11,8 @@
     1,
     2,
     3,
-    4
+    4,
+    5
    ],
    "extras": {
     "environment": {
@@ -29,7 +30,7 @@
   {
    "mesh": 1,
    "translation": [
-    -1.25,
+    -1.875,
     0.5,
     0
    ]
@@ -37,7 +38,7 @@
   {
    "mesh": 2,
    "translation": [
-    0.0,
+    -0.625,
     0.5,
     0
    ]
@@ -45,7 +46,15 @@
   {
    "mesh": 3,
    "translation": [
-    1.25,
+    0.625,
+    0.5,
+    0
+   ]
+  },
+  {
+   "mesh": 4,
+   "translation": [
+    1.875,
     0.5,
     0
    ]
@@ -53,15 +62,15 @@
   {
    "camera": 0,
    "translation": [
-    0.6,
-    1.0,
-    4.2
+    0.4,
+    1.25,
+    5.5
    ],
    "rotation": [
-    -0.06425195835225235,
-    0.07074180211218145,
-    0.00456624608816622,
-    0.9954126946540734
+    -0.07192348162623471,
+    0.03619764132429482,
+    0.002611950068584677,
+    0.9967496783396309
    ],
    "extras": {
     "target": [
@@ -124,6 +133,19 @@
     }
    ],
    "name": "glass"
+  },
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 3,
+      "NORMAL": 4
+     },
+     "indices": 5,
+     "material": 4
+    }
+   ],
+   "name": "frosted glass"
   }
  ],
  "materials": [
@@ -182,6 +204,30 @@
     ],
     "metallicFactor": 0,
     "roughnessFactor": 0
+   },
+   "extensions": {
+    "KHR_materials_transmission": {
+     "transmissionFactor": 1
+    },
+    "KHR_materials_volume": {
+     "thicknessFactor": 1
+    },
+    "KHR_materials_ior": {
+     "ior": 1.5
+    }
+   }
+  },
+  {
+   "name": "frosted glass",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.35
    },
    "extensions": {
     "KHR_materials_transmission": {

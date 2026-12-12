@@ -99,6 +99,23 @@ below, with code. "PBRT" in the lists means this book.
   shadow rays are blocked by it, so caustics, light focused through glass, are found only by
   bounces that happen to hit the light: they are noisy. Read: PBRT, the sections on specular
   reflection and transmission and on the dielectric BSDF.
+- **Rough glass.** Glass with a roughness above ggxAlpha's floor (about 0.03) is frosted: a GGX
+  microsurface whose every facet is smooth glass (Walter et al., "Microfacet Models for Refraction
+  through Rough Surfaces", EGSR 2007; PBRT's DielectricBxDF). The sampler picks a visible
+  microfacet normal, as for a rough metal, then reflects about it with the Fresnel probability or
+  refracts through it, chosen by a third random number (dimension 7 of the bounce). A reflection
+  off a steep facet can point below the surface, and a refraction above it: such samples carry no
+  light. The refraction's pdf needs the change of variables from the facet normal to the refracted
+  direction (Walter's equation 17), and the BSDF and pdf need to know which side is inside, so
+  `evalBsdf` and `pdfBsdf` take `frontFace`. Unlike smooth glass it is not a delta material, so
+  lights are sampled for it, with MIS as usual, in the directions out of the glass: for the
+  reflection where the ray arrives from outside, and for the refraction where it arrives from
+  inside (the shadow ray then starts just outside the surface). That second case is what makes a
+  frosted object glow with the light behind it; on the outdoor spheres it lowers the error at 64
+  samples per pixel by 16%. A light found by a bounce into the glass counts in full. Like rough metal it loses the
+  light that scatters more than once between facets (#136), most of all inside very rough glass.
+  Radiance is not scaled by the squared ratio of the indices when crossing, as for smooth glass.
+  `scenes/outdoor-spheres.gltf` has a frosted sphere (roughness 0.35).
 - **Thin glass (a window pane).** The `thin-glass` material stands for both sides of a pane at
   once: the bending cancels out, so the light goes straight through, and the light reflected back
   and forth inside adds up to a reflectance of R + T^2 R / (1 - R^2) for one side's R and T = 1 - R
@@ -157,9 +174,6 @@ below, with code. "PBRT" in the lists means this book.
 
 ## Not yet: more materials
 
-- **Rough glass.** Frosted glass: the smooth glass above with a microfacet surface, so refraction
-  is blurred like a glossy reflection. Read: Walter et al. 2007 (the GGX paper listed above covers
-  rough refraction).
 - **Multiple scattering for rough metals (#136).** Gets back the energy that single-scattering GGX loses
   (up to 31% at the roughest setting). Read: Heitz, Hanika, d'Eon, Dachsbacher, "Multiple-Scattering
   Microfacet BSDFs with the Smith Model" (SIGGRAPH 2016); Kulla and Conty (above) for a cheaper

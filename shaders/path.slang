@@ -26,7 +26,8 @@ static const uint kMaxPathDepth = 1000u;
 // of draw always takes the same dimension, so that a pixel's samples spread evenly in each, and the
 // two numbers of a 2D draw take a pair (2n, 2n + 1), so that they spread evenly over the square.
 // The camera jitter takes 0 and 1; bounce k takes the 8 from 2 + 8k: choosing a light and the
-// triangle on it, the point on the triangle, the BSDF direction, and Russian roulette.
+// triangle on it, the point on the triangle, the BSDF direction, Russian roulette, and rough glass's
+// choice between reflecting and refracting.
 static const uint kBounceDimensions = 8u;
 uint bounceDimension(uint depth, uint offset)
 {
@@ -146,47 +147,61 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	// For a pass straight through a pane, below: how the light at the next hit would have counted.
 	const bool countedInFull = path.depth == 0u || path.specularBounce;
 	const float previousBsdfPdf = path.previousBsdfPdf;
-	// No light sampling at glass (delta lobes). At a mirror-like metal, whose lobe is so narrow that
+	// No light sampling at smooth glass (delta lobes). At a mirror-like metal, whose lobe is so narrow that
 	// a light sample on an area light almost never lands in it, only point lights and suns are
 	// sampled, which a bounce can never hit; area lights and the sky are left to the bounce, and
 	// count in full when it finds them (unbiased either way; only the noise differs).
-	const bool glass = material.type == kGlass || material.type == kThinGlass;
+	const bool roughGlass = isRoughGlass(material);
+	const bool glass = (material.type == kGlass || material.type == kThinGlass) && !roughGlass;
 	const bool mirrorLike = isMirrorLike(material);
 	path.specularBounce = glass || mirrorLike;
 
-	// Light sampling
+	// Light sampling. Lights are sampled on the side of the surface outside any glass: the side the
+	// ray came from, except at rough glass hit from inside, where the shadow ray starts just
+	// outside the surface and the light is sampled for the refraction out of the glass (the light
+	// that makes a frosted object glow). A light inside glass is found by bounces only.
+	const bool sampleThrough = roughGlass && !hit.frontFace;
+	const float side = sampleThrough ? -1.0f : 1.0f;
 	if (!glass && numberOfLights(lights) > 0u && (!mirrorLike || lights.pointLightCount > 0u))
 	{
 		setDimension(rng, bounceDimension(path.depth, 0u));
-		const LightSampleData light = sampleLight(scene, lights, point, rng);
+		const float3 from = sampleThrough ? point - 2.0f * kSurfaceOffset * hit.normal : point;
+		const LightSampleData light = sampleLight(scene, lights, from, rng);
 		const float3 wi = light.direction;
-		// One-sided: a light behind the surface (cos <= 0) must not light it, by either normal (a
-		// smooth normal can lean towards a light that the surface itself faces away from).
-		const float cosSurface = dot(wi, normal);
-		if (light.pdf > 0.0f && cosSurface > 0.0f && dot(wi, hit.normal) > 0.0f &&
+		// One-sided: a light behind the surface (on the wrong side) must not light it, by either
+		// normal (a smooth normal can lean towards a light that the surface itself faces away from).
+		const float cosSurface = side * dot(wi, normal);
+		if (light.pdf > 0.0f && cosSurface > 0.0f && side * dot(wi, hit.normal) > 0.0f &&
 			!isBlack(light.emission) && (light.isDelta || !mirrorLike))
 		{
-			const float3 f = evalBsdf(material, wi, wo, normal) * cosSurface;
+			const float3 f = evalBsdf(material, wi, wo, normal, hit.frontFace) * cosSurface;
 			// A point light cannot be hit by a bounce, so light sampling is its only strategy.
 			float weight = 1.0f;
 			if (!light.isDelta)
 			{
-				weight = powerHeuristic(light.pdf, pdfBsdf(material, wi, wo, normal));
+				weight = powerHeuristic(light.pdf, pdfBsdf(material, wi, wo, normal, hit.frontFace));
 			}
 			path.color = path.color + path.throughput * light.emission * f * weight / light.pdf;
 		}
 	}
 
-	// BSDF sampling (glass uses only u1, to choose between reflecting and refracting).
+	// BSDF sampling (smooth glass uses only u1, to choose between reflecting and refracting; rough
+	// glass makes that choice with u3, after u1 and u2 have picked a microfacet).
 	setDimension(rng, bounceDimension(path.depth, 4u));
 	const float2 u = nextFloat2(rng);
 	const float u1 = u.x;
 	const float u2 = u.y;
+	float u3 = 0.0f;
+	if (roughGlass)
+	{
+		setDimension(rng, bounceDimension(path.depth, 7u));
+		u3 = nextFloat(rng);
+	}
 	float3 f;
 	float pdf;
 	bool isDelta;
 	float3 direction;
-	sampleBsdf(material, wo, normal, hit.frontFace, u1, u2, direction, f, pdf, isDelta);
+	sampleBsdf(material, wo, normal, hit.frontFace, u1, u2, u3, direction, f, pdf, isDelta);
 	// A direction on one side of the shading normal but the other side of the surface itself (a
 	// reflection that would go into the surface, or a refraction out of it) would let light leak
 	// through: the path ends.
@@ -210,7 +225,11 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	else
 	{
 		path.previousBsdfPdf = pdf;
-		path.lightSamplingOrigin = point;
+		path.lightSamplingOrigin = path.origin;
+		// At rough glass light sampling covers only the directions out of the glass (above): a
+		// light found by a bounce into the glass, or kept inside it, counts in full.
+		if (roughGlass && through == hit.frontFace)
+			path.specularBounce = true;
 	}
 	path.throughput = path.throughput * f * abs(dot(normal, direction)) / pdf;
 

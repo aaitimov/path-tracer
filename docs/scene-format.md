@@ -30,8 +30,10 @@ What a glTF material becomes (the table under *Materials* below):
   reflects or bends into or out of it, as the Fresnel equations say; the inside and outside must be clear, so a glass object
   should be a closed mesh. Its colour multiplies the light at every surface it crosses. Light sampling cannot see through it:
   lights reach the inside of a glass object, and what is behind it, only through bounces, so its shadow is noisier than others.
+  The roughness (glTF's `roughnessFactor`, default 1 as for every glTF material) frosts it: 0 is smooth glass, and above
+  about 0.03 the reflection and the refraction are blurred by a microfacet surface, as for a rough metal.
 - `thin-glass`: a pane, such as a window, as one surface: light passes straight through it (the two sides cancel the bending)
-  or reflects off it. Shadow rays pass through it, dimmed by its colour and by the light it reflects, so the sun lights a room
+  or reflects off it. It is always smooth: its roughness is ignored. Shadow rays pass through it, dimmed by its colour and by the light it reflects, so the sun lights a room
   through its window.
 
 Surfaces are two-sided for how they reflect. A surface that emits light does so only on its front, the side from which its

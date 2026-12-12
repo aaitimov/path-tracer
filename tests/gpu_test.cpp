@@ -260,6 +260,48 @@ TEST_CASE("gpu: an environment map lights a scene as on the CPU")
 	CHECK(sum(cpu.image()) > 0.0);
 }
 
+TEST_CASE("gpu: rough glass renders as on the CPU")
+{
+	// A frosted ball and a nearly smooth one on a floor, under an area light: light is sampled at
+	// the glass (for its reflection) and found through it by bounces.
+	const auto make = [] {
+		auto scene = std::make_unique<Scene>();
+		const MaterialId floor = scene->addMaterial(Material::diffuse(Color(0.6f, 0.6f, 0.6f)));
+		const MaterialId frosted =
+			scene->addMaterial(Material::glass(Color(1.f, 1.f, 1.f), 1.5f, 0.5f));
+		const MaterialId clearish =
+			scene->addMaterial(Material::glass(Color(0.9f, 1.f, 0.9f), 1.5f, 0.1f));
+		const MaterialId light = scene->addMaterial(
+			Material::diffuse(Color(0.f, 0.f, 0.f)).emitting(Color(8.f, 8.f, 8.f)));
+		scene->addMesh({Triangle(Point3f(-50.f, 0.f, -50.f), Point3f(-50.f, 0.f, 50.f),
+								 Point3f(50.f, 0.f, 50.f), floor),
+						Triangle(Point3f(-50.f, 0.f, -50.f), Point3f(50.f, 0.f, 50.f),
+								 Point3f(50.f, 0.f, -50.f), floor)});
+		scene->addMesh({Triangle(Point3f(-1.f, 4.f, -1.f), Point3f(1.f, 4.f, -1.f),
+								 Point3f(1.f, 4.f, 1.f), light),
+						Triangle(Point3f(-1.f, 4.f, -1.f), Point3f(1.f, 4.f, 1.f),
+								 Point3f(-1.f, 4.f, 1.f), light)});
+		addSmoothSphere(*scene, Point3f(-1.2f, 1.f, 0.f), 1.f, frosted);
+		addSmoothSphere(*scene, Point3f(1.2f, 1.f, 0.f), 1.f, clearish);
+		Renderer result(
+			Camera(Vec3f(0.f, 2.f, 6.f), Vec3f(0.f, 0.8f, 0.f), Vec3f(0.f, 1.f, 0.f), 50.0, 48, 48),
+			std::move(scene));
+		result.setSeed(7);
+		return result;
+	};
+	Renderer cpu = make();
+	Renderer gpu = make();
+	if (!haveGpu(gpu))
+	{
+		return;
+	}
+	cpu.render(8);
+	gpu.render(8);
+	checkAgreement(cpu, gpu);
+	CHECK(sum(gpu.image()) == doctest::Approx(sum(cpu.image())).epsilon(0.01));
+	CHECK(sum(cpu.image()) > 0.0);
+}
+
 TEST_CASE("gpu: reset and a new camera size start again, as on the CPU")
 {
 	Renderer cpu = renderer("cornell", 32, 3);
