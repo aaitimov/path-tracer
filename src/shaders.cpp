@@ -329,12 +329,6 @@ Material materialAtInScene(const SceneArrays &scene, MaterialId material, const 
 	return result;
 }
 
-bool occludedInScene(const SceneArrays &scene, const Ray &ray, float tMin, float tMax)
-{
-	SceneView view = viewOf(scene);
-	return slangOccluded(&view, toSlang(ray.origin), toSlang(ray.direction), tMin, tMax);
-}
-
 bool rayEntersBox(const Aabb &box, const Ray &ray, float tMax)
 {
 	return slangRayEntersBox(toSlang(box.min), toSlang(box.max), toSlang(ray.origin),

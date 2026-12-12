@@ -52,24 +52,21 @@ struct DisplayOptions
 /* One channel of light as displayed, in [0, 1] (before gamma encoding). NaN gives 0. */
 float displayValue(float light, const DisplayOptions &display);
 
-/* Writes the image as a 24-bit BMP: each channel scaled, tone mapped (displayValue) and gamma
- * encoded. */
-void encodeBmp(const Image &image, std::ostream &out, const DisplayOptions &display = {});
-
-/* Writes the image as a PNG (8 bits per channel, RGB), with the same values as encodeBmp. */
+/* Writes the image as a PNG (8 bits per channel, RGB): each channel scaled, tone mapped
+ * (displayValue) and gamma encoded. */
 void encodePng(const Image &image, std::ostream &out, const DisplayOptions &display = {});
 
-/* Whether saveImage can write `path`: it ends in .png or .bmp, in any case. */
+/* Whether saveImage can write `path`: it ends in .png, in any case. */
 bool isImageFileName(const std::filesystem::path &path);
 
-/* Saves the image to `path` as encodePng or encodeBmp, by the path's extension (.png or .bmp, in
- * any case). Throws std::invalid_argument for another extension and std::runtime_error if the file
+/* Saves the image to `path` as encodePng. Throws std::invalid_argument for a name that does not end
+ * in .png and std::runtime_error if the file
  * cannot be written. A path from the command line is std::filesystem::path(argument) (the system's
  * narrow encoding); one that is UTF-8 text, std::filesystem::u8path. */
 void saveImage(const Image &image, const std::filesystem::path &path,
 			   const DisplayOptions &display = {});
 
 /* The image as 8-bit RGBA, row by row from the top left, the way a window or texture wants it: each
- * channel as encodeBmp writes it; alpha is 255. `out` is resized to 4 * width * height bytes. */
+ * channel as encodePng writes it; alpha is 255. `out` is resized to 4 * width * height bytes. */
 void toRgba8(const Image &image, std::vector<unsigned char> &out,
 			 const DisplayOptions &display = {});

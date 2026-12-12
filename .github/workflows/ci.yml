@@ -69,8 +69,9 @@ jobs:
           SDL_VIDEODRIVER: dummy
         run: |
           exe=$(find build -name 'path-tracer-viewer*' -type f \( -perm -u+x -o -name '*.exe' \) | head -1)
-          "$exe" --scene scenes/cornell.gltf --frames 8 --screenshot shot.bmp --seed 1 --width 64 --height 64
-          test "$(wc -c < shot.bmp)" -eq 12342  # 54-byte BMP header + 64 rows of 192 bytes
+          "$exe" --scene scenes/cornell.gltf --frames 8 --screenshot shot.png --seed 1 --width 64 --height 64
+          test "$(od -An -tx1 -N8 shot.png | tr -d ' \n')" = 89504e470d0a1a0a  # the PNG signature
+          test "$(od -An -tx1 -j16 -N8 shot.png | tr -d ' \n')" = 0000004000000040  # 64 x 64
 
   build-viewer-macos:
     if: github.event_name == 'push'
@@ -83,8 +84,9 @@ jobs:
         env:
           SDL_VIDEODRIVER: dummy
         run: |
-          build/path-tracer-viewer --scene scenes/cornell.gltf --frames 8 --screenshot shot.bmp --seed 1 --width 64 --height 64
-          test "$(wc -c < shot.bmp)" -eq 12342
+          build/path-tracer-viewer --scene scenes/cornell.gltf --frames 8 --screenshot shot.png --seed 1 --width 64 --height 64
+          test "$(od -An -tx1 -N8 shot.png | tr -d ' \n')" = 89504e470d0a1a0a  # the PNG signature
+          test "$(od -An -tx1 -j16 -N8 shot.png | tr -d ' \n')" = 0000004000000040  # 64 x 64
 
   clang-tidy:
     runs-on: ubuntu-24.04

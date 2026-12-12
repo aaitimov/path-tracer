@@ -15,7 +15,7 @@ SEED=1
 SCENE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scenes/cornell.gltf"
 
 WORK="$(mktemp -d)"
-OUT="$WORK/bench.bmp"
+OUT="$WORK/bench.png"
 ERR="$WORK/stderr.txt"
 TIMEFORMAT=%R
 best=""

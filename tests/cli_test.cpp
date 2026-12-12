@@ -58,12 +58,12 @@ TEST_CASE("only the scene given: the other options have defaults and nothing is 
 TEST_CASE("all options are parsed")
 {
 	ParseOutcome r = parse({"--samples", "10", "--width", "320", "--height", "200", "--output",
-							"a.bmp", "--seed", "42", "--denoise", "--cpu"});
+							"a.png", "--seed", "42", "--denoise", "--cpu"});
 	REQUIRE_FALSE(r.exitCode.has_value());
 	CHECK(r.options.samples == 10);
 	CHECK(r.options.width == 320);
 	CHECK(r.options.height == 200);
-	CHECK(r.options.output == "a.bmp");
+	CHECK(r.options.output == "a.png");
 	REQUIRE(r.options.seed.has_value());
 	CHECK(*r.options.seed == 42);
 	CHECK(r.options.denoise);
@@ -72,10 +72,10 @@ TEST_CASE("all options are parsed")
 
 TEST_CASE("short options work")
 {
-	ParseOutcome r = parse({"-s", "7", "-o", "b.bmp"});
+	ParseOutcome r = parse({"-s", "7", "-o", "b.png"});
 	REQUIRE_FALSE(r.exitCode.has_value());
 	CHECK(r.options.samples == 7);
-	CHECK(r.options.output == "b.bmp");
+	CHECK(r.options.output == "b.png");
 }
 
 TEST_CASE("--help prints usage and exits with 0")
@@ -111,7 +111,7 @@ TEST_CASE("invalid values are rejected with a non-zero exit code and a message")
 	CHECK(parse({"-o", "out.jpg"}).exitCode.value_or(0) != 0);
 	CHECK(parse({"-o", "out"}).exitCode.value_or(0) != 0);
 	CHECK_FALSE(parse({"-o", "out.PNG"}).exitCode.has_value());
-	CHECK_FALSE(parse({"-o", "out.bmp"}).exitCode.has_value());
+	CHECK(parse({"-o", "out.bmp"}).exitCode.value_or(0) != 0);
 }
 
 TEST_CASE("--exposure and --tone-map set the display options; by default the image is clipped")

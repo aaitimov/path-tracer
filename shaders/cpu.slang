@@ -91,12 +91,6 @@ export __extern_cpp SurfaceHit slangIntersectScene(SceneView scene, float3 origi
 	return intersectScene(scene, origin, direction);
 }
 
-export __extern_cpp bool slangOccluded(SceneView scene, float3 origin, float3 direction, float tMin,
-									   float tMax)
-{
-	return occluded(scene, origin, direction, tMin, tMax);
-}
-
 export __extern_cpp bool slangRayEntersBox(float3 boxMin, float3 boxMax, float3 origin,
 										   float3 direction, float tMax)
 {

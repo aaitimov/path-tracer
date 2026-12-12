@@ -73,15 +73,15 @@ TEST_CASE("texture: the size must match the texels, and must not be zero")
 
 TEST_CASE("texture: an image file is read row by row from the top left")
 {
-	// encodeBmp writes the rows bottom up, as BMP files do: the reader must turn them round.
+	// A file's first row is the image's top row.
 	Image image(2, 2);
 	image.set(0, 0, Color(1.f, 0.f, 0.f));
 	image.set(1, 0, Color(0.f, 1.f, 0.f));
 	image.set(0, 1, Color(0.f, 0.f, 1.f));
 	image.set(1, 1, Color(1.f, 1.f, 1.f));
-	std::ostringstream bmp;
-	encodeBmp(image, bmp);
-	const TempFile file("quadrants.bmp", bmp.str());
+	std::ostringstream png;
+	encodePng(image, png);
+	const TempFile file("quadrants.png", png.str());
 
 	const Texture texture = Texture::load(file.path.string());
 	CHECK(texture.width() == 2);

@@ -363,18 +363,18 @@ TEST_CASE("gltf: base colour, emission, and the default material")
 
 TEST_CASE("gltf: a base colour texture from a file next to the scene, or embedded")
 {
-	// A 2 x 1 image, red and blue, as a BMP: once as a file and once as a data URI.
+	// A 2 x 1 image, red and blue, as a PNG: once as a file and once as a data URI.
 	Image image(2, 1);
 	image.set(0, 0, Color(1.f, 0.f, 0.f));
 	image.set(1, 0, Color(0.f, 0.f, 1.f));
 	std::ostringstream bmp;
-	encodeBmp(image, bmp);
+	encodePng(image, bmp);
 	std::string unpadded = base64(bmp.str());
 	unpadded.erase(unpadded.find_last_not_of('=') + 1);
 	REQUIRE(unpadded.size() % 4 != 0); // the test is only worth something if padding was cut
 	for (const std::string &uri :
-		 {std::string("tex%20ture.bmp"), "data:image/bmp;base64," + base64(bmp.str()),
-		  "data:image/bmp;base64," + unpadded})
+		 {std::string("tex%20ture.png"), "data:image/png;base64," + base64(bmp.str()),
+		  "data:image/png;base64," + unpadded})
 	{
 		CAPTURE(uri.substr(0, 20));
 		Square square;
@@ -383,7 +383,7 @@ TEST_CASE("gltf: a base colour texture from a file next to the scene, or embedde
 		square.extra = R"("textures": [{"source": 0}], "images": [{"uri": ")" + uri + R"("}])";
 		const std::string json = square.json();
 		const TempDir dir(json);
-		dir.write("tex ture.bmp", bmp.str()); // the file's name has a space: %20 in the URI
+		dir.write("tex ture.png", bmp.str()); // the file's name has a space: %20 in the URI
 		const LoadedScene loaded = loadSceneFile(dir.write("scene.gltf", json));
 		const Scene &scene = *loaded.scene;
 		REQUIRE(scene.material(0).texture() == 0);
@@ -503,17 +503,17 @@ TEST_CASE("gltf: a metallic-roughness texture varies them across the surface; sp
 {
 	// A 2 x 1 texture: green is roughness, blue is metalness, and the factors multiply them.
 	// Left: green 128 of 255, blue 0, a dielectric; right: green 0, blue 1, a smooth metal. The
-	// values are plain numbers, not sRGB colour (which would make 128 about 0.22). encodeBmp
+	// values are plain numbers, not sRGB colour (which would make 128 about 0.22). encodePng
 	// gamma-encodes, so the left texel is given as the colour whose byte is 128.
 	Image image(2, 1);
 	image.set(0, 0, Color(0.f, std::pow(128.f / 255.f, 2.2f), 0.f));
 	image.set(1, 0, Color(0.f, 0.f, 1.f));
 	std::ostringstream bmp;
-	encodeBmp(image, bmp);
+	encodePng(image, bmp);
 	Square square;
 	square.materials =
 		R"([{"pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0}, "roughnessFactor": 0.5}}])";
-	square.extra = R"("textures": [{"source": 0}], "images": [{"uri": "data:image/bmp;base64,)" +
+	square.extra = R"("textures": [{"source": 0}], "images": [{"uri": "data:image/png;base64,)" +
 				   base64(bmp.str()) + R"("}])";
 	const LoadedScene loaded = load(square);
 	const Scene &scene = *loaded.scene;
@@ -580,8 +580,8 @@ TEST_CASE("gltf: a base colour texture is placed by the texture coordinates it n
 	Image image(1, 1);
 	image.set(0, 0, Color(1.f, 1.f, 1.f));
 	std::ostringstream bmp;
-	encodeBmp(image, bmp);
-	square.extra = R"("textures": [{"source": 0}], "images": [{"uri": "data:image/bmp;base64,)" +
+	encodePng(image, bmp);
+	square.extra = R"("textures": [{"source": 0}], "images": [{"uri": "data:image/png;base64,)" +
 				   base64(bmp.str()) + R"("}])";
 	const LoadedScene loaded = load(square);
 	const auto hit = loaded.scene->intersect(kDown);

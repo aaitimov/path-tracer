@@ -44,9 +44,6 @@ std::optional<Intersection> intersectScene(const SceneArrays &scene, const Ray &
  * (Exposed for testing.) */
 bool rayEntersBox(const Aabb &box, const Ray &ray, float tMax);
 
-/* True if some surface is crossed at a distance in (tMin, tMax). */
-bool occludedInScene(const SceneArrays &scene, const Ray &ray, float tMin, float tMax);
-
 /* Picks a light and a direction towards it from `from`; the scene must have a light. */
 LightSample sampleLightInScene(const SceneArrays &scene, const Point3f &from, Rng &rng);
 

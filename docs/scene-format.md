@@ -9,7 +9,8 @@ error names the file.
 
 The scenes in `scenes/` are glTF files too, written by scripts rather than by hand: the sunlit room by
 `scripts/make_sunlit_room.py`, with `scripts/gltf_writer.py`. The Cornell scenes were converted once from this renderer's old
-JSON format (#131); the teapot in `scenes/teapot.bin` comes from `scripts/make_teapot.py`, and the spheres in `scenes/sphere.bin`
+JSON format (#131); the teapot in `scenes/teapot.bin` was tessellated from Newell's patches by a script that is in the git history (tag
+`v3.0.0`, `scripts/make_teapot.py`), and the spheres in `scenes/sphere.bin`
 are a unit icosphere placed by their nodes.
 
 ## Material types

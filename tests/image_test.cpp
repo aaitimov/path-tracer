@@ -78,37 +78,6 @@ TEST_CASE("toRgba8 gives gamma-encoded, clamped bytes from the top row down")
 	}
 }
 
-TEST_CASE("toRgba8 and encodeBmp agree on every pixel")
-{
-	Image image(5, 3); // width 5: the BMP rows are padded
-	for (unsigned y = 0; y < 3; ++y)
-	{
-		for (unsigned x = 0; x < 5; ++x)
-		{
-			image.set(x, y, Color(0.1f * x, 0.3f * y, 0.05f * (x + y)));
-		}
-	}
-	std::ostringstream bmp;
-	encodeBmp(image, bmp);
-	const std::string bytes = bmp.str();
-	std::vector<unsigned char> rgba;
-	toRgba8(image, rgba);
-	const unsigned rowSize = 3 * 5 + (4 - (3 * 5) % 4) % 4;
-	for (unsigned y = 0; y < 3; ++y)
-	{
-		for (unsigned x = 0; x < 5; ++x)
-		{
-			const std::size_t at = 54 + (2 - y) * rowSize + 3 * x; // BMP rows are stored bottom-up
-			const std::size_t i = 4 * (y * 5 + x);
-			CAPTURE(x);
-			CAPTURE(y);
-			CHECK(static_cast<unsigned char>(bytes[at + 2]) == rgba[i]); // BMP stores B, G, R
-			CHECK(static_cast<unsigned char>(bytes[at + 1]) == rgba[i + 1]);
-			CHECK(static_cast<unsigned char>(bytes[at]) == rgba[i + 2]);
-		}
-	}
-}
-
 TEST_CASE("displayValue: the default clips, exposure scales by powers of two, filmic rolls off")
 {
 	const DisplayOptions clip;
@@ -145,7 +114,7 @@ TEST_CASE("displayValue: the default clips, exposure scales by powers of two, fi
 	}
 }
 
-TEST_CASE("toRgba8 and encodeBmp apply the display options, the same way")
+TEST_CASE("toRgba8 applies the display options")
 {
 	Image image(1, 1);
 	image.set(0, 0, Color(0.25f, 2.f, 0.05f));
@@ -162,12 +131,6 @@ TEST_CASE("toRgba8 and encodeBmp apply the display options, the same way")
 	CHECK(rgba[1] == byte(2.f));
 	CHECK(rgba[1] < 255); // filmic: not clipped at 4 times the display's white
 	CHECK(rgba[2] == byte(0.05f));
-	std::ostringstream bmp;
-	encodeBmp(image, bmp, display);
-	const std::string bytes = bmp.str();
-	CHECK(static_cast<unsigned char>(bytes[54 + 2]) == rgba[0]); // BMP stores B, G, R
-	CHECK(static_cast<unsigned char>(bytes[54 + 1]) == rgba[1]);
-	CHECK(static_cast<unsigned char>(bytes[54]) == rgba[2]);
 }
 
 namespace
@@ -225,11 +188,11 @@ TEST_CASE("encodePng: a PNG with the same pixels as toRgba8, with the display op
 	}
 }
 
-TEST_CASE("saveImage: PNG or BMP by the extension, in any case; another extension is refused")
+TEST_CASE("saveImage: a PNG for a name ending in .png, in any case; another name is refused")
 {
 	CHECK(isImageFileName("a.png"));
 	CHECK(isImageFileName("dir.x/A.PNG"));
-	CHECK(isImageFileName("a.Bmp"));
+	CHECK_FALSE(isImageFileName("a.bmp"));
 	CHECK_FALSE(isImageFileName("a.jpg"));
 	CHECK_FALSE(isImageFileName("png"));
 	CHECK_FALSE(isImageFileName("a.png.txt"));
@@ -249,13 +212,11 @@ TEST_CASE("saveImage: PNG or BMP by the extension, in any case; another extensio
 	encodePng(image, png);
 	CHECK(read(dir / "out.PNG") == png.str());
 
-	saveImage(image, dir / "out.bmp");
-	std::ostringstream bmp;
-	encodeBmp(image, bmp);
-	CHECK(read(dir / "out.bmp") == bmp.str());
-
-	CHECK_THROWS_AS(saveImage(image, dir / "out.jpg"), std::invalid_argument);
-	CHECK_FALSE(std::filesystem::exists(dir / "out.jpg"));
+	for (const char *refused : {"out.jpg", "out.bmp"})
+	{
+		CHECK_THROWS_AS(saveImage(image, dir / refused), std::invalid_argument);
+		CHECK_FALSE(std::filesystem::exists(dir / refused));
+	}
 	CHECK_THROWS_AS(saveImage(image, dir / "missing" / "out.png"), std::runtime_error);
 	std::filesystem::remove_all(dir);
 }

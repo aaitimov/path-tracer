@@ -441,12 +441,6 @@ public float3 shadowTransmittance(SceneView scene, float3 origin, float3 directi
 	return transmittance;
 }
 
-/* True if an opaque surface is crossed at a distance in (tMin, tMax); window panes are not. */
-public bool occluded(SceneView scene, float3 origin, float3 direction, float tMin, float tMax)
-{
-	return !any(shadowTransmittance(scene, origin, direction, tMin, tMax) > 0.0f);
-}
-
 // ---- Textures
 
 // The texel in column x and row y (from the top), each wrapped into the image; x and y are within a
