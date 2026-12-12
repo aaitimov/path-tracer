@@ -18,7 +18,9 @@ the top spans the whole image, u along its width and v along its depth, and the 
 of it at the same scale.
 
 A desk lamp stands on the desk: a round base, a stem, and a shade open at the top and the bottom
-(a single surface, so no light gets through it) around a bulb. The bulb glows only at night.
+around a bulb. The shade is a single surface of translucent fabric: it lets half the light that is
+not reflected by its surface through, diffusely (KHR_materials_diffuse_transmission), so it glows
+and lights the room softly, as a real lampshade does. The bulb glows only at night.
 
 The times of day differ only in the sun (the moon at night), the sky and whether the lamp is on
 (TIMES); tests/scenes_test.cpp checks that the four files stay the same room.
@@ -168,7 +170,7 @@ MATERIALS = {
     "window": {"color": [0.95, 0.98, 0.96], "thin-glass": 1.5},
     "grass": {"color": [0.18, 0.32, 0.09]},
     "lamp": {"color": [0.05, 0.05, 0.05], "metallic": 1, "roughness": 0.3},
-    "shade": {"color": [0.85, 0.8, 0.7]},
+    "shade": {"color": [0.85, 0.8, 0.7], "transmission": 0.5, "transmission-color": [1.0, 0.9, 0.75]},
     "bulb": {"color": [0.9, 0.9, 0.9]},
 }
 BULB_GLOW = [150.0, 105.0, 55.0]  # the bulb's emission when the lamp is on: a warm white
@@ -205,6 +207,10 @@ def material(gltf, name, textures, lamp_on=False):
                            "KHR_materials_ior": {"ior": spec["thin-glass"]}}
     elif "metallic" not in spec:
         m.setdefault("extensions", {})["KHR_materials_specular"] = {"specularFactor": 0}  # diffuse
+    if "transmission" in spec:
+        m["extensions"]["KHR_materials_diffuse_transmission"] = {
+            "diffuseTransmissionFactor": spec["transmission"],
+            "diffuseTransmissionColorFactor": spec["transmission-color"]}
     if "texture" in spec:
         if spec["texture"] not in textures:
             textures[spec["texture"]] = gltf.image(spec["texture"])

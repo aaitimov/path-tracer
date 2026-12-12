@@ -329,9 +329,19 @@ float2 sampledTexCoord(SceneView scene, uint index, TriangleData triangle, float
 		   weights.x * shading.uvB + weights.y * shading.uvC;
 }
 
+// Where a shadow ray in `direction` starts: at `from`, or at `from + shift` for a direction that
+// goes the way of `shift` (to the far side of a surface that lets light through; a zero shift is
+// never taken).
+float3 shadowOrigin(float3 from, float3 shift, float3 direction)
+{
+	return dot(direction, shift) > 0.0f ? from + shift : from;
+}
+
 // Picks a light at random and a direction towards it from `from`, and checks that nothing is in
-// the way. The scene must have a light (numberOfLights > 0).
-public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 from, inout Rng rng)
+// the way, with shadow rays from shadowOrigin(from, shift, direction). The scene must have a light
+// (numberOfLights > 0).
+public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 from, float3 shift,
+								   inout Rng rng)
 {
 	const uint count = numberOfLights(lights);
 	// Index 0 is the emitting triangles, if there are any; the point lights and suns follow, and
@@ -375,7 +385,7 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 			sample.pdf = areaPdfSolidAngle(lights, from, point, triangle.normal) / float(count);
 			sample.emission = emissionAt(scene, triangle.material,
 										 sampledTexCoord(scene, triangleIndex, triangle, weights)) *
-							  pointTransmittance(scene, from, point);
+							  pointTransmittance(scene, shadowOrigin(from, shift, sample.direction), point);
 			return sample;
 		}
 		--index;
@@ -395,7 +405,8 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 		sample.pdf = pdf / float(count);
 		sample.emission =
 			skyRadiance(lights, sample.direction) *
-			shadowTransmittance(scene, from, sample.direction, kShadowEpsilon, kFarAway);
+			shadowTransmittance(scene, shadowOrigin(from, shift, sample.direction), sample.direction,
+								kShadowEpsilon, kFarAway);
 		return sample;
 	}
 
@@ -407,12 +418,14 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 		// A sun: the same direction and strength everywhere, unless something is in the way.
 		sample.direction = light.position;
 		const float3 transmittance =
-			shadowTransmittance(scene, from, light.position, kShadowEpsilon, kFarAway);
+			shadowTransmittance(scene, shadowOrigin(from, shift, light.position), light.position,
+								kShadowEpsilon, kFarAway);
 		sample.emission = light.color * light.intensity * transmittance;
 		return sample;
 	}
 	sample.direction = normalize(light.position - from);
-	const float3 transmittance = pointTransmittance(scene, from, light.position);
+	const float3 transmittance =
+		pointTransmittance(scene, shadowOrigin(from, shift, sample.direction), light.position);
 	if (!any(transmittance > 0.0f))
 	{
 		return sample;

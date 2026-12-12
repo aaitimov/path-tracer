@@ -124,7 +124,7 @@ export __extern_cpp void slangSampleLight(SceneView scene, LightsView lights, fl
 {
 	Rng rng;
 	rng.key = key;
-	const LightSampleData sample = sampleLight(scene, lights, from, rng);
+	const LightSampleData sample = sampleLight(scene, lights, from, float3(0.0f), rng);
 	key = rng.key;
 	direction = sample.direction;
 	emission = sample.emission;

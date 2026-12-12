@@ -1250,3 +1250,37 @@ TEST_CASE("light sampling: an emissive texture is read at the sampled point's co
 	}
 	CHECK(checked > 50);
 }
+
+TEST_CASE("path: a translucent sheet is lit from both sides, by its reflection and transmission")
+{
+	// A matt sheet that lets 60% of its diffuse light through (KHR_materials_diffuse_transmission),
+	// lit by a point light 4 away, seen from above at normal incidence; bounces leave the scene. A
+	// light above it gives the reflected share, (1 - 0.6) * colour / pi; a light below it, seen
+	// through the sheet by a shadow ray from the far side, the transmitted share,
+	// 0.6 * transmission colour / pi; times the light's I / (4 pi r^2) either way.
+	const double pi = 3.14159265358979323846;
+	const float intensity = 100.f;
+	const double irradiance = intensity / pi / (4.0 * 16.0);
+	for (const float lightY : {4.f, -4.f})
+	{
+		auto scene = std::make_unique<Scene>();
+		const MaterialId sheet =
+			scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f))
+								   .withDiffuseTransmission(0.6f, Color(0.25f, 0.5f, 1.f)));
+		scene->addMesh({floorTriangle(sheet)});
+		scene->addPointLight({Point3f(-2.f, lightY, 2.f), intensity, Color(1.f, 1.f, 1.f)});
+		const Renderer renderer = pathTracer(std::move(scene));
+
+		const Color expected = lightY > 0.f ? Color(0.2f, 0.2f, 0.2f) : Color(0.15f, 0.3f, 0.6f);
+		for (unsigned i = 0; i < 16; ++i)
+		{
+			Rng rng(7, i, 0, 0);
+			const Color c =
+				renderer.tracePath(Ray(Point3f(-2.f, 5.f, 2.f), Vec3f(0.f, -1.f, 0.f)), rng);
+			CAPTURE(lightY);
+			CHECK(c.r == doctest::Approx(irradiance * expected.r / pi).epsilon(1e-3));
+			CHECK(c.g == doctest::Approx(irradiance * expected.g / pi).epsilon(1e-3));
+			CHECK(c.b == doctest::Approx(irradiance * expected.b / pi).epsilon(1e-3));
+		}
+	}
+}

@@ -26,6 +26,10 @@ __extern_cpp public struct MaterialData
     public float normalScale; // how far: scales the map's tilt (glTF's normalTexture.scale)
     public uint emissiveMap;  // multiplies emission (kNoTexture for none): sRGB colour
     public float specular;    // standard: scales the dielectric's coat (KHR_materials_specular)
+    public float3 transmissionColor; // standard: the colour of the light diffusely let through
+    public float transmission; // standard: the share of the dielectric's diffuse light let through
+                               // to the other side instead of reflected
+                               // (KHR_materials_diffuse_transmission)
 }
 
 public static const float kPi = 3.14159265358979323846f;
@@ -207,6 +211,10 @@ float3 sampleGgxDirection(float alpha, float3 wo, float3 normal, float u1, float
 // coloured diffuse lobe, and Fresnel shares the energy between them. See docs/techniques.md.
 // `specular` (glTF's KHR_materials_specular factor, in [0, 1]) scales the coat's Fresnel term; at 0
 // there is no coat, and the surface is purely diffuse (Lambertian).
+// `transmission` (glTF's KHR_materials_diffuse_transmission factor, in [0, 1]) is the share of the
+// diffuse light that goes through to the other side instead (a lampshade, paper, a leaf): a
+// Lambertian lobe on the far side, of colour `transmissionColor`. The surface is thin: the light
+// leaves from the same point on the other side.
 
 // Reflectance at normal incidence of a dielectric with an index of refraction of 1.5, which is
 // typical: ((1.5 - 1) / (1.5 + 1))^2.
@@ -226,46 +234,79 @@ float coatChoice(float cosO, float specular)
     return specular * clamp(schlickFresnel(float3(kDielectricF0), cosO).x, 0.25f, 0.75f);
 }
 
-float3 evalDielectric(float3 color, float roughness, float specular, float3 wi, float3 wo,
-                      float3 normal)
+float3 evalDielectric(MaterialData material, float3 wi, float3 wo, float3 normal)
 {
+    const float3 color = material.color;
+    const float roughness = material.roughness;
+    const float specular = material.specular;
+    const float transmission = material.transmission;
     const float cosI = dot(wi, normal);
     const float cosO = dot(wo, normal);
-    if (!(cosI > 0.0f && cosO > 0.0f))
+    if (!(cosO > 0.0f))
+        return float3(0.0f);
+    if (cosI < 0.0f)
+    {
+        // Through to the other side: what the coat lets in on this side and out on the other.
+        if (!(transmission > 0.0f))
+            return float3(0.0f);
+        const float through = specular > 0.0f ? (1.0f - coatFresnel(cosO, specular)) *
+                                                    (1.0f - coatFresnel(-cosI, specular))
+                                              : 1.0f;
+        return transmission * material.transmissionColor / kPi * through;
+    }
+    if (!(cosI > 0.0f))
         return float3(0.0f);
     if (!(specular > 0.0f))
-        return color / kPi; // no coat: Lambertian
+        return (1.0f - transmission) * color / kPi; // no coat: Lambertian
     // The diffuse lobe gets what the coat does not reflect, on the way in and on the way out. The
     // product is symmetric in wi and wo, so the BRDF stays reciprocal, and it never exceeds the
     // colour divided by pi.
     const float through =
         (1.0f - coatFresnel(cosO, specular)) * (1.0f - coatFresnel(cosI, specular));
-    const float3 base = color / kPi * through;
+    const float3 base = (1.0f - transmission) * color / kPi * through;
     return specular * evalGgx(float3(kDielectricF0), ggxAlpha(roughness), wi, wo, normal) + base;
 }
 
-float pdfDielectric(float roughness, float specular, float3 wi, float3 wo, float3 normal)
+float pdfDielectric(MaterialData material, float3 wi, float3 wo, float3 normal)
 {
+    const float specular = material.specular;
+    const float transmission = material.transmission;
     const float cosI = dot(wi, normal);
     const float cosO = dot(wo, normal);
-    if (!(cosI > 0.0f && cosO > 0.0f))
+    if (!(cosO > 0.0f))
         return 0.0f;
-    if (!(specular > 0.0f))
-        return cosI / kPi; // no coat: only the diffuse lobe
-    const float choice = coatChoice(cosO, specular);
-    return choice * pdfGgx(ggxAlpha(roughness), wi, wo, normal) + (1.0f - choice) * cosI / kPi;
+    const float choice = specular > 0.0f ? coatChoice(cosO, specular) : 0.0f;
+    // The diffuse light goes through with probability `transmission`.
+    if (cosI < 0.0f)
+        return (1.0f - choice) * transmission * -cosI / kPi;
+    if (!(cosI > 0.0f))
+        return 0.0f;
+    const float diffuse = (1.0f - choice) * (1.0f - transmission) * cosI / kPi;
+    if (!(choice > 0.0f))
+        return diffuse; // no coat: only the diffuse lobes
+    return choice * pdfGgx(ggxAlpha(material.roughness), wi, wo, normal) + diffuse;
 }
 
 // Picks a lobe at random and samples a direction from it. The caller (sampleBsdf) evaluates the
 // BRDF and the pdf of the sum of both lobes there (evalBsdf, pdfBsdf), so the estimate stays
 // unbiased whichever lobe was picked.
-float3 sampleDielectricDirection(float roughness, float specular, float3 wo, float3 normal,
-                                 float u1, float u2)
+// `through` tells whether the lobe picked goes to the other side (diffuse transmission).
+float3 sampleDielectricDirection(MaterialData material, float3 wo, float3 normal, float u1, float u2,
+                                 out bool through)
 {
-    const float choice = coatChoice(dot(wo, normal), specular);
+    through = false;
+    const float specular = material.specular;
+    const float choice = specular > 0.0f ? coatChoice(dot(wo, normal), specular) : 0.0f;
     if (u1 < choice)
-        return sampleGgxDirection(ggxAlpha(roughness), wo, normal, u1 / choice, u2);
-    return sampleDiffuseDirection(normal, (u1 - choice) / (1.0f - choice), u2);
+        return sampleGgxDirection(ggxAlpha(material.roughness), wo, normal, u1 / choice, u2);
+    // A diffuse lobe: through to the other side with probability `transmission`, else reflected.
+    const float v = min((u1 - choice) / (1.0f - choice), kBelowOne);
+    const float transmission = material.transmission;
+    through = v < transmission;
+    if (through)
+        return sampleDiffuseDirection(-normal, min(v / transmission, kBelowOne), u2);
+    return sampleDiffuseDirection(normal, min((v - transmission) / (1.0f - transmission), kBelowOne),
+                                  u2);
 }
 
 // ---- Rough glass: a GGX microsurface that reflects or refracts at each microfacet (Walter et al.,
@@ -396,8 +437,7 @@ public float3 evalBsdf(MaterialData material, float3 wi, float3 wo, float3 norma
     const float m = material.metallic;
     float3 result = float3(0.0f);
     if (m < 1.0f)
-        result = (1.0f - m) * evalDielectric(material.color, material.roughness, material.specular,
-                                             wi, wo, normal);
+        result = (1.0f - m) * evalDielectric(material, wi, wo, normal);
     if (m > 0.0f)
         result += m * evalGgx(material.color, ggxAlpha(material.roughness), wi, wo, normal);
     return result;
@@ -418,7 +458,7 @@ public float pdfBsdf(MaterialData material, float3 wi, float3 wo, float3 normal,
     const float m = material.metallic;
     float result = 0.0f;
     if (m < 1.0f)
-        result = (1.0f - m) * pdfDielectric(material.roughness, material.specular, wi, wo, normal);
+        result = (1.0f - m) * pdfDielectric(material, wi, wo, normal);
     if (m > 0.0f)
         result += m * pdfGgx(ggxAlpha(material.roughness), wi, wo, normal);
     return result;
@@ -471,10 +511,10 @@ public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool fro
         return;
     }
 
-    // The standard material. A matt one (no metal, no coat) is Lambertian: its sample, BSDF and
+    // The standard material. A matt one (no metal, no coat, nothing let through) is Lambertian: its sample, BSDF and
     // pdf directly, as they are cheap (pdfBsdf and evalBsdf below give the same).
     const float m = material.metallic;
-    if (!(m > 0.0f) && !(material.specular > 0.0f))
+    if (!(m > 0.0f) && !(material.specular > 0.0f) && !(material.transmission > 0.0f))
     {
         direction = sampleDiffuseDirection(normal, u1, u2);
         const float cosI = dot(direction, normal);
@@ -490,15 +530,19 @@ public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool fro
     }
     // Otherwise the metal's lobe with probability `metallic`, else the dielectric's (u1 rescaled
     // to [0, 1) for the one chosen); pdfBsdf below is the density of the two together.
+    bool through = false;
     direction = u1 < m ? sampleGgxDirection(ggxAlpha(roughness), wo, normal,
                                             min(u1 / m, kBelowOne), u2)
-                       : sampleDielectricDirection(roughness, material.specular, wo, normal,
-                                                   min((u1 - m) / (1.0f - m), kBelowOne), u2);
+                       : sampleDielectricDirection(material, wo, normal,
+                                                   min((u1 - m) / (1.0f - m), kBelowOne), u2,
+                                                   through);
     pdf = pdfBsdf(material, direction, wo, normal, frontFace);
-    if (!(pdf > 0.0f))
+    if (!(pdf > 0.0f) || (dot(direction, normal) < 0.0f) != through)
     {
         // A reflection that ends up below the surface carries no light: weight 0 (and a pdf of 1
-        // so the path tracer does not divide by 0).
+        // so the path tracer does not divide by 0). So does one below a surface that lets light
+        // through: pdfBsdf there is the density of the transmission alone, which the reflection's
+        // stray samples would add to.
         f = float3(0.0f);
         pdf = 1.0f;
         return;

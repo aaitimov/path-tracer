@@ -891,3 +891,110 @@ TEST_CASE("rough glass: at roughness 0.0316 and below it is smooth glass, with d
 	CHECK_THROWS_AS(Material::glass(Color(1.f, 1.f, 1.f), 1.5f, 1.5f), std::invalid_argument);
 	CHECK_THROWS_AS(Material::glass(Color(1.f, 1.f, 1.f), 1.5f, -0.1f), std::invalid_argument);
 }
+
+TEST_CASE("diffuse transmission: the pdf and f match the sampler over the whole sphere, and no "
+		  "more light leaves than arrives")
+{
+	// A partly metal, coated surface that lets part of its diffuse light through. Directions on
+	// both sides count now, so the pdf is integrated over the whole sphere.
+	const Vec3f normal(0.f, 1.f, 0.f);
+	for (float theta : {0.2f, 1.1f})
+	{
+		const Vec3f wo = normalize(Vec3f(std::sin(theta), std::cos(theta), 0.f));
+		for (float specular : {0.f, 1.f})
+		{
+			const Material material = Material::standard(Color(0.9f, 0.9f, 0.9f), 0.25f, 0.7f)
+										  .withSpecular(specular)
+										  .withDiffuseTransmission(0.6f, Color(1.f, 1.f, 1.f));
+			std::mt19937 gen(17);
+			std::uniform_real_distribution<float> unit(0.f, 1.f);
+			const int n = 200000;
+			int valid = 0;
+			int below = 0;
+			double integral = 0.0;
+			double albedo = 0.0;
+			for (int i = 0; i < n; ++i)
+			{
+				const BsdfSample s =
+					sampleBsdf(material, wo, normal, unit(gen), unit(gen), 0.f, true);
+				REQUIRE(std::isfinite(s.pdf));
+				REQUIRE(std::isfinite(s.f.g));
+				if (!s.f.isBlack())
+				{
+					++valid;
+					below += dot(s.direction, normal) < 0.f;
+					CHECK(s.pdf == doctest::Approx(pdfBsdf(material, s.direction, wo, normal, true))
+									   .epsilon(1e-4));
+					CHECK(s.f.g ==
+						  doctest::Approx(evalBsdf(material, s.direction, wo, normal, true).g)
+							  .epsilon(1e-4));
+				}
+				albedo += s.f.g * absDot(normal, s.direction) / s.pdf;
+				// A uniformly random direction of the whole sphere.
+				const float cosT = 2.f * unit(gen) - 1.f;
+				const float sinT = std::sqrt(1.f - cosT * cosT);
+				const float phi = unit(gen) * 6.2831853f;
+				integral +=
+					pdfBsdf(material, Vec3f(sinT * std::cos(phi), cosT, sinT * std::sin(phi)), wo,
+							normal, true);
+			}
+			integral *= 4.0 * 3.14159265358979323846 / n;
+			albedo /= n;
+			CAPTURE(theta);
+			CAPTURE(specular);
+			CHECK(static_cast<double>(valid) / n == doctest::Approx(integral).epsilon(0.02));
+			CHECK(albedo <= 1.001);
+			CHECK(albedo > 0.5);
+			CHECK(below >
+				  n / 4); // the diffuse light, 75% of the surface, goes through 60% of the time
+		}
+	}
+}
+
+TEST_CASE("diffuse transmission: a matt sheet that lets all of it through, and reciprocity")
+{
+	// Specular 0 and transmission 1: every sample goes through, and its weight is the
+	// transmission colour, exactly (a Lambertian lobe on the far side).
+	const Vec3f normal(0.f, 1.f, 0.f);
+	const Material sheet = Material::diffuse(Color(0.8f, 0.8f, 0.8f))
+							   .withDiffuseTransmission(1.f, Color(0.2f, 0.5f, 0.9f));
+	const Vec3f wo = normalize(Vec3f(0.4f, 1.f, 0.2f));
+	for (const float u1 : {0.f, 0.3f, 0.99f})
+	{
+		const BsdfSample s = sampleBsdf(sheet, wo, normal, u1, 0.7f, 0.f, true);
+		CHECK(dot(s.direction, normal) < 0.f);
+		const Color weight = s.f * (absDot(normal, s.direction) / s.pdf);
+		CHECK(weight.r == doctest::Approx(0.2f));
+		CHECK(weight.g == doctest::Approx(0.5f));
+		CHECK(weight.b == doctest::Approx(0.9f));
+	}
+	// Nothing is reflected.
+	CHECK(evalBsdf(sheet, normalize(Vec3f(-0.3f, 1.f, 0.f)), wo, normal, true).isBlack());
+
+	// Reciprocity through a coated sheet: swapping the directions (and so the side the normal
+	// faces) gives the same value.
+	const Material coatedSheet = Material::standard(Color(0.7f, 0.6f, 0.5f), 0.f, 0.5f)
+									 .withDiffuseTransmission(0.4f, Color(1.f, 0.8f, 0.6f));
+	const Vec3f wi = normalize(Vec3f(-0.5f, -1.f, 0.3f));
+	const Color forward = evalBsdf(coatedSheet, wi, wo, normal, true);
+	const Color backward = evalBsdf(coatedSheet, wo, wi, -normal, true);
+	CHECK(forward.g > 0.f);
+	CHECK(forward.r == doctest::Approx(backward.r));
+	CHECK(forward.b == doctest::Approx(backward.b));
+}
+
+TEST_CASE("diffuse transmission: only on a standard material, and in [0, 1]")
+{
+	CHECK_THROWS_AS(
+		Material::diffuse(Color(1.f, 1.f, 1.f)).withDiffuseTransmission(1.5f, Color(1.f, 1.f, 1.f)),
+		std::invalid_argument);
+	CHECK_THROWS_AS(Material::diffuse(Color(1.f, 1.f, 1.f))
+						.withDiffuseTransmission(-0.1f, Color(1.f, 1.f, 1.f)),
+					std::invalid_argument);
+	CHECK_THROWS_AS(Material::glass(Color(1.f, 1.f, 1.f), 1.5f)
+						.withDiffuseTransmission(0.5f, Color(1.f, 1.f, 1.f)),
+					std::invalid_argument);
+	const Material m = Material::diffuse(Color(1.f, 1.f, 1.f));
+	CHECK(m.diffuseTransmission() == 0.f);
+	CHECK(m.diffuseTransmissionColor().g == 1.f);
+}

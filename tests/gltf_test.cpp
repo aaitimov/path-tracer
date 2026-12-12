@@ -301,6 +301,39 @@ TEST_CASE("gltf: metallic-roughness materials are standard, with a specular weig
 	}
 }
 
+TEST_CASE("gltf: KHR_materials_diffuse_transmission lets a standard material's diffuse light "
+		  "through")
+{
+	struct Case
+	{
+		const char *extensions;
+		float transmission;
+		Color color;
+	};
+	const Case cases[] = {
+		{R"({"KHR_materials_diffuse_transmission": {"diffuseTransmissionFactor": 0.4, "diffuseTransmissionColorFactor": [1, 0.5, 0.25]}})",
+		 0.4f, Color(1.f, 0.5f, 0.25f)},
+		// The extension's defaults, and no extension: nothing let through, white.
+		{R"({"KHR_materials_diffuse_transmission": {}})", 0.f, Color(1.f, 1.f, 1.f)},
+		{"{}", 0.f, Color(1.f, 1.f, 1.f)},
+	};
+	for (const Case &c : cases)
+	{
+		CAPTURE(c.extensions);
+		Square square;
+		square.materials =
+			std::string(R"([{"pbrMetallicRoughness": {"metallicFactor": 0}, "extensions": )") +
+			c.extensions + "}]";
+		const LoadedScene loaded = load(square);
+		const Material &m = loaded.scene->material(0);
+		CHECK(m.type() == Material::Type::Standard);
+		CHECK(m.diffuseTransmission() == doctest::Approx(c.transmission));
+		CHECK(m.diffuseTransmissionColor().r == doctest::Approx(c.color.r));
+		CHECK(m.diffuseTransmissionColor().g == doctest::Approx(c.color.g));
+		CHECK(m.diffuseTransmissionColor().b == doctest::Approx(c.color.b));
+	}
+}
+
 TEST_CASE("gltf: base colour, emission, and the default material")
 {
 	Square square;
