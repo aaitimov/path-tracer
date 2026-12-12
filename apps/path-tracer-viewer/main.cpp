@@ -63,12 +63,12 @@ std::string timestampedName()
 constexpr float kExposureStep = 0.5f;
 constexpr float kMaxExposure = 20.f;
 
-// Exporting the image: the S key or the menu item (export_menu.h) asks for a save dialog with an
-// event of type `exportEventType`, code kOpenDialog. The dialog may answer from another thread, so
-// its callback only posts an event, code kChosen, with the chosen path (SDL_strdup'ed; none if
-// cancelled) in data1 and the filter in data2, or code kDialogFailed; the main loop saves. The
-// callback clears dialogOpen itself, so a lost event cannot block later exports, and touches SDL
-// no more once the viewer is shutting down.
+// Exporting the image: Cmd+S or Ctrl+S, or the menu item (export_menu.h) asks for a save dialog
+// with an event of type `exportEventType`, code kOpenDialog. The dialog may answer from another
+// thread, so its callback only posts an event, code kChosen, with the chosen path (SDL_strdup'ed;
+// none if cancelled) in data1 and the filter in data2, or code kDialogFailed; the main loop saves.
+// The callback clears dialogOpen itself, so a lost event cannot block later exports, and touches
+// SDL no more once the viewer is shutting down.
 enum ExportEventCode : Sint32
 {
 	kOpenDialog = 0,
@@ -343,9 +343,11 @@ int run(const Options &options)
 				display.toneMap =
 					display.toneMap == ToneMap::Clip ? ToneMap::Filmic : ToneMap::Clip;
 			}
-			else if (event.key.key == SDLK_S && !event.key.repeat && exportEventType != 0)
+			else if (event.key.key == SDLK_S &&
+					 (event.key.mod & (SDL_KMOD_GUI | SDL_KMOD_CTRL)) != 0 && !event.key.repeat &&
+					 exportEventType != 0)
 			{
-				// S, or Ctrl/Cmd+S (on macOS the menu item usually takes Cmd+S first; a second
+				// Cmd+S or Ctrl+S (on macOS the menu item usually takes Cmd+S first; a second
 				// request while the dialog is open is ignored).
 				SDL_Event request;
 				SDL_zero(request);
@@ -514,8 +516,8 @@ int main(int argc, char **argv)
 	Options options;
 	CLI::App app{"Shows a scene in a window and refines it as you look around.\n"
 				 "Left drag: orbit. Shift + left drag, or middle/right drag: pan. Wheel: zoom.\n"
-				 "R: reset the view. S (or File > Export Image... on macOS): save the image shown, "
-				 "as PNG or BMP. Esc: quit."};
+				 "R: reset the view. Cmd+S or Ctrl+S (File > Export Image... on macOS): save the "
+				 "image shown, as PNG or BMP. Esc: quit."};
 	app.add_option("--scene", options.scene, "Scene file: glTF 2.0 (.gltf, .glb)")
 		->required()
 		->check(CLI::ExistingFile);

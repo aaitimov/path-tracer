@@ -42,7 +42,7 @@ Windows need nothing extra.
 | `D` | Denoising on or off (Intel Open Image Denoise; the title says "denoised"). While the image refines it uses OIDN's fast setting (about 20 ms per 512 x 512 image on an M1), and when refining stops, its best (sharper, about 70 ms) once more. With denoising on, refining stops at 128 samples per pixel |
 | `+`, `-`, `0` | Exposure half a stop brighter, half a stop darker, back to 0 (the title shows it); the image is not rendered again |
 | `T` | Tone mapping: clip or filmic (the title says "filmic"); see `--tone-map` |
-| `S`, or File > Export Image… (`Cmd+S`) on macOS | Save the image shown (denoised if denoising is on, with the exposure and tone mapping shown): a save dialog opens, suggesting `viewer YYYY-MM-DD HH-MM-SS.png` in the current folder. PNG, or BMP for a name ending in `.bmp` (or with the BMP filter chosen); a name with neither gets the filter's extension. The image keeps refining while the dialog is open, and the image at the moment you confirm is saved |
+| `Cmd+S` (File > Export Image… on macOS) or `Ctrl+S` | Save the image shown (denoised if denoising is on, with the exposure and tone mapping shown): a save dialog opens, suggesting `viewer YYYY-MM-DD HH-MM-SS.png` in the current folder. PNG, or BMP for a name ending in `.bmp` (or with the BMP filter chosen); a name with neither gets the filter's extension. The image keeps refining while the dialog is open, and the image at the moment you confirm is saved. Where there is no save dialog (Linux without xdg-desktop-portal or zenity), it is saved under the suggested name straight away |
 | `Esc` | Quit |
 
 The window title shows the samples per pixel so far, the time of the last pass and the render size.
