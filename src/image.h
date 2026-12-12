@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <iosfwd>
+#include <string>
 #include <vector>
 #include "color.h"
 
@@ -54,6 +55,17 @@ float displayValue(float light, const DisplayOptions &display);
 /* Writes the image as a 24-bit BMP: each channel scaled, tone mapped (displayValue) and gamma
  * encoded. */
 void encodeBmp(const Image &image, std::ostream &out, const DisplayOptions &display = {});
+
+/* Writes the image as a PNG (8 bits per channel, RGB), with the same values as encodeBmp. */
+void encodePng(const Image &image, std::ostream &out, const DisplayOptions &display = {});
+
+/* Whether saveImage can write `path`: it ends in .png or .bmp, in any case. */
+bool isImageFileName(const std::string &path);
+
+/* Saves the image to `path` (UTF-8) as encodePng or encodeBmp, by the path's extension (.png or
+ * .bmp, in any case). Throws std::invalid_argument for another extension and std::runtime_error
+ * if the file cannot be written. */
+void saveImage(const Image &image, const std::string &path, const DisplayOptions &display = {});
 
 /* The image as 8-bit RGBA, row by row from the top left, the way a window or texture wants it: each
  * channel as encodeBmp writes it; alpha is 255. `out` is resized to 4 * width * height bytes. */

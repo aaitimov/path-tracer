@@ -25,7 +25,7 @@ add_executable(unit_tests
   vec3_test.cpp
   view_controller_test.cpp
 )
-target_link_libraries(unit_tests PRIVATE pathtracer_core doctest::doctest)
+target_link_libraries(unit_tests PRIVATE pathtracer_core doctest::doctest pt_stb_image)
 # Before doctest_discover_tests below, which runs the tests when they are built.
 pt_copy_oidn_dlls(unit_tests)
 # Where the tests find the scene files, whatever the working directory.

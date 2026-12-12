@@ -42,7 +42,7 @@ Windows need nothing extra.
 | `D` | Denoising on or off (Intel Open Image Denoise; the title says "denoised"). While the image refines it uses OIDN's fast setting (about 20 ms per 512 x 512 image on an M1), and when refining stops, its best (sharper, about 70 ms) once more. With denoising on, refining stops at 128 samples per pixel |
 | `+`, `-`, `0` | Exposure half a stop brighter, half a stop darker, back to 0 (the title shows it); the image is not rendered again |
 | `T` | Tone mapping: clip or filmic (the title says "filmic"); see `--tone-map` |
-| `S` | Save the image shown (denoised if denoising is on, with the exposure and tone mapping shown) as `viewer YYYY-MM-DD HH-MM-SS.bmp` |
+| `S`, or File > Export Image… (`Cmd+S`) on macOS | Save the image shown (denoised if denoising is on, with the exposure and tone mapping shown): a save dialog opens, suggesting `viewer YYYY-MM-DD HH-MM-SS.png` in the current folder. PNG, or BMP for a name ending in `.bmp` (or with the BMP filter chosen); a name with neither gets the filter's extension. The image keeps refining while the dialog is open, and the image at the moment you confirm is saved |
 | `Esc` | Quit |
 
 The window title shows the samples per pixel so far, the time of the last pass and the render size.
@@ -58,7 +58,7 @@ The window can be resized; the image is rendered at the window's size.
 | `--environment PATH`, `--environment-intensity X`, `--environment-rotation DEG` | the scene's | Light the scene with an environment map (a Radiance `.hdr` image), as in the command-line renderer ([README](../README.md#run)) |
 | `--exposure EV`, `--tone-map clip\|filmic` | 0, `clip` | The starting exposure and tone mapping, as in the command-line renderer (the keys change them) |
 | `--cpu` | off | Render on the CPU even if there is a GPU. Without it the GPU renders where this build has one (Metal, macOS only so far), and the viewer falls back to the CPU, saying why, if there is none or it fails later |
-| `--frames N`, `--screenshot PATH` | off | Run N passes, write the image to a BMP and exit (for tests; see below) |
+| `--frames N`, `--screenshot PATH` | off | Run N passes, write the image (PNG or BMP, by the extension) and exit (for tests; see below) |
 
 ## How it works
 
@@ -84,7 +84,7 @@ no display at all:
 
 ```sh
 SDL_VIDEODRIVER=dummy ./build/path-tracer-viewer --scene scenes/cornell.gltf --frames 30 \
-  --screenshot out.bmp --seed 1
+  --screenshot out.png --seed 1
 ```
 
 ## Not yet

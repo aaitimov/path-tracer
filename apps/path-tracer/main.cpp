@@ -92,16 +92,10 @@ int main(int argc, char *argv[])
 			}
 
 			char buffer[30];
-			strftime(buffer, sizeof(buffer), "image %d-%m-%Y %H-%M.bmp", localTime);
+			strftime(buffer, sizeof(buffer), "image %d-%m-%Y %H-%M.png", localTime);
 			filename = buffer;
 		}
-		std::ofstream out(filename, std::ofstream::out | std::ofstream::binary);
-		encodeBmp(image, out, options.display);
-		out.flush();
-		if (!out)
-		{
-			throw std::runtime_error("Could not write " + filename);
-		}
+		saveImage(image, filename, options.display);
 	}
 	catch (const std::exception &e)
 	{

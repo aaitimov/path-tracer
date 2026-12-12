@@ -107,6 +107,11 @@ TEST_CASE("invalid values are rejected with a non-zero exit code and a message")
 	}
 	CHECK(parse({"--exposure", "bright"}).exitCode.value_or(0) != 0);
 	CHECK(parse({"--tone-map", "reinhard"}).exitCode.value_or(0) != 0);
+	// The output must be an image the renderer can write, known before rendering.
+	CHECK(parse({"-o", "out.jpg"}).exitCode.value_or(0) != 0);
+	CHECK(parse({"-o", "out"}).exitCode.value_or(0) != 0);
+	CHECK_FALSE(parse({"-o", "out.PNG"}).exitCode.has_value());
+	CHECK_FALSE(parse({"-o", "out.bmp"}).exitCode.has_value());
 }
 
 TEST_CASE("--exposure and --tone-map set the display options; by default the image is clipped")

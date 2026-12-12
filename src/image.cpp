@@ -3,10 +3,17 @@
 #include <atomic>
 #include <cmath>
 #include <cstddef>
+#include <cctype>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <ostream>
+#include <stdexcept>
+#include <string>
 #include <thread>
 #include <vector>
+
+#include <stb_image_write.h>
 
 Image::Image(unsigned width, unsigned height)
 	: m_width(width), m_height(height), m_values(static_cast<std::size_t>(width) * height)
@@ -210,5 +217,72 @@ void encodeBmp(const Image &image, std::ostream &out, const DisplayOptions &disp
 			out.write((char *)bgr, 3);
 		}
 		out.write(padding, rowPadding);
+	}
+}
+
+void encodePng(const Image &image, std::ostream &out, const DisplayOptions &display)
+{
+	const unsigned width = image.width();
+	const unsigned height = image.height();
+	std::vector<unsigned char> rgb(static_cast<std::size_t>(width) * height * 3);
+	std::size_t i = 0;
+	for (unsigned y = 0; y < height; y++)
+	{
+		for (unsigned x = 0; x < width; x++)
+		{
+			const Color &c = image.at(x, y);
+			rgb[i++] = displayByte(c.r, display);
+			rgb[i++] = displayByte(c.g, display);
+			rgb[i++] = displayByte(c.b, display);
+		}
+	}
+	const auto write = [](void *context, void *data, int size) {
+		static_cast<std::ostream *>(context)->write(static_cast<const char *>(data), size);
+	};
+	if (stbi_write_png_to_func(write, &out, static_cast<int>(width), static_cast<int>(height), 3,
+							   rgb.data(), static_cast<int>(width * 3)) == 0)
+	{
+		out.setstate(std::ios::failbit);
+	}
+}
+
+namespace
+{
+std::string lowerCaseExtension(const std::string &path)
+{
+	std::string extension = std::filesystem::u8path(path).extension().u8string();
+	std::transform(extension.begin(), extension.end(), extension.begin(),
+				   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+	return extension;
+}
+} // namespace
+
+bool isImageFileName(const std::string &path)
+{
+	const std::string extension = lowerCaseExtension(path);
+	return extension == ".png" || extension == ".bmp";
+}
+
+void saveImage(const Image &image, const std::string &path, const DisplayOptions &display)
+{
+	const std::filesystem::path file = std::filesystem::u8path(path);
+	const std::string extension = lowerCaseExtension(path);
+	if (!isImageFileName(path))
+	{
+		throw std::invalid_argument("Cannot save " + path + ": the name must end in .png or .bmp");
+	}
+	std::ofstream out(file, std::ios::binary);
+	if (extension == ".png")
+	{
+		encodePng(image, out, display);
+	}
+	else
+	{
+		encodeBmp(image, out, display);
+	}
+	out.flush();
+	if (!out)
+	{
+		throw std::runtime_error("Could not write " + path);
 	}
 }

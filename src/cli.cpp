@@ -2,6 +2,7 @@
 #include <CLI/CLI.hpp>
 #include <cmath>
 #include <cstdlib>
+#include "image.h"
 #include <map>
 
 namespace
@@ -67,9 +68,15 @@ std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOpt
 				   "Path of the scene: a glTF 2.0 file, .gltf or .glb (see scenes/ for examples)")
 		->required()
 		->capture_default_str();
-	app.add_option(
-		"-o,--output", options.output,
-		"Output BMP path (default: 'image DD-MM-YYYY HH-MM.bmp' in the current directory)");
+	app.add_option("-o,--output", options.output,
+				   "Output image, PNG or BMP by its extension (default: 'image DD-MM-YYYY "
+				   "HH-MM.png' in the current directory)")
+		// Checked before rendering, so a long render is not lost to a name that cannot be saved.
+		->check(CLI::Validator(
+			[](const std::string &text) -> std::string {
+				return isImageFileName(text) ? "" : "must end in .png or .bmp";
+			},
+			"IMAGE"));
 	app.add_flag(
 		"--denoise", options.denoise,
 		"Remove the noise with Intel Open Image Denoise before saving (an error, before rendering, "
