@@ -4,11 +4,17 @@
 #include <cmath>
 
 #include <atomic>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
 #include <limits>
 #include <memory>
 #include <vector>
 
 #include "image.h"
+
+#include <stb_image.h>
 
 TEST_CASE("Image::forEach visits every pixel exactly once, whatever the size")
 {
@@ -162,4 +168,94 @@ TEST_CASE("toRgba8 and encodeBmp apply the display options, the same way")
 	CHECK(static_cast<unsigned char>(bytes[54 + 2]) == rgba[0]); // BMP stores B, G, R
 	CHECK(static_cast<unsigned char>(bytes[54 + 1]) == rgba[1]);
 	CHECK(static_cast<unsigned char>(bytes[54]) == rgba[2]);
+}
+
+namespace
+{
+// A small image with values below 0, between 0 and 1, and above 1; an odd width.
+Image testImage()
+{
+	Image image(5, 3);
+	for (unsigned y = 0; y < 3; ++y)
+	{
+		for (unsigned x = 0; x < 5; ++x)
+		{
+			image.set(x, y, Color(0.4f * x - 0.2f, 0.3f * y, 0.05f * (x + y)));
+		}
+	}
+	return image;
+}
+
+// The pixels of a PNG, decoded with stb_image, as RGB bytes from the top row down.
+std::vector<unsigned char> decodePng(const std::string &bytes, int &width, int &height)
+{
+	int channels = 0;
+	unsigned char *pixels =
+		stbi_load_from_memory(reinterpret_cast<const unsigned char *>(bytes.data()),
+							  static_cast<int>(bytes.size()), &width, &height, &channels, 3);
+	REQUIRE(pixels != nullptr);
+	std::vector<unsigned char> result(pixels,
+									  pixels + static_cast<std::size_t>(width) * height * 3);
+	stbi_image_free(pixels);
+	return result;
+}
+} // namespace
+
+TEST_CASE("encodePng: a PNG with the same pixels as toRgba8, with the display options applied")
+{
+	const Image image = testImage();
+	for (const DisplayOptions display : {DisplayOptions{}, DisplayOptions{1.5f, ToneMap::Filmic}})
+	{
+		std::ostringstream png;
+		encodePng(image, png, display);
+		int width = 0;
+		int height = 0;
+		const std::vector<unsigned char> pixels = decodePng(png.str(), width, height);
+		CHECK(width == 5);
+		CHECK(height == 3);
+		std::vector<unsigned char> rgba;
+		toRgba8(image, rgba, display);
+		for (std::size_t i = 0; i < 15; ++i)
+		{
+			CAPTURE(i);
+			CHECK(pixels[3 * i] == rgba[4 * i]);
+			CHECK(pixels[3 * i + 1] == rgba[4 * i + 1]);
+			CHECK(pixels[3 * i + 2] == rgba[4 * i + 2]);
+		}
+	}
+}
+
+TEST_CASE("saveImage: PNG or BMP by the extension, in any case; another extension is refused")
+{
+	CHECK(isImageFileName("a.png"));
+	CHECK(isImageFileName("dir.x/A.PNG"));
+	CHECK(isImageFileName("a.Bmp"));
+	CHECK_FALSE(isImageFileName("a.jpg"));
+	CHECK_FALSE(isImageFileName("png"));
+	CHECK_FALSE(isImageFileName("a.png.txt"));
+
+	const Image image = testImage();
+	const std::filesystem::path dir =
+		std::filesystem::temp_directory_path() / "pt_image_test_save_image";
+	std::filesystem::remove_all(dir);
+	std::filesystem::create_directories(dir);
+	const auto read = [](const std::filesystem::path &path) {
+		std::ifstream in(path, std::ios::binary);
+		return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	};
+
+	saveImage(image, dir / "out.PNG");
+	std::ostringstream png;
+	encodePng(image, png);
+	CHECK(read(dir / "out.PNG") == png.str());
+
+	saveImage(image, dir / "out.bmp");
+	std::ostringstream bmp;
+	encodeBmp(image, bmp);
+	CHECK(read(dir / "out.bmp") == bmp.str());
+
+	CHECK_THROWS_AS(saveImage(image, dir / "out.jpg"), std::invalid_argument);
+	CHECK_FALSE(std::filesystem::exists(dir / "out.jpg"));
+	CHECK_THROWS_AS(saveImage(image, dir / "missing" / "out.png"), std::runtime_error);
+	std::filesystem::remove_all(dir);
 }

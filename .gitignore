@@ -1,6 +1,8 @@
 .vscode/
 build/
 *.bmp
+# Renders saved at the top (the default names); the README images in docs/images are kept.
+/*.png
 .cache/
 .DS_Store
 compile_commands.json

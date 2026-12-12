@@ -1,6 +1,6 @@
 # path-tracer
 
-A small C++17 Monte Carlo path tracer. It renders glTF 2.0 scenes (Cornell box scenes and a sunlit room are included, and models from Blender, Sketchfab and the like load too) to a BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
+A small C++17 Monte Carlo path tracer. It renders glTF 2.0 scenes (Cornell box scenes and a sunlit room are included, and models from Blender, Sketchfab and the like load too) to a PNG or BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
 
 ## Background
 
@@ -66,7 +66,7 @@ There is also an optional realtime viewer, `path-tracer-viewer`, that opens a wi
 | --- | --- | --- |
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
-| `-o, --output PATH` | `image DD-MM-YYYY HH-MM.bmp` | Output BMP file |
+| `-o, --output PATH` | `image DD-MM-YYYY HH-MM.png` | Output image: PNG, or BMP for a name ending in `.bmp` (checked before rendering) |
 | `--scene PATH` | required | glTF 2.0 file (`.gltf`, `.glb`; [what is read](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with a glass sphere, one with the Utah teapot, a glossy one, a plastic one, a room with a desk lit by the sun through a window (`sunlit-room.gltf`, with `-morning`, `-sunset` and `-night` versions), and four spheres outdoors under a photographed sky (`outdoor-spheres.gltf`) |
 | `--seed N` | random | Same seed and options give a bit-identical image on the same device (the GPU's agrees with the CPU's up to float rounding) |
 | `--cpu` | off | Render on the CPU even if there is a GPU. Without it the GPU renders where the build has one (Metal on macOS; on an M1, the teapot scene at 512 x 512 and 1000 samples per pixel took 28.5 s on the GPU and 64 s on all CPU cores), falling back to the CPU, saying why, if it cannot |

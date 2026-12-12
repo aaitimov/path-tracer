@@ -87,10 +87,17 @@ FetchContent_Declare(stb_image
   URL_HASH SHA256=dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020
   DOWNLOAD_NO_EXTRACT TRUE
 )
-FetchContent_MakeAvailable(stb_image)
-# Its implementation in its own library, without clang-tidy: it is not our code.
-add_library(pt_stb_image STATIC src/stb_image.cpp)
-target_include_directories(pt_stb_image SYSTEM PUBLIC ${stb_image_SOURCE_DIR})
+# stb_image_write writes PNG files, from the same commit.
+FetchContent_Declare(stb_image_write
+  URL https://raw.githubusercontent.com/nothings/stb/6b5799bae8a1fe3792691ef4b72ae26434c3e799/stb_image_write.h
+  URL_HASH SHA256=5d89edc8bffd848f3e138b2a1dbec67aadbed591894bde16ade7c83dc233af9b
+  DOWNLOAD_NO_EXTRACT TRUE
+)
+FetchContent_MakeAvailable(stb_image stb_image_write)
+# Their implementations in their own library, without clang-tidy: it is not our code.
+add_library(pt_stb_image STATIC src/stb_image.cpp src/stb_image_write.cpp)
+target_include_directories(pt_stb_image SYSTEM PUBLIC ${stb_image_SOURCE_DIR}
+  ${stb_image_write_SOURCE_DIR})
 set_target_properties(pt_stb_image PROPERTIES CXX_CLANG_TIDY "")
 target_link_libraries(pathtracer_core PRIVATE pt_stb_image)
 
@@ -268,6 +275,13 @@ if(PT_BUILD_VIEWER)
 
   add_executable(path-tracer-viewer apps/path-tracer-viewer/main.cpp)
   target_link_libraries(path-tracer-viewer PRIVATE pathtracer_core SDL3::SDL3)
+  if(APPLE)
+    # The File menu with "Export Image..." (Objective-C++; SDL has no menus).
+    target_sources(path-tracer-viewer PRIVATE apps/path-tracer-viewer/export_menu.mm)
+    set_source_files_properties(apps/path-tracer-viewer/export_menu.mm PROPERTIES
+      COMPILE_OPTIONS -fobjc-arc)
+    target_link_libraries(path-tracer-viewer PRIVATE "-framework AppKit")
+  endif()
   pt_copy_oidn_dlls(path-tracer-viewer)
 endif()
 
