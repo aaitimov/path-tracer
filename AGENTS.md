@@ -4,7 +4,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 
 ## What this is
 
-A small C++17 Monte Carlo path tracer. It renders glTF 2.0 scenes (see `scenes/`) to a PNG or BMP (stb_image_write). Triangle meshes (one BVH over the whole scene, `src/bvh.h`), three materials: glTF's metallic-roughness (`standard`, for every opaque surface: metal and coated dielectric blended by metalness, optionally translucent (diffuse transmission), with a specular weight that at 0 leaves a matt surface; no perfect mirrors), glass (smooth, or frosted by a roughness) and thin glass (window pane), with image textures for their colour, metalness and roughness, emission, and normal maps (`src/texture.h`, read with stb_image). See `README.md` and the GitHub issues: the phase trackers #3 to #8 are done; #117 (textures and glTF import), #135 (subsurface scattering), #136 (multiple scattering for rough microfacets), #50 (correctness leftovers) and #48 (include lint) are open, and #110 collects ideas that are not planned. The renderer is written in Slang (`shaders/`) so that the CPU and the GPU run the same code; the last plain C++ version is the tag `v1.0.0`. It renders on the GPU by default where there is a backend (Metal, macOS only; the CPU elsewhere), and can denoise with Intel Open Image Denoise.
+A small C++17 Monte Carlo path tracer. It renders glTF 2.0 scenes (see `scenes/`) to a PNG (stb_image_write). Triangle meshes (one BVH over the whole scene, `src/bvh.h`), three materials: glTF's metallic-roughness (`standard`, for every opaque surface: metal and coated dielectric blended by metalness, optionally translucent (diffuse transmission), with a specular weight that at 0 leaves a matt surface; no perfect mirrors), glass (smooth, or frosted by a roughness) and thin glass (window pane), with image textures for their colour, metalness and roughness, emission, and normal maps (`src/texture.h`, read with stb_image). See `README.md` and the GitHub issues: the phase trackers #3 to #8 are done; #117 (textures and glTF import), #135 (subsurface scattering), #136 (multiple scattering for rough microfacets), #50 (correctness leftovers) and #48 (include lint) are open, and #110 collects ideas that are not planned. The renderer is written in Slang (`shaders/`) so that the CPU and the GPU run the same code; the last plain C++ version is the tag `v1.0.0`. It renders on the GPU by default where there is a backend (Metal, macOS only; the CPU elsewhere), and can denoise with Intel Open Image Denoise.
 
 ## Commands
 
@@ -12,13 +12,13 @@ A small C++17 Monte Carlo path tracer. It renders glTF 2.0 scenes (see `scenes/`
 cmake -B build                          # configure (fetches glm, CLI11, stb_image, cgltf, doctest, SDL3, the Slang compiler and Open Image Denoise; -DPT_BUILD_VIEWER=OFF skips SDL3, -DPT_DENOISE=OFF OIDN)
 cmake --build build                     # build
 ctest --test-dir build --output-on-failure   # run tests
-./build/path-tracer --scene scenes/cornell.gltf -s 16 -o /tmp/out.bmp   # render; see --help for all options (--seed gives reproducible output)
+./build/path-tracer --scene scenes/cornell.gltf -s 16 -o /tmp/out.png   # render; see --help for all options (--seed gives reproducible output)
 
 cmake -B build -DPT_CLANG_TIDY=ON -DCLANG_TIDY_EXE=clang-tidy-18   # clang-tidy build (warnings are errors); CI uses v18
 pre-commit run --all-files              # same lint job CI runs (pinned clang-format)
 ```
 
-Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered `*.bmp` files, and PNGs at the top of the repo, are gitignored; write them outside the repo or under `build/`.
+Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered PNGs at the top of the repo are gitignored; write them outside the repo or under `build/`.
 
 ## Layout
 

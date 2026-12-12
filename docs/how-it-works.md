@@ -22,7 +22,7 @@ camera that bounces around the scene until it ends, gathering light on the way. 
      because light sampling at the previous bounce (below) could have found the same light too,
      and it must not count twice.
    - **Light sampling** ("next-event estimation"): pick a random point on a light
-     (`sampleLight`, `shaders/lights.slang`), shoot a *shadow ray* towards it (`occluded`), and if
+     (`sampleLight`, `shaders/lights.slang`), shoot a *shadow ray* towards it (`shadowTransmittance`), and if
      nothing is in the way, add its light, weighted by the material (`evalBsdf`,
      `shaders/bsdf.slang`) and by MIS. This is what makes the image converge quickly: most light
      comes from here, not from bounces that happen to hit a light.

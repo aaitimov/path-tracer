@@ -278,8 +278,9 @@ below, with code. "PBRT" in the lists means this book.
   (16 bins) keeps the build fast. Read: MacDonald and Booth, "Heuristics for Ray Tracing Using
   Space Subdivision" (1990); Wald, "On Fast Construction of SAH-based Bounding Volume
   Hierarchies" (2007).
-- **Utah teapot.** Martin Newell, 1975: 32 bicubic Bezier patches, tessellated by
-  `scripts/make_teapot.py`. Read: the Wikipedia article "Utah teapot".
+- **Utah teapot.** Martin Newell, 1975: 32 bicubic Bezier patches, tessellated by a script now
+  only in the git history (`scripts/make_teapot.py` at tag `v3.0.0`). Read: the Wikipedia article
+  "Utah teapot".
 
 ## Other
 
@@ -319,7 +320,7 @@ below, with code. "PBRT" in the lists means this book.
   counter-based idea.
 - **Exposure, tone mapping and gamma.** Pixel values are linear light, from 0 up; real light
   (the sun in an environment map) can be thousands of times brighter than a display's white. On
-  the way to the BMP or the window each channel is scaled by 2^exposure (`--exposure`, in stops),
+  the way to the PNG or the window each channel is scaled by 2^exposure (`--exposure`, in stops),
   then tone mapped (`--tone-map`): `clip`, the default, cuts it off at 1, so that the image is
   exact below 1 and brighter light is white; `filmic` rolls bright light off smoothly towards white
   as film does, with Narkowicz's fit of the ACES curve (reaching white at about 7.2), which keeps

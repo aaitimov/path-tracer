@@ -1,6 +1,6 @@
 # path-tracer
 
-A small C++17 Monte Carlo path tracer. It renders glTF 2.0 scenes (Cornell box scenes and a sunlit room are included, and models from Blender, Sketchfab and the like load too) to a PNG or BMP image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
+A small C++17 Monte Carlo path tracer. It renders glTF 2.0 scenes (Cornell box scenes and a sunlit room are included, and models from Blender, Sketchfab and the like load too) to a PNG image. The project started as a Metropolis Light Transport demo and has since become a unidirectional path tracer with next-event estimation and Russian roulette.
 
 ## Background
 
@@ -54,7 +54,7 @@ pre-commit install
 
 ```sh
 ./build/path-tracer --scene scenes/cornell.gltf --samples 64
-./build/path-tracer --scene scenes/cornell.gltf -s 1000 --width 800 --height 800 --seed 42 -o render.bmp
+./build/path-tracer --scene scenes/cornell.gltf -s 1000 --width 800 --height 800 --seed 42 -o render.png
 ./build/path-tracer --help
 ```
 
@@ -66,7 +66,7 @@ There is also an optional realtime viewer, `path-tracer-viewer`, that opens a wi
 | --- | --- | --- |
 | `-s, --samples N` | 64 | Samples per pixel, 1 to 1000000 (more means less noise and a longer render) |
 | `--width N`, `--height N` | 512 | Image size in pixels, 1 to 16384 |
-| `-o, --output PATH` | `image DD-MM-YYYY HH-MM.png` | Output image: PNG, or BMP for a name ending in `.bmp` (checked before rendering) |
+| `-o, --output PATH` | `image DD-MM-YYYY HH-MM.png` | Output PNG (the name must end in `.png`; checked before rendering) |
 | `--scene PATH` | required | glTF 2.0 file (`.gltf`, `.glb`; [what is read](docs/scene-format.md)); `scenes/` has a Cornell box, a version with two mirror spheres in place of the short box, one with a glass sphere, one with the Utah teapot, a glossy one, a plastic one, a room with a desk lit by the sun through a window (`sunlit-room.gltf`, with `-morning`, `-sunset` and `-night` versions), and four spheres outdoors under a photographed sky (`outdoor-spheres.gltf`) |
 | `--seed N` | random | Same seed and options give a bit-identical image on the same device (the GPU's agrees with the CPU's up to float rounding) |
 | `--cpu` | off | Render on the CPU even if there is a GPU. Without it the GPU renders where the build has one (Metal on macOS; on an M1, the teapot scene at 512 x 512 and 1000 samples per pixel took 28.5 s on the GPU and 64 s on all CPU cores), falling back to the CPU, saying why, if it cannot |
@@ -110,7 +110,7 @@ A plastic Cornell box (`--scene scenes/cornell-plastic.gltf`): a yellow plastic 
 | --- | --- |
 | ![Plastic Cornell box, 10 samples per pixel](docs/images/cornell-plastic-10spp.png) | ![Plastic Cornell box, 1000 samples per pixel](docs/images/cornell-plastic-1000spp.png) |
 
-The teapot scene (`scenes/cornell-teapot.gltf`, 6320 triangles in `scenes/teapot.bin`, shaded smoothly with vertex normals) is the many-triangle test case: 400x400 at 64 samples per pixel takes about 3 seconds on an M1. Before the BVH (testing every ray against every triangle) the same image took 6 minutes 11 seconds, and the two images are byte-identical. `scripts/make_teapot.py` regenerates the mesh from the Newell patch data.
+The teapot scene (`scenes/cornell-teapot.gltf`, 6320 triangles in `scenes/teapot.bin`, shaded smoothly with vertex normals) is the many-triangle test case: 400x400 at 64 samples per pixel takes about 3 seconds on an M1. Before the BVH (testing every ray against every triangle) the same image took 6 minutes 11 seconds, and the two images are byte-identical. The mesh was tessellated from the Newell patch data by `scripts/make_teapot.py`, which is in the git history (tag `v3.0.0`).
 
 A room lit by the sun through a double-glazed window in 15 cm thick walls (`--scene scenes/sunlit-room.gltf -s 256 --denoise`): a wooden desk (an image texture, `scenes/wood.png` from `scripts/make_wood_texture.py`) with a desk lamp on it in front of the window, a patch of sunlight on the floor with the desk's shadow cut out of it, and the rest of the room lit by the sky through the window and by light bouncing off those patches. Outside is a plane of grass, which sends a little green light in. `scripts/make_sunlit_room.py` generates the room.
 
@@ -162,6 +162,6 @@ BSD 2-Clause, see [LICENSE](LICENSE). In short: you may use, modify and redistri
 
 The libraries are downloaded by CMake when you build; none of their code is stored in this repository. Their licences: [glm](https://github.com/g-truc/glm) (The Happy Bunny License or MIT), [CLI11](https://github.com/CLIUtils/CLI11) (BSD 3-Clause), [stb_image](https://github.com/nothings/stb) (public domain, or MIT), [cgltf](https://github.com/jkuhlmann/cgltf) (MIT), [Slang](https://github.com/shader-slang/slang) (Apache 2.0 with the LLVM exception; its compiler runs at build time and headers of its C++ runtime are compiled into the program) and, for the tests only, [doctest](https://github.com/doctest/doctest) (MIT). If you distribute a binary built from this code, include their notices.
 
-- **Utah teapot.** The patch data is Martin Newell's (1975). The numbers in `scripts/make_teapot.py` were taken from three.js's `TeapotGeometry.js` (MIT, Copyright 2010-2026 three.js authors); the tessellation code is this project's own.
+- **Utah teapot.** The patch data is Martin Newell's (1975). The numbers in the script that tessellated `scenes/teapot.bin` (`scripts/make_teapot.py`, at tag `v3.0.0`) were taken from three.js's `TeapotGeometry.js` (MIT, Copyright 2010-2026 three.js authors); the tessellation code is this project's own.
 - **Cornell box.** The scenes are hand-made reconstructions of the box introduced by Goral, Torrance, Greenberg and Battaile in "Modeling the Interaction of Light Between Diffuse Surfaces" (SIGGRAPH 1984), not the exact original data.
 - **PBRT.** Many techniques follow *Physically Based Rendering* (Pharr, Jakob, Humphreys). To the author's knowledge no code or text is taken from it; [docs/techniques.md](docs/techniques.md) lists what each technique is based on.

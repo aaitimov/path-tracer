@@ -10,7 +10,7 @@ in the code; where a statement is about another system and was not tested, it sa
 - **Units** are arbitrary. The Cornell box scenes use the numbers of the original box description
   (about 550 per side, millimetres in the original); nothing in the renderer depends on the unit,
   except the absolute epsilons (issue #50).
-- **Colours** are linear RGB floats. Emission is not limited to 1. The output BMP is gamma
+- **Colours** are linear RGB floats. Emission is not limited to 1. The output PNG is gamma
   encoded (2.2), see `src/image.cpp`.
 
 ## Camera

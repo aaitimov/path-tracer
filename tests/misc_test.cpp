@@ -75,51 +75,6 @@ TEST_CASE("random values stay in range")
 	}
 }
 
-TEST_CASE("BMP encoding: header, size, bottom-up BGR rows with gamma")
-{
-	Image image(4, 2);
-	image.set(0, 0, Color(1.f, 1.f, 1.f));
-	image.set(1, 0, Color(0.f, 0.f, 0.f));
-	image.set(2, 0, Color(0.5f, 0.5f, 0.5f));
-	image.set(0, 1, Color(1.f, 0.f, 0.f));
-	image.set(1, 1, Color(0.f, 1.f, 0.f));
-	image.set(2, 1, Color(0.f, 0.f, 1.f));
-
-	std::ostringstream out(std::ios::binary);
-	encodeBmp(image, out);
-	const std::string bytes = out.str();
-
-	// 14 byte file header + 40 byte info header + 4*2 pixels * 3 bytes (rows are multiples of 4
-	// bytes).
-	REQUIRE(bytes.size() == 14 + 40 + 24);
-	CHECK(bytes[0] == 'B');
-	CHECK(bytes[1] == 'M');
-	CHECK(static_cast<unsigned char>(bytes[2]) == bytes.size());
-	CHECK(static_cast<unsigned char>(bytes[3]) == 0);
-	CHECK(static_cast<unsigned char>(bytes[4]) == 0);
-	CHECK(static_cast<unsigned char>(bytes[5]) == 0);
-	CHECK(static_cast<unsigned char>(bytes[10]) == 54);
-	CHECK(static_cast<unsigned char>(bytes[18]) == 4);	// width
-	CHECK(static_cast<unsigned char>(bytes[22]) == 2);	// height
-	CHECK(static_cast<unsigned char>(bytes[28]) == 24); // bits per pixel
-
-	auto px = [&](int row, int x, int channel) {
-		return static_cast<unsigned char>(bytes[54 + row * 12 + x * 3 + channel]);
-	};
-	// Stored row 0 is image row y = 1 (bottom-up), channels are B, G, R.
-	CHECK(px(0, 0, 0) == 0);
-	CHECK(px(0, 0, 1) == 0);
-	CHECK(px(0, 0, 2) == 255); // red
-	CHECK(px(0, 1, 1) == 255); // green
-	CHECK(px(0, 2, 0) == 255); // blue
-	// Stored row 1 is image row y = 0.
-	CHECK(px(1, 0, 0) == 255);
-	CHECK(px(1, 0, 1) == 255);
-	CHECK(px(1, 0, 2) == 255);								  // white
-	CHECK(px(1, 1, 0) == 0);								  // black
-	CHECK(px(1, 2, 1) == doctest::Approx(186).epsilon(0.01)); // 0.5 ^ (1/2.2) * 255
-}
-
 TEST_CASE("scene visibility: an occluder between two points blocks them")
 {
 	auto scene = std::make_unique<Scene>();
@@ -214,58 +169,6 @@ TEST_CASE("a thin occluder just short of the target still blocks")
 	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(0.2f, 0.2f, 0.f)));
 }
 
-TEST_CASE("BMP rows are padded to 4 bytes when width * 3 is not a multiple of 4")
-{
-	// Includes widths whose rows need no padding (4, 8) to catch over-padding, and one past 255
-	// bytes.
-	const unsigned widths[] = {1, 2, 3, 4, 5, 7, 8, 50, 101};
-	for (unsigned width : widths)
-	{
-		const unsigned height = 2;
-		Image image(width, height);
-		for (unsigned y = 0; y < height; y++)
-		{
-			for (unsigned x = 0; x < width; x++)
-			{
-				// A distinct, gamma-safe value per pixel: 0 or 1 per channel.
-				image.set(x, y,
-						  Color((x + y) % 2 ? 1.f : 0.f, x % 2 ? 1.f : 0.f, y % 2 ? 1.f : 0.f));
-			}
-		}
-
-		std::ostringstream out(std::ios::binary);
-		encodeBmp(image, out);
-		const std::string bytes = out.str();
-
-		const unsigned stride = (width * 3 + 3) / 4 * 4;
-		CAPTURE(width);
-		REQUIRE(bytes.size() == 54 + stride * height);
-		const unsigned declaredSize =
-			static_cast<unsigned char>(bytes[2]) | static_cast<unsigned char>(bytes[3]) << 8 |
-			static_cast<unsigned char>(bytes[4]) << 16 |
-			static_cast<unsigned>(static_cast<unsigned char>(bytes[5])) << 24;
-		CHECK(declaredSize == bytes.size());
-
-		auto at = [&](unsigned row, unsigned offset) {
-			return static_cast<unsigned char>(bytes[54 + row * stride + offset]);
-		};
-		for (unsigned row = 0; row < height; row++)
-		{
-			const unsigned y = height - 1 - row; // rows are stored bottom-up
-			for (unsigned x = 0; x < width; x++)
-			{
-				CHECK(at(row, x * 3 + 0) == (y % 2 ? 255 : 0));		  // blue
-				CHECK(at(row, x * 3 + 1) == (x % 2 ? 255 : 0));		  // green
-				CHECK(at(row, x * 3 + 2) == ((x + y) % 2 ? 255 : 0)); // red
-			}
-			for (unsigned pad = width * 3; pad < stride; pad++)
-			{
-				CHECK(at(row, pad) == 0);
-			}
-		}
-	}
-}
-
 TEST_CASE("clamp maps NaN and out-of-range values into [0, 1]")
 {
 	Color c(std::nanf(""), -std::numeric_limits<float>::infinity(),
@@ -276,7 +179,7 @@ TEST_CASE("clamp maps NaN and out-of-range values into [0, 1]")
 	CHECK(c.b == 1.f);
 }
 
-TEST_CASE("BMP bytes are rounded, not truncated, and NaN pixels are written as black")
+TEST_CASE("displayed bytes are rounded, not truncated, and NaN pixels are black")
 {
 	Image image(4, 1);
 	image.set(0, 0, Color(0.999f, 0.999f, 0.999f));
@@ -284,10 +187,9 @@ TEST_CASE("BMP bytes are rounded, not truncated, and NaN pixels are written as b
 	image.set(2, 0, Color(1.f, 1.f, 1.f));
 	image.set(3, 0, Color(0.5f, 0.5f, 0.5f));
 
-	std::ostringstream out(std::ios::binary);
-	encodeBmp(image, out);
-	const std::string bytes = out.str();
-	auto px = [&](int x) { return static_cast<unsigned char>(bytes[54 + x * 3]); };
+	std::vector<unsigned char> rgba;
+	toRgba8(image, rgba);
+	auto px = [&](int x) { return rgba[4 * x]; };
 	CHECK(px(0) == 255); // 0.999^(1/2.2) * 255 = 254.88
 	CHECK(px(1) == 0);
 	CHECK(px(2) == 255);

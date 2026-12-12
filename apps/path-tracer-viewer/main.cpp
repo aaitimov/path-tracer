@@ -66,7 +66,7 @@ constexpr float kMaxExposure = 20.f;
 // Exporting the image: Cmd+S or Ctrl+S, or the menu item (export_menu.h) asks for a save dialog
 // with an event of type `exportEventType`, code kOpenDialog. The dialog may answer from another
 // thread, so its callback only posts an event, code kChosen, with the chosen path (SDL_strdup'ed;
-// none if cancelled) in data1 and the filter in data2, or code kDialogFailed; the main loop saves.
+// none if cancelled) in data1, or code kDialogFailed; the main loop saves.
 // The callback clears dialogOpen itself, so a lost event cannot block later exports, and touches
 // SDL no more once the viewer is shutting down.
 enum ExportEventCode : Sint32
@@ -79,9 +79,9 @@ Uint32 exportEventType = 0;
 std::atomic<bool> dialogOpen{false};
 std::atomic<bool> shuttingDown{false};
 
-const SDL_DialogFileFilter kImageFilters[] = {{"PNG image", "png"}, {"BMP image", "bmp"}};
+const SDL_DialogFileFilter kImageFilters[] = {{"PNG image", "png"}};
 
-void SDLCALL onSaveChosen(void * /*userdata*/, const char *const *files, int filter)
+void SDLCALL onSaveChosen(void * /*userdata*/, const char *const *files, int /*filter*/)
 {
 	if (shuttingDown)
 	{
@@ -100,7 +100,6 @@ void SDLCALL onSaveChosen(void * /*userdata*/, const char *const *files, int fil
 	{
 		event.user.code = kChosen;
 		event.user.data1 = files[0] != nullptr ? SDL_strdup(files[0]) : nullptr; // none: cancelled
-		event.user.data2 = reinterpret_cast<void *>(static_cast<std::intptr_t>(filter));
 	}
 	if (!SDL_PushEvent(&event))
 	{
@@ -110,13 +109,12 @@ void SDLCALL onSaveChosen(void * /*userdata*/, const char *const *files, int fil
 	dialogOpen = false;
 }
 
-// The chosen name, with the extension of the chosen filter (PNG unless BMP was chosen) added if it
-// has neither .png nor .bmp.
-std::filesystem::path withImageExtension(std::filesystem::path path, int filter)
+// The chosen name, with .png added if it does not end in it.
+std::filesystem::path withImageExtension(std::filesystem::path path)
 {
 	if (!isImageFileName(path))
 	{
-		path += filter == 1 ? ".bmp" : ".png";
+		path += ".png";
 	}
 	return path;
 }
@@ -290,9 +288,8 @@ int run(const Options &options)
 				char *chosen = static_cast<char *>(event.user.data1);
 				if (chosen != nullptr)
 				{
-					const std::filesystem::path path = withImageExtension(
-						std::filesystem::u8path(chosen),
-						static_cast<int>(reinterpret_cast<std::intptr_t>(event.user.data2)));
+					const std::filesystem::path path =
+						withImageExtension(std::filesystem::u8path(chosen));
 					SDL_free(chosen);
 					save(path);
 				}
@@ -514,7 +511,7 @@ int main(int argc, char **argv)
 	CLI::App app{"Shows a scene in a window and refines it as you look around.\n"
 				 "Left drag: orbit. Shift + left drag, or middle/right drag: pan. Wheel: zoom.\n"
 				 "R: reset the view. Cmd+S or Ctrl+S (File > Export Image... on macOS): save the "
-				 "image shown, as PNG or BMP. Esc: quit."};
+				 "image shown, as a PNG. Esc: quit."};
 	app.add_option("--scene", options.scene, "Scene file: glTF 2.0 (.gltf, .glb)")
 		->required()
 		->check(CLI::ExistingFile);
@@ -537,12 +534,10 @@ int main(int argc, char **argv)
 	app.add_option("--frames", options.frames,
 				   "Run this many passes and exit instead of waiting for the window to close "
 				   "(for tests; use with --screenshot)");
-	app.add_option("--screenshot", options.screenshot,
-				   "Write the final image to this file, PNG or BMP by its extension")
+	app.add_option("--screenshot", options.screenshot, "Write the final image to this PNG file")
 		->check(CLI::Validator(
 			[](const std::string &text) -> std::string {
-				return isImageFileName(std::filesystem::path(text)) ? ""
-																	: "must end in .png or .bmp";
+				return isImageFileName(std::filesystem::path(text)) ? "" : "must end in .png";
 			},
 			"IMAGE"));
 	addEnvironmentOptions(app, options.environment);

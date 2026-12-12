@@ -51,7 +51,7 @@ void addDisplayOptions(CLI::App &app, DisplayOptions &options)
 std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOptions &options,
 									std::ostream &out, std::ostream &err)
 {
-	CLI::App app{"A small Monte Carlo path tracer. Renders a glTF scene to a BMP image."};
+	CLI::App app{"A small Monte Carlo path tracer. Renders a glTF scene to a PNG image."};
 	app.set_help_flag("-h,--help", "Print this help and exit");
 
 	app.add_option("-s,--samples", options.samples,
@@ -69,13 +69,12 @@ std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOpt
 		->required()
 		->capture_default_str();
 	app.add_option("-o,--output", options.output,
-				   "Output image, PNG or BMP by its extension (default: 'image DD-MM-YYYY "
+				   "Output PNG (default: 'image DD-MM-YYYY "
 				   "HH-MM.png' in the current directory)")
 		// Checked before rendering, so a long render is not lost to a name that cannot be saved.
 		->check(CLI::Validator(
 			[](const std::string &text) -> std::string {
-				return isImageFileName(std::filesystem::path(text)) ? ""
-																	: "must end in .png or .bmp";
+				return isImageFileName(std::filesystem::path(text)) ? "" : "must end in .png";
 			},
 			"IMAGE"));
 	app.add_flag(
