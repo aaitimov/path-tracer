@@ -40,9 +40,11 @@ struct Aabb
  *
  * A bounding volume hierarchy over a list of primitives, each given only by its bounding box.
  *
- * It is a binary tree built top-down with the surface area heuristic (SAH): at each node the
+ * It is built top-down as a binary tree with the surface area heuristic (SAH): at each node the
  * primitives are split where the expected cost of tracing a ray through the two halves is lowest.
- * A ray that misses a node's box skips everything below it.
+ * Then inner nodes whose box is nearly their parent's are removed, which leaves nodes with 2 to
+ * about 8 children (see kCollapseRatio in bvh.cpp). A ray that misses a node's box skips
+ * everything below it.
  *
  * The tree knows nothing about what the primitives are; the traversal, with the real intersection
  * tests, is in shaders/scene.slang. */
@@ -50,11 +52,11 @@ class Bvh
 {
 public:
 	/* 32 bytes, the layout of BvhNode in shaders/scene.slang (checked in src/shaders.cpp). The
-	 * nodes are in depth-first order: an inner node is followed by its left child's subtree, then
-	 * its right child's, and its `offset` is the index just past its whole subtree (the traversal
-	 * needs no stack; see shaders/scene.slang). A leaf has `count` > 0 primitives, starting at
-	 * `offset` in order(). The scene stores its triangles in that order, so a leaf's are at
-	 * `offset` in the scene's array (Scene::updateBvh). */
+	 * nodes are in depth-first order: an inner node is followed by its first child's subtree, then
+	 * the next child's, and so on, and its `offset` is the index just past its whole subtree (the
+	 * traversal needs no stack; see shaders/scene.slang). A leaf has `count` > 0 primitives,
+	 * starting at `offset` in order(). The scene stores its triangles in that order, so a leaf's
+	 * are at `offset` in the scene's array (Scene::updateBvh). */
 	struct Node
 	{
 		Point3f boxMin;
@@ -70,6 +72,7 @@ private:
 
 	struct BuildItem;
 	void build(std::vector<BuildItem> &items, std::size_t begin, std::size_t end, int depth);
+	void collapse();
 
 public:
 	Bvh() = default;

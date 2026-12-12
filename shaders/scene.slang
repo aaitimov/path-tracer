@@ -56,8 +56,8 @@ __extern_cpp public struct TriangleShadingData
 	public float2 uvC;
 }
 
-// The nodes are in depth-first order: an inner node is followed by its left child's subtree, then
-// its right child's. Its `offset` is the index just past its whole subtree, where the traversal
+// The nodes are in depth-first order: an inner node is followed by its first child's subtree, then
+// the next child's, and so on (a node has 2 to about 8 children; src/bvh.h). Its `offset` is the index just past its whole subtree, where the traversal
 // goes on if the ray misses it. A leaf has count > 0 triangles, at `offset` in SceneView::triangles
 // (the scene stores them in the tree's order, so no index array is read on the way). The node
 // after a leaf is the next to visit either way.
@@ -191,7 +191,7 @@ bool emits(SceneView scene, uint material)
  *
  * Without a stack: the nodes are in depth-first order, so the next node to visit after one is
  * entered, or after a leaf, is simply the next one, and after one is missed it is the node just
- * past its subtree, which the node records. The children are always visited left first, so the
+ * past its subtree, which the node records. The children are always visited in the same order, so the
  * nearer one is not always first, which costs some extra boxes; but a stack of nodes still to
  * visit does not fit in a GPU's registers, and spilling it to memory made the GPU about a third
  * slower (on an M1). On the CPU the two are about as fast. See docs/techniques.md. */
@@ -260,7 +260,7 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 				tMax = t;
 			}
 		}
-		// Into an inner node's left child, or on from a leaf.
+		// Into an inner node's first child, or on from a leaf.
 		current += 1u;
 	}
 	return best;

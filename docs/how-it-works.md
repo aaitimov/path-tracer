@@ -163,7 +163,7 @@ subtree), and each inner node records the index just past its subtree. Then:
   one in the array;
 - if it misses an inner node's box, jump to the index past its subtree, skipping all of it.
 
-Nothing needs remembering. The price is a fixed order (left child first, rather than the child
+Nothing needs remembering. The price is a fixed order (first child first, rather than the child
 nearer the ray first), which visits a few more boxes. On the GPU it is a third faster; on the CPU
 the same speed.
 
