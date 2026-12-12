@@ -142,6 +142,17 @@ below, with code. "PBRT" in the lists means this book.
   Disney" (SIGGRAPH course 2012); PBRT, the Fresnel section and the layered BSDF section;
   Weidlich and Wilkie, "Arbitrarily Layered Micro-Facet Surfaces" (GRAPHITE 2007) for the
   physically based version.
+- **Diffuse transmission (a translucent sheet).** glTF's `KHR_materials_diffuse_transmission`: the
+  dielectric's diffuse lobe is split into a reflected share and a transmitted one, a Lambertian
+  lobe on the other side of the surface in its own colour, also scaled by what the coat lets
+  through. The surface is thin (the light leaves where it entered). The sampler picks the
+  transmission with its share. A reflection sample that strays below the surface still carries
+  nothing, since the pdf there is the transmission's alone. Light sampling looks at both sides: a
+  light on the far side is tested with a shadow ray that starts on that side. A lampshade made of
+  it glows, but it does not make the room much less noisy: shadow rays cannot pass through it
+  (the light is scattered, not let straight through), so most of the room is still lit by light
+  that has to be found by a bounce landing on the small, bright shade. `shaders/bsdf.slang`,
+  `shaders/path.slang`. Read: the Khronos extension's specification.
 - **glTF's metallic-roughness material (`standard`).** What glTF files, and most real-time and
   film tools in some form, describe surfaces with: a base colour, a metalness and a roughness,
   each of which a texture can vary across the surface. glTF defines it as a mix, by metalness, of

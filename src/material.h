@@ -39,6 +39,8 @@ private:
 	float m_normalScale = 1.f;
 	TextureId m_emissiveMap = kNoTexture;
 	float m_specular = 1.f;
+	Color m_transmissionColor = Color(1.f, 1.f, 1.f);
+	float m_transmission = 0.f;
 
 	Material(Type type, const Color &color, float roughness, float ior);
 
@@ -106,6 +108,19 @@ public:
 
 	/* 1 unless set with withSpecular. */
 	float specular() const;
+
+	/* The same standard material letting the share `transmission` in [0, 1] of its dielectric's
+	 * diffuse light through to the other side, of colour `color`, instead of reflecting it, as
+	 * glTF's KHR_materials_diffuse_transmission: a thin, translucent surface such as a lampshade,
+	 * paper or a leaf, which glows on the side away from a light. The metal lets nothing through.
+	 * Throws std::invalid_argument outside [0, 1] or for another type. */
+	Material withDiffuseTransmission(float transmission, const Color &color) const;
+
+	/* 0 unless set with withDiffuseTransmission. */
+	float diffuseTransmission() const;
+
+	/* White unless set with withDiffuseTransmission. */
+	const Color &diffuseTransmissionColor() const;
 
 	/* The same material with a normal map, as glTF's normalTexture: a tangent-space normal per
 	 * point that tilts the shading normal of a mesh with texture coordinates (normalMapped in

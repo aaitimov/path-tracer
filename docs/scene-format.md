@@ -22,6 +22,9 @@ What a glTF material becomes (the table under *Materials* below):
   - a dielectric: a diffuse base of the base colour under a clear coat (4% reflection head-on, more at grazing angles), the
     coat blurred by the same roughness. `KHR_materials_specular`'s factor scales the coat: at 0 there is none, and the
     surface is matt, scattering light equally in all directions (Lambertian), as the Cornell walls are.
+    `KHR_materials_diffuse_transmission` lets a share of the dielectric's diffuse light through to the other side
+    instead of reflecting it, scattered equally in all directions there, in its own colour: a thin translucent surface such
+    as a lampshade, paper or a leaf, which glows on the side away from a light (its textures are not read).
 
   Roughness is in [0, 1], glTF's own scale: small is sharp, 1 very blurred. There are no perfect mirrors: at roughness 0
   the reflection is as sharp as the model allows (a microfacet width of 0.001), within about a hundredth of a radian of the

@@ -112,6 +112,32 @@ float Material::specular() const
 	return m_specular;
 }
 
+Material Material::withDiffuseTransmission(float transmission, const Color &color) const
+{
+	if (m_type != Type::Standard)
+	{
+		throw std::invalid_argument("Only a standard material has a diffuse transmission");
+	}
+	if (!(transmission >= 0.f && transmission <= 1.f))
+	{
+		throw std::invalid_argument("Diffuse transmission must be in [0, 1]");
+	}
+	Material material = *this;
+	material.m_transmission = transmission;
+	material.m_transmissionColor = color;
+	return material;
+}
+
+float Material::diffuseTransmission() const
+{
+	return m_transmission;
+}
+
+const Color &Material::diffuseTransmissionColor() const
+{
+	return m_transmissionColor;
+}
+
 Material Material::withNormalMap(TextureId texture, float scale) const
 {
 	if (!std::isfinite(scale))

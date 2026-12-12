@@ -160,18 +160,25 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	// ray came from, except at rough glass hit from inside, where the shadow ray starts just
 	// outside the surface and the light is sampled for the refraction out of the glass (the light
 	// that makes a frosted object glow). A light inside glass is found by bounces only.
+	// A standard material that lets light through (a lampshade) is lit from both sides: a light on
+	// the far side is seen by a shadow ray that starts on that side.
 	const bool sampleThrough = roughGlass && !hit.frontFace;
 	const float side = sampleThrough ? -1.0f : 1.0f;
+	const bool translucent =
+		material.type == kStandard && material.transmission > 0.0f && material.metallic < 1.0f;
+	const float3 shift = translucent ? -2.0f * kSurfaceOffset * hit.normal : float3(0.0f);
 	if (!glass && numberOfLights(lights) > 0u && (!mirrorLike || lights.pointLightCount > 0u))
 	{
 		setDimension(rng, bounceDimension(path.depth, 0u));
 		const float3 from = sampleThrough ? point - 2.0f * kSurfaceOffset * hit.normal : point;
-		const LightSampleData light = sampleLight(scene, lights, from, rng);
+		const LightSampleData light = sampleLight(scene, lights, from, shift, rng);
 		const float3 wi = light.direction;
 		// One-sided: a light behind the surface (on the wrong side) must not light it, by either
 		// normal (a smooth normal can lean towards a light that the surface itself faces away from).
-		const float cosSurface = side * dot(wi, normal);
-		if (light.pdf > 0.0f && cosSurface > 0.0f && side * dot(wi, hit.normal) > 0.0f &&
+		// Both sides for a translucent surface, as long as the two normals agree on the side.
+		const float lightSide = translucent && dot(wi, hit.normal) < 0.0f ? -1.0f : side;
+		const float cosSurface = lightSide * dot(wi, normal);
+		if (light.pdf > 0.0f && cosSurface > 0.0f && lightSide * dot(wi, hit.normal) > 0.0f &&
 			!isBlack(light.emission) && (light.isDelta || !mirrorLike))
 		{
 			const float3 f = evalBsdf(material, wi, wo, normal, hit.frontFace) * cosSurface;

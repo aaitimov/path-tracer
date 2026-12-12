@@ -163,7 +163,9 @@ struct ShaderLayout
 	static_assert(offsetof(TriangleShading, m_normalC) == 32 &&
 				  offsetof(TriangleShading, m_uvB) == 48 && offsetof(TriangleShading, m_uvC) == 56);
 
-	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 64);
+	static_assert(sizeof(Material) == sizeof(MaterialData) && sizeof(Material) == 80);
+	static_assert(offsetof(Material, m_transmissionColor) == 64 &&
+				  offsetof(Material, m_transmission) == 76);
 	static_assert(offsetof(Material, m_emissiveMap) == 56 && offsetof(Material, m_specular) == 60);
 	static_assert(offsetof(Material, m_metallic) == 40 &&
 				  offsetof(Material, m_metallicRoughness) == 44 &&

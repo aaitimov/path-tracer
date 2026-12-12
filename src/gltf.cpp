@@ -498,6 +498,16 @@ private:
 				// surface). Its colour and textures are not read.
 				material = material.withSpecular(std::clamp(m.specular.specular_factor, 0.f, 1.f));
 			}
+			if (m.has_diffuse_transmission != 0)
+			{
+				// KHR_materials_diffuse_transmission: the share of the diffuse light let through,
+				// and its colour. Its textures are not read.
+				const cgltf_diffuse_transmission &dt = m.diffuse_transmission;
+				const float *c = dt.diffuse_transmission_color_factor;
+				material = material.withDiffuseTransmission(
+					std::clamp(dt.diffuse_transmission_factor, 0.f, 1.f),
+					Color(std::max(c[0], 0.f), std::max(c[1], 0.f), std::max(c[2], 0.f)));
+			}
 			if (valuesImage != nullptr)
 			{
 				material = material.withMetallicRoughness(textureOf(*valuesImage));
