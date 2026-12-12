@@ -95,7 +95,7 @@ int main(int argc, char *argv[])
 			strftime(buffer, sizeof(buffer), "image %d-%m-%Y %H-%M.png", localTime);
 			filename = buffer;
 		}
-		saveImage(image, filename, options.display);
+		saveImage(image, std::filesystem::path(filename), options.display);
 	}
 	catch (const std::exception &e)
 	{

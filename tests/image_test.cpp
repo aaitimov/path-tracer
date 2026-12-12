@@ -244,18 +244,18 @@ TEST_CASE("saveImage: PNG or BMP by the extension, in any case; another extensio
 		return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 	};
 
-	saveImage(image, (dir / "out.PNG").string());
+	saveImage(image, dir / "out.PNG");
 	std::ostringstream png;
 	encodePng(image, png);
 	CHECK(read(dir / "out.PNG") == png.str());
 
-	saveImage(image, (dir / "out.bmp").string());
+	saveImage(image, dir / "out.bmp");
 	std::ostringstream bmp;
 	encodeBmp(image, bmp);
 	CHECK(read(dir / "out.bmp") == bmp.str());
 
-	CHECK_THROWS_AS(saveImage(image, (dir / "out.jpg").string()), std::invalid_argument);
+	CHECK_THROWS_AS(saveImage(image, dir / "out.jpg"), std::invalid_argument);
 	CHECK_FALSE(std::filesystem::exists(dir / "out.jpg"));
-	CHECK_THROWS_AS(saveImage(image, (dir / "missing" / "out.png").string()), std::runtime_error);
+	CHECK_THROWS_AS(saveImage(image, dir / "missing" / "out.png"), std::runtime_error);
 	std::filesystem::remove_all(dir);
 }

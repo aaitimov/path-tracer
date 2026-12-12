@@ -248,30 +248,30 @@ void encodePng(const Image &image, std::ostream &out, const DisplayOptions &disp
 
 namespace
 {
-std::string lowerCaseExtension(const std::string &path)
+std::string lowerCaseExtension(const std::filesystem::path &path)
 {
-	std::string extension = std::filesystem::u8path(path).extension().u8string();
+	std::string extension = path.extension().u8string();
 	std::transform(extension.begin(), extension.end(), extension.begin(),
 				   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 	return extension;
 }
 } // namespace
 
-bool isImageFileName(const std::string &path)
+bool isImageFileName(const std::filesystem::path &path)
 {
 	const std::string extension = lowerCaseExtension(path);
 	return extension == ".png" || extension == ".bmp";
 }
 
-void saveImage(const Image &image, const std::string &path, const DisplayOptions &display)
+void saveImage(const Image &image, const std::filesystem::path &path, const DisplayOptions &display)
 {
-	const std::filesystem::path file = std::filesystem::u8path(path);
 	const std::string extension = lowerCaseExtension(path);
 	if (!isImageFileName(path))
 	{
-		throw std::invalid_argument("Cannot save " + path + ": the name must end in .png or .bmp");
+		throw std::invalid_argument("Cannot save " + path.u8string() +
+									": the name must end in .png or .bmp");
 	}
-	std::ofstream out(file, std::ios::binary);
+	std::ofstream out(path, std::ios::binary);
 	if (extension == ".png")
 	{
 		encodePng(image, out, display);
@@ -283,6 +283,6 @@ void saveImage(const Image &image, const std::string &path, const DisplayOptions
 	out.flush();
 	if (!out)
 	{
-		throw std::runtime_error("Could not write " + path);
+		throw std::runtime_error("Could not write " + path.u8string());
 	}
 }

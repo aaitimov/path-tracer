@@ -7,6 +7,7 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -62,45 +63,76 @@ std::string timestampedName()
 constexpr float kExposureStep = 0.5f;
 constexpr float kMaxExposure = 20.f;
 
-// Exporting the image: the S key or the menu item (src: export_menu.h) asks for a save dialog with
-// an event of type `exportEventType`, code kOpenDialog; the dialog's answer comes back as another
-// event, code kChosen, with the chosen path (or none) in data1 (SDL_strdup'ed) and the filter in
-// data2. The dialog may answer from another thread, so it only posts the event; the main loop
-// saves.
+// Exporting the image: the S key or the menu item (export_menu.h) asks for a save dialog with an
+// event of type `exportEventType`, code kOpenDialog. The dialog may answer from another thread, so
+// its callback only posts an event, code kChosen, with the chosen path (SDL_strdup'ed; none if
+// cancelled) in data1 and the filter in data2, or code kDialogFailed; the main loop saves. The
+// callback clears dialogOpen itself, so a lost event cannot block later exports, and touches SDL
+// no more once the viewer is shutting down.
 enum ExportEventCode : Sint32
 {
 	kOpenDialog = 0,
-	kChosen = 1
+	kChosen = 1,
+	kDialogFailed = 2
 };
 Uint32 exportEventType = 0;
+std::atomic<bool> dialogOpen{false};
+std::atomic<bool> shuttingDown{false};
 
 const SDL_DialogFileFilter kImageFilters[] = {{"PNG image", "png"}, {"BMP image", "bmp"}};
 
 void SDLCALL onSaveChosen(void * /*userdata*/, const char *const *files, int filter)
 {
-	if (files == nullptr)
+	if (shuttingDown)
 	{
-		std::cerr << "Could not open the save dialog: " << SDL_GetError() << "\n";
+		dialogOpen = false;
+		return;
 	}
 	SDL_Event event;
 	SDL_zero(event);
 	event.type = exportEventType;
-	event.user.code = kChosen;
-	// No file: the dialog failed or was cancelled.
-	event.user.data1 = files != nullptr && files[0] != nullptr ? SDL_strdup(files[0]) : nullptr;
-	event.user.data2 = reinterpret_cast<void *>(static_cast<std::intptr_t>(filter));
-	SDL_PushEvent(&event);
+	if (files == nullptr)
+	{
+		std::cerr << "Could not open the save dialog: " << SDL_GetError() << "\n";
+		event.user.code = kDialogFailed;
+	}
+	else
+	{
+		event.user.code = kChosen;
+		event.user.data1 = files[0] != nullptr ? SDL_strdup(files[0]) : nullptr; // none: cancelled
+		event.user.data2 = reinterpret_cast<void *>(static_cast<std::intptr_t>(filter));
+	}
+	if (!SDL_PushEvent(&event))
+	{
+		std::cerr << "Could not export the image: " << SDL_GetError() << "\n";
+		SDL_free(event.user.data1);
+	}
+	dialogOpen = false;
 }
 
 // The chosen name, with the extension of the chosen filter (PNG unless BMP was chosen) added if it
 // has neither .png nor .bmp.
-std::string withImageExtension(std::string path, int filter)
+std::filesystem::path withImageExtension(std::filesystem::path path, int filter)
 {
 	if (!isImageFileName(path))
 	{
 		path += filter == 1 ? ".bmp" : ".png";
 	}
 	return path;
+}
+
+// Frees the paths of export events still queued (at exit).
+void dropExportEvents()
+{
+	SDL_Event event;
+	while (exportEventType != 0 &&
+		   SDL_PeepEvents(&event, 1, SDL_GETEVENT, exportEventType, exportEventType) > 0)
+	{
+		if (event.user.code == kChosen)
+		{
+			SDL_free(event.user.data1);
+		}
+	}
 }
 
 // The streaming texture the image is uploaded to, recreated when the render size changes.
@@ -192,7 +224,6 @@ int run(const Options &options)
 	{
 		installExportMenu(exportEventType, kOpenDialog);
 	}
-	bool dialogOpen = false; // one save dialog at a time
 
 	// Denoising: the denoised image is remade when the image has new samples, with OIDN's fast
 	// setting, and once more with its best (sharper, about 3 times slower) when refining stops.
@@ -234,9 +265,21 @@ int run(const Options &options)
 	auto handle = [&](const SDL_Event &event) {
 		if (exportEventType != 0 && event.type == exportEventType)
 		{
-			if (event.user.code == kOpenDialog && !dialogOpen)
+			// Saves the image shown to `path`, saying so.
+			auto save = [&](const std::filesystem::path &path) {
+				try
+				{
+					saveImage(shown(), path, display);
+					std::cout << "saved " << path.u8string() << " (" << renderer.samples()
+							  << " spp)\n";
+				}
+				catch (const std::exception &failure)
+				{
+					std::cerr << failure.what() << "\n";
+				}
+			};
+			if (event.user.code == kOpenDialog && !dialogOpen.exchange(true))
 			{
-				dialogOpen = true;
 				const std::string start =
 					(std::filesystem::current_path() / timestampedName()).u8string();
 				SDL_ShowSaveFileDialog(onSaveChosen, nullptr, window, kImageFilters,
@@ -445,7 +488,7 @@ int run(const Options &options)
 	{
 		try
 		{
-			saveImage(shown(), options.screenshot, display);
+			saveImage(shown(), std::filesystem::path(options.screenshot), display);
 			std::cout << "wrote " << options.screenshot << " (" << renderer.samples() << " spp, "
 					  << renderer.image().width() << "x" << renderer.image().height() << ")\n";
 		}
@@ -456,6 +499,9 @@ int run(const Options &options)
 		}
 	}
 
+	// A save dialog still open may answer after this: its callback then does nothing.
+	shuttingDown = true;
+	dropExportEvents();
 	SDL_DestroyRenderer(sdlRenderer);
 	SDL_DestroyWindow(window);
 	SDL_Quit();
@@ -496,7 +542,8 @@ int main(int argc, char **argv)
 				   "Write the final image to this file, PNG or BMP by its extension")
 		->check(CLI::Validator(
 			[](const std::string &text) -> std::string {
-				return isImageFileName(text) ? "" : "must end in .png or .bmp";
+				return isImageFileName(std::filesystem::path(text)) ? ""
+																	: "must end in .png or .bmp";
 			},
 			"IMAGE"));
 	addEnvironmentOptions(app, options.environment);

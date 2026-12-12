@@ -2,8 +2,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <filesystem>
 #include <iosfwd>
-#include <string>
 #include <vector>
 #include "color.h"
 
@@ -60,12 +60,14 @@ void encodeBmp(const Image &image, std::ostream &out, const DisplayOptions &disp
 void encodePng(const Image &image, std::ostream &out, const DisplayOptions &display = {});
 
 /* Whether saveImage can write `path`: it ends in .png or .bmp, in any case. */
-bool isImageFileName(const std::string &path);
+bool isImageFileName(const std::filesystem::path &path);
 
-/* Saves the image to `path` (UTF-8) as encodePng or encodeBmp, by the path's extension (.png or
- * .bmp, in any case). Throws std::invalid_argument for another extension and std::runtime_error
- * if the file cannot be written. */
-void saveImage(const Image &image, const std::string &path, const DisplayOptions &display = {});
+/* Saves the image to `path` as encodePng or encodeBmp, by the path's extension (.png or .bmp, in
+ * any case). Throws std::invalid_argument for another extension and std::runtime_error if the file
+ * cannot be written. A path from the command line is std::filesystem::path(argument) (the system's
+ * narrow encoding); one that is UTF-8 text, std::filesystem::u8path. */
+void saveImage(const Image &image, const std::filesystem::path &path,
+			   const DisplayOptions &display = {});
 
 /* The image as 8-bit RGBA, row by row from the top left, the way a window or texture wants it: each
  * channel as encodeBmp writes it; alpha is 255. `out` is resized to 4 * width * height bytes. */

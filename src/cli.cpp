@@ -74,7 +74,8 @@ std::optional<int> parseCommandLine(int argc, const char *const *argv, RenderOpt
 		// Checked before rendering, so a long render is not lost to a name that cannot be saved.
 		->check(CLI::Validator(
 			[](const std::string &text) -> std::string {
-				return isImageFileName(text) ? "" : "must end in .png or .bmp";
+				return isImageFileName(std::filesystem::path(text)) ? ""
+																	: "must end in .png or .bmp";
 			},
 			"IMAGE"));
 	app.add_flag(
