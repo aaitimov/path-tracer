@@ -327,10 +327,10 @@ void checkStrategiesAgree(const Material &material, const Vec3f &wo, double tole
 		const float cosLight = dot(lightRay.direction, normal);
 		if (lightPdf > 0.f && cosLight > 0.f && !emission.isBlack())
 		{
-			const float f = evalBsdf(material, lightRay.direction, wo, normal).r;
+			const float f = evalBsdf(material, lightRay.direction, wo, normal, true).r;
 			const float value = emission.r * f * cosLight / lightPdf;
 			const float weight =
-				powerHeuristic(lightPdf, pdfBsdf(material, lightRay.direction, wo, normal));
+				powerHeuristic(lightPdf, pdfBsdf(material, lightRay.direction, wo, normal, true));
 			viaLight += value;
 			viaMis += value * weight;
 		}
@@ -338,7 +338,7 @@ void checkStrategiesAgree(const Material &material, const Vec3f &wo, double tole
 		// Strategy 2: sample the BSDF and see whether the ray hits the light.
 		const float u1 = rng::nextFloat();
 		const float u2 = rng::nextFloat();
-		const BsdfSample s = sampleBsdf(material, wo, normal, u1, u2, true);
+		const BsdfSample s = sampleBsdf(material, wo, normal, u1, u2, 0.f, true);
 		const auto hit = scene.intersect(Ray::withUnitDirection(point, s.direction));
 		if (hit.has_value() && !hit->emission.isBlack())
 		{

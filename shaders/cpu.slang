@@ -20,21 +20,28 @@ export __extern_cpp float3 slangToWorld(float3 s, float3 normal)
 }
 
 export __extern_cpp float3 slangEvalBsdf(MaterialData material, float3 wi, float3 wo,
-										 float3 normal)
+										 float3 normal, bool frontFace)
 {
-	return evalBsdf(material, wi, wo, normal);
+	return evalBsdf(material, wi, wo, normal, frontFace);
 }
 
-export __extern_cpp float slangPdfBsdf(MaterialData material, float3 wi, float3 wo, float3 normal)
+export __extern_cpp float slangPdfBsdf(MaterialData material, float3 wi, float3 wo, float3 normal,
+									   bool frontFace)
 {
-	return pdfBsdf(material, wi, wo, normal);
+	return pdfBsdf(material, wi, wo, normal, frontFace);
 }
 
 export __extern_cpp void slangSampleBsdf(MaterialData material, float3 wo, float3 normal,
-										 bool frontFace, float u1, float u2, out float3 direction,
-										 out float3 f, out float pdf, out bool isDelta)
+										 bool frontFace, float u1, float u2, float u3,
+										 out float3 direction, out float3 f, out float pdf,
+										 out bool isDelta)
 {
-	sampleBsdf(material, wo, normal, frontFace, u1, u2, direction, f, pdf, isDelta);
+	sampleBsdf(material, wo, normal, frontFace, u1, u2, u3, direction, f, pdf, isDelta);
+}
+
+export __extern_cpp bool slangIsRoughGlass(MaterialData material)
+{
+	return isRoughGlass(material);
 }
 
 // Random numbers (shaders/random.slang).

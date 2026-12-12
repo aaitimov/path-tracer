@@ -68,31 +68,35 @@ template <class Shader, class Cpp> ShaderCopy<Shader> asShader(const Cpp &item)
 
 bool isDelta(const Material &material)
 {
-	return material.type() == Material::Type::Glass || material.type() == Material::Type::ThinGlass;
+	return material.type() == Material::Type::ThinGlass ||
+		   (material.type() == Material::Type::Glass &&
+			!slangIsRoughGlass(asShader<MaterialData>(material)));
 }
 
 BsdfSample sampleBsdf(const Material &material, const Vec3f &wo, const Normal3f &normal, float u1,
-					  float u2, bool frontFace)
+					  float u2, float u3, bool frontFace)
 {
 	Float3 direction;
 	Float3 f;
 	float pdf = 0.f;
 	bool delta = false;
 	slangSampleBsdf(asShader<MaterialData>(material), toSlang(wo), toSlang(normal), frontFace, u1,
-					u2, &direction, &f, &pdf, &delta);
+					u2, u3, &direction, &f, &pdf, &delta);
 	return {toVector(direction), toColor(f), pdf, delta};
 }
 
-Color evalBsdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal)
+Color evalBsdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal,
+			   bool frontFace)
 {
-	return toColor(
-		slangEvalBsdf(asShader<MaterialData>(material), toSlang(wi), toSlang(wo), toSlang(normal)));
+	return toColor(slangEvalBsdf(asShader<MaterialData>(material), toSlang(wi), toSlang(wo),
+								 toSlang(normal), frontFace));
 }
 
-float pdfBsdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal)
+float pdfBsdf(const Material &material, const Vec3f &wi, const Vec3f &wo, const Normal3f &normal,
+			  bool frontFace)
 {
-	return slangPdfBsdf(asShader<MaterialData>(material), toSlang(wi), toSlang(wo),
-						toSlang(normal));
+	return slangPdfBsdf(asShader<MaterialData>(material), toSlang(wi), toSlang(wo), toSlang(normal),
+						frontFace);
 }
 
 // Declared in sample.h; here because the generated code can be included in one file only.

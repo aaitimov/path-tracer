@@ -163,10 +163,10 @@ float pdfGgx(float alpha, float3 wi, float3 wo, float3 normal)
 }
 
 // Sampling the distribution of visible normals (Heitz, "Sampling the GGX Distribution of Visible
-// Normals", JCGT 2018). Compared with sampling all normals by D * cos it never wastes samples on
+// Normals", JCGT 2018): sampleGgxNormal picks the microfacet normal. Compared with sampling all normals by D * cos it never wastes samples on
 // facets the viewer cannot see, and the weight f * cos / pdf comes out as F * G1(wi), which is at
 // most 1 (no fireflies at grazing angles).
-float3 sampleGgxDirection(float alpha, float3 wo, float3 normal, float u1, float u2)
+float3 sampleGgxNormal(float alpha, float3 wo, float3 normal, float u1, float u2)
 {
     // A frame (t, b, normal) around the normal (Duff et al. 2017).
     const float sign0 = normal.z >= 0.0f ? 1.0f : -1.0f;
@@ -192,7 +192,13 @@ float3 sampleGgxDirection(float alpha, float3 wo, float3 normal, float u1, float
     // Back to the real surface: unstretch, in the frame, and out to world coordinates.
     const float3 local =
         normalize(float3(alpha * stretched.x, alpha * stretched.y, max(0.0f, stretched.z)));
-    const float3 h = normalize(local.x * t + local.y * b + local.z * normal);
+    return normalize(local.x * t + local.y * b + local.z * normal);
+}
+
+// A reflection direction: wo reflected about a visible microfacet normal from sampleGgxNormal.
+float3 sampleGgxDirection(float alpha, float3 wo, float3 normal, float u1, float u2)
+{
+    const float3 h = sampleGgxNormal(alpha, wo, normal, u1, u2);
     return normalize(2.0f * dot(wo, h) * h - wo);
 }
 
@@ -262,6 +268,104 @@ float3 sampleDielectricDirection(float roughness, float specular, float3 wo, flo
     return sampleDiffuseDirection(normal, (u1 - choice) / (1.0f - choice), u2);
 }
 
+// ---- Rough glass: a GGX microsurface that reflects or refracts at each microfacet (Walter et al.,
+// "Microfacet Models for Refraction through Rough Surfaces", 2007; PBRT's DielectricBxDF). Glass
+// whose roughness is at ggxAlpha's floor or below is smooth glass, sampled as delta lobes instead.
+// As for smooth glass, radiance is not scaled by the squared ratio of the indices when it crosses
+// the surface: entering and leaving cancel, and no light sits inside glass here.
+
+public bool isRoughGlass(MaterialData material)
+{
+    return material.type == kGlass && material.roughness * material.roughness > kMinGgxAlpha;
+}
+
+// The indices of refraction on the side of wo (n1) and on the other side (n2).
+float2 glassIndices(MaterialData material, bool frontFace)
+{
+    return frontFace ? float2(1.0f, material.ior) : float2(material.ior, 1.0f);
+}
+
+// The density with which sampleGgxNormal picks the microfacet normal h, seen from wo.
+float pdfVisibleNormal(float alpha, float3 h, float3 wo, float3 normal)
+{
+    const float cosO = dot(wo, normal);
+    return smithG1(cosO, alpha) * max(0.0f, dot(wo, h)) * ggxD(dot(normal, h), alpha) / cosO;
+}
+
+// The microfacet normal that takes wo to wi (reflecting, or refracting into the index ratio
+// `eta` = n2 / n1), on the normal's side; zero if there is none.
+float3 roughGlassNormal(float3 wi, float3 wo, float3 normal, float eta)
+{
+    float3 h = wi * eta + wo;
+    if (!(dot(h, h) > 0.0f))
+        return float3(0.0f);
+    h = normalize(h);
+    return dot(h, normal) < 0.0f ? -h : h;
+}
+
+// evalBsdf and pdfBsdf for rough glass together: f, and the density with which sampleRoughGlass
+// picks wi.
+void evalRoughGlass(MaterialData material, float3 wi, float3 wo, float3 normal, bool frontFace,
+                    out float3 f, out float pdf)
+{
+    f = float3(0.0f);
+    pdf = 0.0f;
+    const float cosO = dot(wo, normal);
+    const float cosI = dot(wi, normal);
+    if (!(cosO > 0.0f) || cosI == 0.0f)
+        return;
+    const float2 n = glassIndices(material, frontFace);
+    const bool reflects = cosI > 0.0f;
+    const float eta = reflects ? 1.0f : n.y / n.x;
+    const float3 h = roughGlassNormal(wi, wo, normal, eta);
+    // Microfacets seen from behind by either direction take part in neither.
+    if (!(dot(h, wo) > 0.0f) || !(dot(h, wi) * cosI > 0.0f))
+        return;
+    const float alpha = ggxAlpha(material.roughness);
+    const float reflectance = fresnelDielectric(dot(wo, h), n.x, n.y);
+    const float d = ggxD(dot(normal, h), alpha);
+    const float g = smithG1(cosO, alpha) * smithG1(abs(cosI), alpha);
+    const float visible = pdfVisibleNormal(alpha, h, wo, normal);
+    if (reflects)
+    {
+        f = material.color * (reflectance * d * g / (4.0f * cosI * cosO));
+        pdf = reflectance * visible / (4.0f * dot(wo, h));
+        return;
+    }
+    // Refraction: the change of variables from h to wi (Walter et al., equation 17).
+    const float denominator = dot(wi, h) + dot(wo, h) / eta;
+    const float transmittance = 1.0f - reflectance;
+    f = material.color * (transmittance * d * g *
+                          abs(dot(wi, h) * dot(wo, h) / (cosI * cosO * denominator * denominator)));
+    pdf = transmittance * visible * abs(dot(wi, h)) / (denominator * denominator);
+}
+
+// Picks a visible microfacet normal with u1 and u2, then reflects about it with the probability of
+// its Fresnel reflectance, chosen by u3, and otherwise refracts through it.
+void sampleRoughGlass(MaterialData material, float3 wo, float3 normal, bool frontFace, float u1,
+                      float u2, float u3, out float3 direction, out float3 f, out float pdf)
+{
+    const float2 n = glassIndices(material, frontFace);
+    const float3 h = sampleGgxNormal(ggxAlpha(material.roughness), wo, normal, u1, u2);
+    const float reflectance = fresnelDielectric(dot(wo, h), n.x, n.y);
+    const float3 refracted = refract(-wo, h, n.x / n.y);
+    const bool reflects = u3 < reflectance || dot(refracted, refracted) < 0.5f;
+    direction = reflects ? normalize(reflect(-wo, h)) : normalize(refracted);
+    // A reflection off a steep microfacet can point below the surface, and a refraction above it.
+    // Neither carries light (evalRoughGlass would take them for the other lobe, which they are not
+    // samples of).
+    const bool above = dot(direction, normal) > 0.0f;
+    if (above == reflects)
+        evalRoughGlass(material, direction, wo, normal, frontFace, f, pdf);
+    else
+        pdf = 0.0f;
+    if (!(pdf > 0.0f))
+    {
+        f = float3(0.0f);
+        pdf = 1.0f;
+    }
+}
+
 // ---- The interface, by material type
 
 // A metal so smooth that it reflects like a mirror: metallic 1, and a roughness whose lobe is the
@@ -276,10 +380,19 @@ public bool isMirrorLike(MaterialData material)
 
 // The standard material: a blend of the metal and the coated dielectric by `metallic`, as glTF's
 // model defines it. A lobe with no weight is not evaluated (a matt wall pays for no coat or metal).
-public float3 evalBsdf(MaterialData material, float3 wi, float3 wo, float3 normal)
+// `frontFace` (the ray arrived from the side the surface faces) tells rough glass which side is
+// inside; the other materials ignore it.
+public float3 evalBsdf(MaterialData material, float3 wi, float3 wo, float3 normal, bool frontFace)
 {
+    if (isRoughGlass(material))
+    {
+        float3 f;
+        float pdf;
+        evalRoughGlass(material, wi, wo, normal, frontFace, f, pdf);
+        return f;
+    }
     if (material.type != kStandard)
-        return float3(0.0f); // glass: delta lobes only
+        return float3(0.0f); // smooth glass and thin glass: delta lobes only
     const float m = material.metallic;
     float3 result = float3(0.0f);
     if (m < 1.0f)
@@ -290,8 +403,15 @@ public float3 evalBsdf(MaterialData material, float3 wi, float3 wo, float3 norma
     return result;
 }
 
-public float pdfBsdf(MaterialData material, float3 wi, float3 wo, float3 normal)
+public float pdfBsdf(MaterialData material, float3 wi, float3 wo, float3 normal, bool frontFace)
 {
+    if (isRoughGlass(material))
+    {
+        float3 f;
+        float pdf;
+        evalRoughGlass(material, wi, wo, normal, frontFace, f, pdf);
+        return pdf;
+    }
     if (material.type != kStandard)
         return 0.0f;
     // The sampler picks the metal's lobe with probability `metallic`.
@@ -304,8 +424,10 @@ public float pdfBsdf(MaterialData material, float3 wi, float3 wo, float3 normal)
     return result;
 }
 
+// u1 and u2 pick a direction; u3 is the third number rough glass needs, to choose between
+// reflecting and refracting once the microfacet is picked (smooth glass chooses with u1).
 public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool frontFace, float u1,
-                       float u2, out float3 direction, out float3 f, out float pdf,
+                       float u2, float u3, out float3 direction, out float3 f, out float pdf,
                        out bool isDelta)
 {
     const uint type = material.type;
@@ -313,6 +435,11 @@ public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool fro
     const float roughness = material.roughness;
     const float ior = material.ior;
     isDelta = false;
+    if (isRoughGlass(material))
+    {
+        sampleRoughGlass(material, wo, normal, frontFace, u1, u2, u3, direction, f, pdf);
+        return;
+    }
     if (type == kGlass)
     {
         // Into the glass from outside, or out of it; the normal faces the side `wo` is on.
@@ -367,7 +494,7 @@ public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool fro
                                             min(u1 / m, kBelowOne), u2)
                        : sampleDielectricDirection(roughness, material.specular, wo, normal,
                                                    min((u1 - m) / (1.0f - m), kBelowOne), u2);
-    pdf = pdfBsdf(material, direction, wo, normal);
+    pdf = pdfBsdf(material, direction, wo, normal, frontFace);
     if (!(pdf > 0.0f))
     {
         // A reflection that ends up below the surface carries no light: weight 0 (and a pdf of 1
@@ -376,5 +503,5 @@ public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool fro
         pdf = 1.0f;
         return;
     }
-    f = evalBsdf(material, direction, wo, normal);
+    f = evalBsdf(material, direction, wo, normal, frontFace);
 }

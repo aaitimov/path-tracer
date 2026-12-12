@@ -28,13 +28,17 @@ Material Material::diffuse(const Color &albedo)
 	return standard(albedo, 0.f, 1.f).withSpecular(0.f);
 }
 
-Material Material::glass(const Color &color, float ior)
+Material Material::glass(const Color &color, float ior, float roughness)
 {
 	if (!(ior >= 1.f && ior <= 4.f))
 	{
 		throw std::invalid_argument("IOR must be in [1, 4]");
 	}
-	return Material(Type::Glass, color, 0.f, ior);
+	if (!(roughness >= 0.f && roughness <= 1.f))
+	{
+		throw std::invalid_argument("Roughness must be in [0, 1]");
+	}
+	return Material(Type::Glass, color, roughness, ior);
 }
 
 Material Material::thinGlass(const Color &color, float ior)

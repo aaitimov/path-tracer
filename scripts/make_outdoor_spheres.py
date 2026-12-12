@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates scenes/outdoor-spheres.gltf: three spheres on a grey ground, lit only by an environment
+"""Generates scenes/outdoor-spheres.gltf: four spheres on a grey ground, lit only by an environment
 map, scenes/sky.hdr (Poly Haven's "Kloofendal 48d Partly Cloudy (Pure Sky)", by Greg Zaal and
 Jarod Guest, CC0, shrunk to 512 x 256 from the 1k file by averaging 2 x 2 texels). The map has the
 sun in it, so this is the scene where sampling the environment map matters most.
@@ -7,7 +7,7 @@ sun in it, so this is the scene where sampling the environment map matters most.
 Usage: scripts/make_outdoor_spheres.py
 
 Units are metres, y is up. The spheres, 1 m across, stand on the ground (y = 0) in a row along x:
-matt blue paint, rough gold, and glass. The ground is a 200 m square of matt grey.
+matt blue paint, rough gold, clear glass and frosted glass. The ground is a 200 m square of matt grey.
 """
 
 import os
@@ -47,13 +47,18 @@ def main():
          "extensions": {"KHR_materials_transmission": {"transmissionFactor": 1},
                         "KHR_materials_volume": {"thicknessFactor": 1},
                         "KHR_materials_ior": {"ior": 1.5}}},
+        {"name": "frosted glass", "pbrMetallicRoughness": {
+            "baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0, "roughnessFactor": 0.35},
+         "extensions": {"KHR_materials_transmission": {"transmissionFactor": 1},
+                        "KHR_materials_volume": {"thicknessFactor": 1},
+                        "KHR_materials_ior": {"ior": 1.5}}},
     ]
     for i, material in enumerate(materials):
         gltf.node({"mesh": gltf.mesh([gltf.with_material(sphere, gltf.material(material))],
                                      material["name"]),
-                   "translation": [(i - 1) * 1.25, RADIUS, 0]})
+                   "translation": [(i - 1.5) * 1.25, RADIUS, 0]})
 
-    gltf.camera((0.6, 1.0, 4.2), (0, 0.45, 0), (0, 1, 0), 32)
+    gltf.camera((0.4, 1.25, 5.5), (0, 0.45, 0), (0, 1, 0), 32)
     gltf.environment("sky.hdr", 1.0, ROTATION)
     for uri, data in gltf.write(os.path.join(root, "outdoor-spheres.gltf")).items():
         with open(os.path.join(root, uri), "wb") as out:

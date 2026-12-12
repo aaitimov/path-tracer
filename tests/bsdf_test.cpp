@@ -31,7 +31,7 @@ Material coated(const Color &color, float roughness)
 BsdfSample sampleFor(const Material &material, const Vec3f &d, const Vec3f &normal, float u1 = 0.3f,
 					 float u2 = 0.6f)
 {
-	return sampleBsdf(material, -d, normal, u1, u2, true);
+	return sampleBsdf(material, -d, normal, u1, u2, 0.f, true);
 }
 } // namespace
 
@@ -147,12 +147,13 @@ TEST_CASE("bsdf: sampleBsdf, evalBsdf and pdfBsdf agree with each other for diff
 	{
 		const Vec3f normal = normalize(Vec3f(signedUnit(gen), signedUnit(gen), signedUnit(gen)));
 		const Vec3f wo = normal; // the incoming side; diffuse does not depend on it
-		const BsdfSample s = sampleBsdf(material, wo, normal, unit(gen), unit(gen), true);
-		const Color f = evalBsdf(material, s.direction, wo, normal);
+		const BsdfSample s = sampleBsdf(material, wo, normal, unit(gen), unit(gen), 0.f, true);
+		const Color f = evalBsdf(material, s.direction, wo, normal, true);
 		CHECK(f.r == doctest::Approx(s.f.r).epsilon(1e-4));
 		CHECK(f.g == doctest::Approx(s.f.g).epsilon(1e-4));
 		CHECK(f.b == doctest::Approx(s.f.b).epsilon(1e-4));
-		CHECK(pdfBsdf(material, s.direction, wo, normal) == doctest::Approx(s.pdf).epsilon(1e-4));
+		CHECK(pdfBsdf(material, s.direction, wo, normal, true) ==
+			  doctest::Approx(s.pdf).epsilon(1e-4));
 	}
 }
 
@@ -162,15 +163,15 @@ TEST_CASE("bsdf: diffuse below the surface, and glass, a delta lobe")
 	const Vec3f wo = normal;
 	const Material diffuse = Material::diffuse(Color(1.f, 1.f, 1.f));
 	const Vec3f below = normalize(Vec3f(1.f, -1.f, 0.f));
-	CHECK(evalBsdf(diffuse, below, wo, normal).isBlack());
-	CHECK(pdfBsdf(diffuse, below, wo, normal) == 0.f);
+	CHECK(evalBsdf(diffuse, below, wo, normal, true).isBlack());
+	CHECK(pdfBsdf(diffuse, below, wo, normal, true) == 0.f);
 
 	const Material glass = Material::glass(Color(1.f, 1.f, 1.f), 1.5f);
 	const Vec3f above = normalize(Vec3f(1.f, 1.f, 0.f));
 	CHECK(isDelta(glass));
 	CHECK_FALSE(isDelta(diffuse));
-	CHECK(evalBsdf(glass, above, wo, normal).isBlack());
-	CHECK(pdfBsdf(glass, above, wo, normal) == 0.f);
+	CHECK(evalBsdf(glass, above, wo, normal, true).isBlack());
+	CHECK(pdfBsdf(glass, above, wo, normal, true) == 0.f);
 }
 
 TEST_CASE("standard: specular scales the coat, and without it the surface is Lambertian")
@@ -196,20 +197,20 @@ TEST_CASE("standard: specular scales the coat, and without it the surface is Lam
 		for (const float roughness : {0.f, 0.3f, 1.f})
 		{
 			const Material matt = coated(color, roughness).withSpecular(0.f);
-			const Color f = evalBsdf(matt, wi, wo, normal);
+			const Color f = evalBsdf(matt, wi, wo, normal, true);
 			CHECK(f.r == doctest::Approx(0.7f / 3.14159265f).epsilon(1e-5));
 			CHECK(f.b == doctest::Approx(0.3f / 3.14159265f).epsilon(1e-5));
-			CHECK(pdfBsdf(matt, wi, wo, normal) ==
+			CHECK(pdfBsdf(matt, wi, wo, normal, true) ==
 				  doctest::Approx(wi.y / 3.14159265f).epsilon(1e-5));
 		}
 		// In between, more coat as specular grows, and the metal does not care.
-		const Color half = evalBsdf(coated(color, 0.3f).withSpecular(0.5f), wi, wo, normal);
-		const Color full = evalBsdf(coated(color, 0.3f), wi, wo, normal);
-		const Color none = evalBsdf(coated(color, 0.3f).withSpecular(0.f), wi, wo, normal);
+		const Color half = evalBsdf(coated(color, 0.3f).withSpecular(0.5f), wi, wo, normal, true);
+		const Color full = evalBsdf(coated(color, 0.3f), wi, wo, normal, true);
+		const Color none = evalBsdf(coated(color, 0.3f).withSpecular(0.f), wi, wo, normal, true);
 		CHECK(half.r <= std::max(full.r, none.r) + 1e-6f);
 		CHECK(half.r >= std::min(full.r, none.r) - 1e-6f);
-		const Color m1 = evalBsdf(metal(color, 0.3f), wi, wo, normal);
-		const Color m2 = evalBsdf(metal(color, 0.3f).withSpecular(0.f), wi, wo, normal);
+		const Color m1 = evalBsdf(metal(color, 0.3f), wi, wo, normal, true);
+		const Color m2 = evalBsdf(metal(color, 0.3f).withSpecular(0.f), wi, wo, normal, true);
 		CHECK(m1.g == m2.g);
 	}
 }
@@ -226,7 +227,7 @@ TEST_CASE("bsdf: the average sample weight of a diffuse surface is its colour")
 	const int n = 20000;
 	for (int i = 0; i < n; ++i)
 	{
-		const BsdfSample s = sampleBsdf(material, normal, normal, unit(gen), unit(gen), true);
+		const BsdfSample s = sampleBsdf(material, normal, normal, unit(gen), unit(gen), 0.f, true);
 		sum = sum + s.f * (absDot(normal, s.direction) / s.pdf);
 	}
 	CHECK(sum.r / n == doctest::Approx(0.8f).epsilon(1e-3));
@@ -251,14 +252,14 @@ TEST_CASE("metal: the pdf is a density that matches the sampler")
 		double integral = 0.0;
 		for (int i = 0; i < n; ++i)
 		{
-			const BsdfSample s = sampleBsdf(material, wo, normal, unit(gen), unit(gen), true);
+			const BsdfSample s = sampleBsdf(material, wo, normal, unit(gen), unit(gen), 0.f, true);
 			valid += !s.f.isBlack();
 			// A uniformly random direction on the upper hemisphere (density 1 / 2 pi).
 			const float cosT = unit(gen);
 			const float sinT = std::sqrt(1.f - cosT * cosT);
 			const float phi = unit(gen) * 6.2831853f;
 			const Vec3f wi(sinT * std::cos(phi), cosT, sinT * std::sin(phi));
-			integral += pdfBsdf(material, wi, wo, normal);
+			integral += pdfBsdf(material, wi, wo, normal, true);
 		}
 		integral *= 6.2831853 / n;
 		CAPTURE(roughness);
@@ -278,8 +279,8 @@ TEST_CASE("metal: the BRDF is reciprocal, and zero below the surface")
 	{
 		const Vec3f a = normalize(Vec3f(signedUnit(gen), signedUnit(gen), signedUnit(gen)));
 		const Vec3f b = normalize(Vec3f(signedUnit(gen), signedUnit(gen), signedUnit(gen)));
-		const Color ab = evalBsdf(material, a, b, normal);
-		const Color ba = evalBsdf(material, b, a, normal);
+		const Color ab = evalBsdf(material, a, b, normal, true);
+		const Color ba = evalBsdf(material, b, a, normal, true);
 		CHECK(ab.r == doctest::Approx(ba.r).epsilon(1e-3));
 		CHECK(ab.g == doctest::Approx(ba.g).epsilon(1e-3));
 		checked += !ab.isBlack();
@@ -307,7 +308,8 @@ TEST_CASE("metal: a surface never reflects more light than arrives")
 		const int n = 100000;
 		for (int i = 0; i < n; ++i)
 		{
-			const BsdfSample s = sampleBsdf(material, normal, normal, unit(gen), unit(gen), true);
+			const BsdfSample s =
+				sampleBsdf(material, normal, normal, unit(gen), unit(gen), 0.f, true);
 			sum += s.f.r * absDot(normal, s.direction) / s.pdf;
 		}
 		const double albedo = sum / n;
@@ -336,8 +338,8 @@ TEST_CASE("metal: Fresnel brightens grazing reflections, and the colour tints th
 	const Vec3f steepIn = normalize(Vec3f(-0.2f, 1.f, 0.f));
 	const Vec3f grazingOut = normalize(Vec3f(4.f, 1.f, 0.f));
 	const Vec3f grazingIn = normalize(Vec3f(-4.f, 1.f, 0.f));
-	const Color steep = evalBsdf(material, steepIn, steepOut, normal);
-	const Color grazing = evalBsdf(material, grazingIn, grazingOut, normal);
+	const Color steep = evalBsdf(material, steepIn, steepOut, normal, true);
+	const Color grazing = evalBsdf(material, grazingIn, grazingOut, normal, true);
 	// The Fresnel factor alone rises towards 1 for every channel, most for the darkest channel.
 	CHECK(steep.r > steep.g);
 	CHECK(steep.g > steep.b);
@@ -358,7 +360,7 @@ TEST_CASE("metal: sampling never gives NaN or an unbounded weight, even at extre
 			{
 				for (float u2 : {0.f, 0.3f, 0.99f})
 				{
-					const BsdfSample s = sampleBsdf(material, wo, normal, u1, u2, true);
+					const BsdfSample s = sampleBsdf(material, wo, normal, u1, u2, 0.f, true);
 					CAPTURE(roughness);
 					CAPTURE(u1);
 					CAPTURE(u2);
@@ -391,7 +393,7 @@ double albedoByIntegration(const Material &material, const Vec3f &wo, const Vec3
 		const float sinT = std::sqrt(1.f - cosT * cosT);
 		const float phi = unit(gen) * 6.2831853f;
 		const Vec3f wi(sinT * std::cos(phi), cosT, sinT * std::sin(phi));
-		sum += evalBsdf(material, wi, wo, normal).g * cosT;
+		sum += evalBsdf(material, wi, wo, normal, true).g * cosT;
 	}
 	return sum * 6.2831853 / n;
 }
@@ -416,13 +418,14 @@ TEST_CASE("dielectric: the pdf is a density that matches the sampler")
 			double integral = 0.0;
 			for (int i = 0; i < n; ++i)
 			{
-				const BsdfSample s = sampleBsdf(material, wo, normal, unit(gen), unit(gen), true);
+				const BsdfSample s =
+					sampleBsdf(material, wo, normal, unit(gen), unit(gen), 0.f, true);
 				valid += !s.f.isBlack();
 				const float cosT = unit(gen);
 				const float sinT = std::sqrt(1.f - cosT * cosT);
 				const float phi = unit(gen) * 6.2831853f;
 				const Vec3f wi(sinT * std::cos(phi), cosT, sinT * std::sin(phi));
-				integral += pdfBsdf(material, wi, wo, normal);
+				integral += pdfBsdf(material, wi, wo, normal, true);
 			}
 			integral *= 6.2831853 / n;
 			CAPTURE(theta);
@@ -445,15 +448,15 @@ TEST_CASE("dielectric: the BRDF is reciprocal, and zero below the surface")
 	{
 		const Vec3f a = normalize(Vec3f(signedUnit(gen), signedUnit(gen), signedUnit(gen)));
 		const Vec3f b = normalize(Vec3f(signedUnit(gen), signedUnit(gen), signedUnit(gen)));
-		const Color ab = evalBsdf(material, a, b, normal);
-		const Color ba = evalBsdf(material, b, a, normal);
+		const Color ab = evalBsdf(material, a, b, normal, true);
+		const Color ba = evalBsdf(material, b, a, normal, true);
 		CHECK(ab.r == doctest::Approx(ba.r).epsilon(1e-3));
 		CHECK(ab.g == doctest::Approx(ba.g).epsilon(1e-3));
 		checked += !ab.isBlack();
 		if (dot(a, normal) <= 0.f || dot(b, normal) <= 0.f)
 		{
 			CHECK(ab.isBlack());
-			CHECK(pdfBsdf(material, a, b, normal) == 0.f);
+			CHECK(pdfBsdf(material, a, b, normal, true) == 0.f);
 		}
 	}
 	CHECK(checked > 100);
@@ -477,7 +480,8 @@ TEST_CASE("dielectric: a surface never reflects more light than arrives")
 			const int n = 200000;
 			for (int i = 0; i < n; ++i)
 			{
-				const BsdfSample s = sampleBsdf(material, wo, normal, unit(gen), unit(gen), true);
+				const BsdfSample s =
+					sampleBsdf(material, wo, normal, unit(gen), unit(gen), 0.f, true);
 				sum += s.f.g * absDot(normal, s.direction) / s.pdf;
 			}
 			const double albedo = sum / n;
@@ -506,18 +510,18 @@ TEST_CASE("dielectric: the highlight is white and the base carries the colour")
 	// Mirror configuration: the coat's highlight is at its peak.
 	const Vec3f wo = normalize(Vec3f(0.5f, 1.f, 0.f));
 	const Vec3f mirrorIn = normalize(Vec3f(-0.5f, 1.f, 0.f));
-	const Color coat = evalBsdf(black, mirrorIn, wo, normal);
+	const Color coat = evalBsdf(black, mirrorIn, wo, normal, true);
 	CHECK(coat.r > 1.f); // a sharp, bright peak
 	CHECK(coat.r == doctest::Approx(coat.g).epsilon(1e-4));
 	CHECK(coat.r == doctest::Approx(coat.b).epsilon(1e-4));
 	// Away from the highlight the base shows: red, with the coat adding nothing noticeable.
 	const Vec3f away = normalize(Vec3f(0.6f, 1.f, 0.7f));
-	const Color base = evalBsdf(red, away, wo, normal);
+	const Color base = evalBsdf(red, away, wo, normal, true);
 	CHECK(base.r > 5.f * base.g);
 	CHECK(base.g == doctest::Approx(base.b).epsilon(1e-3));
 	// The highlight of the red plastic is the coat plus the dim red base: still nearly grey, not
 	// red.
-	const Color peak = evalBsdf(red, mirrorIn, wo, normal);
+	const Color peak = evalBsdf(red, mirrorIn, wo, normal, true);
 	CHECK(peak.g > 0.9f * coat.g);
 	CHECK(peak.r < 1.1f * peak.g);
 }
@@ -528,7 +532,7 @@ TEST_CASE("dielectric: the coat takes more of the light at grazing angles")
 	const Material white = coated(Color(1.f, 1.f, 1.f), 0.3f);
 	const Material black = coated(Color(0.f, 0.f, 0.f), 0.3f);
 	const auto diffusePart = [&](const Vec3f &wi, const Vec3f &wo) {
-		return evalBsdf(white, wi, wo, normal).g - evalBsdf(black, wi, wo, normal).g;
+		return evalBsdf(white, wi, wo, normal, true).g - evalBsdf(black, wi, wo, normal, true).g;
 	};
 	const float full = 1.f / 3.14159265f;
 	// Straight on, the coat reflects 4% going in and going out: the base keeps about 92%.
@@ -553,7 +557,7 @@ TEST_CASE("dielectric: sampling never gives NaN or an unbounded weight, even at 
 			{
 				for (float u2 : {0.f, 0.3f, 0.99f})
 				{
-					const BsdfSample s = sampleBsdf(material, wo, normal, u1, u2, true);
+					const BsdfSample s = sampleBsdf(material, wo, normal, u1, u2, 0.f, true);
 					CAPTURE(roughness);
 					CAPTURE(u1);
 					CAPTURE(u2);
@@ -575,7 +579,7 @@ namespace
 // A glass sample for light leaving towards `wo`, at a surface whose normal faces `wo`'s side.
 BsdfSample glassSample(const Material &material, const Vec3f &wo, float u1, bool frontFace = true)
 {
-	return sampleBsdf(material, glm::normalize(wo), Vec3f(0.f, 0.f, 1.f), u1, 0.5f, frontFace);
+	return sampleBsdf(material, glm::normalize(wo), Vec3f(0.f, 0.f, 1.f), u1, 0.5f, 0.f, frontFace);
 }
 
 // What sampleBsdf's sample multiplies the path's light by.
@@ -705,17 +709,17 @@ TEST_CASE("standard: between metallic 0 and 1, a blend of the two")
 			normalize(Vec3f(signedUnit(gen), std::abs(signedUnit(gen)), signedUnit(gen)));
 		const Vec3f wo =
 			normalize(Vec3f(signedUnit(gen), std::abs(signedUnit(gen)), signedUnit(gen)));
-		const Color fp = evalBsdf(plastic, wi, wo, normal);
-		const Color fg = evalBsdf(glossy, wi, wo, normal);
-		const float pp = pdfBsdf(plastic, wi, wo, normal);
-		const float pg = pdfBsdf(glossy, wi, wo, normal);
+		const Color fp = evalBsdf(plastic, wi, wo, normal, true);
+		const Color fg = evalBsdf(glossy, wi, wo, normal, true);
+		const float pp = pdfBsdf(plastic, wi, wo, normal, true);
+		const float pg = pdfBsdf(glossy, wi, wo, normal, true);
 		for (const float m : {0.f, 0.3f, 1.f})
 		{
 			const Material standard = Material::standard(color, m, roughness);
-			const Color f = evalBsdf(standard, wi, wo, normal);
+			const Color f = evalBsdf(standard, wi, wo, normal, true);
 			CHECK(f.r == doctest::Approx((1.f - m) * fp.r + m * fg.r).epsilon(1e-4));
 			CHECK(f.b == doctest::Approx((1.f - m) * fp.b + m * fg.b).epsilon(1e-4));
-			CHECK(pdfBsdf(standard, wi, wo, normal) ==
+			CHECK(pdfBsdf(standard, wi, wo, normal, true) ==
 				  doctest::Approx((1.f - m) * pp + m * pg).epsilon(1e-4));
 		}
 	}
@@ -738,7 +742,8 @@ TEST_CASE("standard: the pdf matches the sampler, and no more light leaves than 
 			double albedo = 0.0;
 			for (int i = 0; i < n; ++i)
 			{
-				const BsdfSample s = sampleBsdf(material, wo, normal, unit(gen), unit(gen), true);
+				const BsdfSample s =
+					sampleBsdf(material, wo, normal, unit(gen), unit(gen), 0.f, true);
 				REQUIRE(std::isfinite(s.pdf));
 				REQUIRE(std::isfinite(s.f.g));
 				valid += !s.f.isBlack();
@@ -746,8 +751,9 @@ TEST_CASE("standard: the pdf matches the sampler, and no more light leaves than 
 				const float cosT = unit(gen);
 				const float sinT = std::sqrt(1.f - cosT * cosT);
 				const float phi = unit(gen) * 6.2831853f;
-				integral += pdfBsdf(
-					material, Vec3f(sinT * std::cos(phi), cosT, sinT * std::sin(phi)), wo, normal);
+				integral +=
+					pdfBsdf(material, Vec3f(sinT * std::cos(phi), cosT, sinT * std::sin(phi)), wo,
+							normal, true);
 			}
 			integral *= 6.2831853 / n;
 			albedo /= n;
@@ -762,4 +768,126 @@ TEST_CASE("standard: the pdf matches the sampler, and no more light leaves than 
 			}
 		}
 	}
+}
+
+TEST_CASE("rough glass: the pdf and f match the sampler, the pdf is the sampler's density, and no "
+		  "light is created")
+{
+	const Vec3f normal(0.f, 1.f, 0.f);
+	const float kSteep = 0.26f; // cos(75 degrees)
+	for (bool frontFace : {true, false})
+	{
+		for (float theta : {0.1f, 0.7f, 1.3f})
+		{
+			const Vec3f wo = normalize(Vec3f(std::sin(theta), std::cos(theta), 0.f));
+			for (float roughness : {0.2f, 0.5f, 0.9f})
+			{
+				const Material material = Material::glass(Color(1.f, 1.f, 1.f), 1.5f, roughness);
+				REQUIRE_FALSE(isDelta(material));
+				std::mt19937 gen(29);
+				std::uniform_real_distribution<float> unit(0.f, 1.f);
+				const int n = 200000;
+				int valid = 0;
+				int reflected = 0;
+				int steep = 0; // valid samples more than 15 degrees away from the surface
+				double integral = 0.0;
+				double albedo = 0.0;
+				for (int i = 0; i < n; ++i)
+				{
+					const BsdfSample s = sampleBsdf(material, wo, normal, unit(gen), unit(gen),
+													unit(gen), frontFace);
+					REQUIRE(std::isfinite(s.pdf));
+					REQUIRE(std::isfinite(s.f.g));
+					CHECK_FALSE(s.isDelta);
+					if (!s.f.isBlack())
+					{
+						++valid;
+						reflected += dot(s.direction, normal) > 0.f;
+						steep += absDot(normal, s.direction) > kSteep;
+						if (i % 50 == 0)
+						{
+							const Color f = evalBsdf(material, s.direction, wo, normal, frontFace);
+							CHECK(f.g == doctest::Approx(s.f.g).epsilon(1e-3));
+							CHECK(pdfBsdf(material, s.direction, wo, normal, frontFace) ==
+								  doctest::Approx(s.pdf).epsilon(1e-3));
+						}
+					}
+					albedo += s.f.g * absDot(normal, s.direction) / s.pdf;
+					// A uniformly random direction on the whole sphere away from the surface
+					// (density 1 / (4 pi (1 - kSteep))): rough glass sends light to both sides.
+					// Near the surface the pdf of light refracted out of the glass has a sharp peak
+					// (many microfacet normals bend light to nearly grazing), which uniform
+					// directions would integrate too noisily.
+					const float c = kSteep + (1.f - kSteep) * unit(gen);
+					const float cosT = unit(gen) < 0.5f ? c : -c;
+					const float sinT = std::sqrt(1.f - cosT * cosT);
+					const float phi = unit(gen) * 6.2831853f;
+					integral +=
+						pdfBsdf(material, Vec3f(sinT * std::cos(phi), cosT, sinT * std::sin(phi)),
+								wo, normal, frontFace);
+				}
+				integral *= 4.0 * 3.14159265 * (1.0 - kSteep) / n;
+				albedo /= n;
+				CAPTURE(frontFace);
+				CAPTURE(theta);
+				CAPTURE(roughness);
+				CHECK(albedo <= 1.001);
+				// Light that scatters more than once between microfacets is lost (#136): up to more
+				// than half of it for very rough glass, from inside at a grazing angle.
+				CHECK(albedo > 0.4);
+				if (roughness >= 0.5f)
+				{
+					// Sharp lobes are too narrow for uniform sampling to integrate their pdf.
+					CHECK(static_cast<double>(steep) / n ==
+						  doctest::Approx(integral).epsilon(0.03));
+				}
+				// From outside, most light goes in; from inside, past the critical angle (41.8
+				// degrees for 1.5) most of it reflects back.
+				if (frontFace)
+				{
+					CHECK(reflected < valid / 2);
+				}
+			}
+		}
+	}
+}
+
+TEST_CASE("rough glass: nearly smooth, it refracts close to Snell's direction")
+{
+	// Into glass of index 1.5 at 45 degrees: sin(t) = sin(45) / 1.5.
+	const Vec3f normal(0.f, 1.f, 0.f);
+	const Vec3f wo = normalize(Vec3f(1.f, 1.f, 0.f));
+	const float sinT = std::sin(0.785398f) / 1.5f;
+	const Vec3f snell(-sinT, -std::sqrt(1.f - sinT * sinT), 0.f);
+	const Material material = Material::glass(Color(1.f, 1.f, 1.f), 1.5f, 0.06f);
+	std::mt19937 gen(3);
+	std::uniform_real_distribution<float> unit(0.f, 1.f);
+	int refracted = 0;
+	for (int i = 0; i < 1000; ++i)
+	{
+		const BsdfSample s =
+			sampleBsdf(material, wo, normal, unit(gen), unit(gen), unit(gen), true);
+		if (dot(s.direction, normal) < 0.f && !s.f.isBlack())
+		{
+			++refracted;
+			CHECK(dot(s.direction, snell) > 0.995f); // within about 6 degrees
+		}
+	}
+	CHECK(refracted > 900); // about 95% refracts at 45 degrees
+}
+
+TEST_CASE("rough glass: at roughness 0.0316 and below it is smooth glass, with delta lobes")
+{
+	for (float roughness : {0.f, 0.03f})
+	{
+		CAPTURE(roughness);
+		const Material material = Material::glass(Color(1.f, 1.f, 1.f), 1.5f, roughness);
+		CHECK(isDelta(material));
+		const BsdfSample s = sampleFor(material, normalize(Vec3f(0.3f, -1.f, 0.f)),
+									   Vec3f(0.f, 1.f, 0.f), 0.9f, 0.5f);
+		CHECK(s.isDelta);
+	}
+	CHECK_FALSE(isDelta(Material::glass(Color(1.f, 1.f, 1.f), 1.5f, 0.04f)));
+	CHECK_THROWS_AS(Material::glass(Color(1.f, 1.f, 1.f), 1.5f, 1.5f), std::invalid_argument);
+	CHECK_THROWS_AS(Material::glass(Color(1.f, 1.f, 1.f), 1.5f, -0.1f), std::invalid_argument);
 }
