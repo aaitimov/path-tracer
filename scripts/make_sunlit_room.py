@@ -15,7 +15,8 @@ between the walls and the ground: keep it covering the whole room, or light gets
 
 The desk top has texture coordinates for its wood (scenes/wood.png, from scripts/make_wood_texture.py):
 the top spans the whole image, u along its width and v along its depth, and the edges take a strip
-of it at the same scale.
+of it at the same scale. The grass has a lawn texture (scenes/grass.png, from
+scripts/make_grass_texture.py) that repeats every GRASS_TILE metres.
 
 A desk lamp stands on the desk: a round base, a stem, and a shade open at the top and the bottom
 around a bulb. The shade is a single surface of translucent fabric: it lets half the light that is
@@ -158,8 +159,9 @@ add("bulb", [(LAMP[0] + BULB * x, bulb_y + BULB * y, LAMP[1] + BULB * z) for x, 
     points, [i for face in faces for i in face])
 band("shade", 0.13, desk_top + 0.24, 0.06, desk_top + 0.44)
 
+GRASS_TILE = 8.0  # metres of lawn per repeat of scenes/grass.png
 quad("grass", (-500.0, -0.01, -500.0), (-500.0, -0.01, 500.0), (500.0, -0.01, 500.0),
-     (500.0, -0.01, -500.0))
+     (500.0, -0.01, -500.0), uv=lambda p: (p[0] / GRASS_TILE, p[2] / GRASS_TILE))
 
 MATERIALS = {
     "walls": {"color": [0.8, 0.78, 0.74]},
@@ -168,7 +170,7 @@ MATERIALS = {
     "desk": {"texture": "wood.png"},
     "legs": {"color": [0.4, 0.26, 0.15]},
     "window": {"color": [0.95, 0.98, 0.96], "thin-glass": 1.5},
-    "grass": {"color": [0.18, 0.32, 0.09]},
+    "grass": {"texture": "grass.png"},
     "lamp": {"color": [0.05, 0.05, 0.05], "metallic": 1, "roughness": 0.3},
     "shade": {"color": [0.85, 0.8, 0.7], "transmission": 0.5, "transmission-color": [1.0, 0.9, 0.75]},
     "bulb": {"color": [0.9, 0.9, 0.9]},
