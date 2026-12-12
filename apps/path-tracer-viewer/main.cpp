@@ -287,24 +287,21 @@ int run(const Options &options)
 			}
 			else if (event.user.code == kChosen)
 			{
-				dialogOpen = false;
 				char *chosen = static_cast<char *>(event.user.data1);
 				if (chosen != nullptr)
 				{
-					const std::string path = withImageExtension(
-						chosen,
+					const std::filesystem::path path = withImageExtension(
+						std::filesystem::u8path(chosen),
 						static_cast<int>(reinterpret_cast<std::intptr_t>(event.user.data2)));
 					SDL_free(chosen);
-					try
-					{
-						saveImage(shown(), path, display);
-						std::cout << "saved " << path << " (" << renderer.samples() << " spp)\n";
-					}
-					catch (const std::exception &failure)
-					{
-						std::cerr << failure.what() << "\n";
-					}
+					save(path);
 				}
+			}
+			else if (event.user.code == kDialogFailed)
+			{
+				// No save dialog here (on Linux it needs xdg-desktop-portal or zenity): save in
+				// the current folder under the suggested name.
+				save(std::filesystem::current_path() / timestampedName());
 			}
 			return;
 		}
