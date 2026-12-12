@@ -114,33 +114,34 @@
     },
     {
      "attributes": {
-      "POSITION": 13
+      "POSITION": 13,
+      "TEXCOORD_0": 14
      },
-     "indices": 14,
+     "indices": 15,
      "material": 6
     },
     {
      "attributes": {
-      "POSITION": 15,
-      "NORMAL": 16
+      "POSITION": 16,
+      "NORMAL": 17
      },
-     "indices": 17,
+     "indices": 18,
      "material": 7
     },
     {
      "attributes": {
-      "POSITION": 18,
-      "NORMAL": 19
+      "POSITION": 19,
+      "NORMAL": 20
      },
-     "indices": 20,
+     "indices": 21,
      "material": 8
     },
     {
      "attributes": {
-      "POSITION": 21,
-      "NORMAL": 22
+      "POSITION": 22,
+      "NORMAL": 23
      },
-     "indices": 23,
+     "indices": 24,
      "material": 9
     }
    ],
@@ -266,13 +267,16 @@
    "name": "grass",
    "pbrMetallicRoughness": {
     "baseColorFactor": [
-     0.18,
-     0.32,
-     0.09,
+     1,
+     1,
+     1,
      1
     ],
     "metallicFactor": 0,
-    "roughnessFactor": 1
+    "roughnessFactor": 1,
+    "baseColorTexture": {
+     "index": 1
+    }
    },
    "extensions": {
     "KHR_materials_specular": {
@@ -503,12 +507,18 @@
   },
   {
    "bufferView": 14,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 15,
    "componentType": 5123,
    "count": 6,
    "type": "SCALAR"
   },
   {
-   "bufferView": 15,
+   "bufferView": 16,
    "componentType": 5126,
    "count": 246,
    "type": "VEC3",
@@ -524,19 +534,19 @@
    ]
   },
   {
-   "bufferView": 16,
+   "bufferView": 17,
    "componentType": 5126,
    "count": 246,
    "type": "VEC3"
   },
   {
-   "bufferView": 17,
+   "bufferView": 18,
    "componentType": 5123,
    "count": 720,
    "type": "SCALAR"
   },
   {
-   "bufferView": 18,
+   "bufferView": 19,
    "componentType": 5126,
    "count": 642,
    "type": "VEC3",
@@ -552,19 +562,19 @@
    ]
   },
   {
-   "bufferView": 19,
+   "bufferView": 20,
    "componentType": 5126,
    "count": 642,
    "type": "VEC3"
   },
   {
-   "bufferView": 20,
+   "bufferView": 21,
    "componentType": 5123,
    "count": 3840,
    "type": "SCALAR"
   },
   {
-   "bufferView": 21,
+   "bufferView": 22,
    "componentType": 5126,
    "count": 98,
    "type": "VEC3",
@@ -580,13 +590,13 @@
    ]
   },
   {
-   "bufferView": 22,
+   "bufferView": 23,
    "componentType": 5126,
    "count": 98,
    "type": "VEC3"
   },
   {
-   "bufferView": 23,
+   "bufferView": 24,
    "componentType": 5123,
    "count": 288,
    "type": "SCALAR"
@@ -680,78 +690,90 @@
   {
    "buffer": 0,
    "byteOffset": 5100,
+   "byteLength": 32,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 5132,
    "byteLength": 12,
    "target": 34963
   },
   {
    "buffer": 0,
-   "byteOffset": 5112,
+   "byteOffset": 5144,
    "byteLength": 2952,
    "target": 34962
   },
   {
    "buffer": 0,
-   "byteOffset": 8064,
+   "byteOffset": 8096,
    "byteLength": 2952,
    "target": 34962
   },
   {
    "buffer": 0,
-   "byteOffset": 11016,
+   "byteOffset": 11048,
    "byteLength": 1440,
    "target": 34963
   },
   {
    "buffer": 0,
-   "byteOffset": 12456,
+   "byteOffset": 12488,
    "byteLength": 7704,
    "target": 34962
   },
   {
    "buffer": 0,
-   "byteOffset": 20160,
+   "byteOffset": 20192,
    "byteLength": 7704,
    "target": 34962
   },
   {
    "buffer": 0,
-   "byteOffset": 27864,
+   "byteOffset": 27896,
    "byteLength": 7680,
    "target": 34963
   },
   {
    "buffer": 0,
-   "byteOffset": 35544,
+   "byteOffset": 35576,
    "byteLength": 1176,
    "target": 34962
   },
   {
    "buffer": 0,
-   "byteOffset": 36720,
+   "byteOffset": 36752,
    "byteLength": 1176,
    "target": 34962
   },
   {
    "buffer": 0,
-   "byteOffset": 37896,
+   "byteOffset": 37928,
    "byteLength": 576,
    "target": 34963
   }
  ],
  "buffers": [
   {
-   "byteLength": 38472,
+   "byteLength": 38504,
    "uri": "sunlit-room.bin"
   }
  ],
  "images": [
   {
    "uri": "wood.png"
+  },
+  {
+   "uri": "grass.png"
   }
  ],
  "textures": [
   {
    "source": 0
+  },
+  {
+   "source": 1
   }
  ],
  "cameras": [
