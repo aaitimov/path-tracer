@@ -253,6 +253,15 @@ below, with code. "PBRT" in the lists means this book.
   children are visited in a fixed order rather than nearer first, which costs a few more boxes; on
   the CPU the two are as fast, on the GPU stackless is a third faster. Read: Smits, "Efficiency
   Issues for Ray Tracing" (JGT 1998), on skip pointers.
+- **Collapsing the tree.** The SAH builds a binary tree; afterwards, every inner node whose box has
+  more than half its parent's surface area is removed and its children handed to the parent, so
+  nodes have 2 to about 8 children. A ray that enters the parent nearly always enters such a node
+  too, so its box test was mostly wasted. The stackless walk works unchanged, since it never
+  assumed two children. On an M1 the GPU renders 10 to 18% faster, the CPU 3 to 11%, and images are
+  byte-identical (the triangles are visited in the same order). Wide BVHs usually test a node's
+  children together with SIMD; this keeps one box per step, which suits a GPU thread. Read: Wald,
+  Benthin and Boulos, "Getting Rid of Packets" (2008), and Ylitie, Karras and Laine, "Efficient
+  Incoherent Ray Traversal on GPUs Through Compressed Wide BVHs" (2017), for wide BVHs.
 - **Surface area heuristic (SAH), binned.** How the tree is split: choose the split with the
   lowest expected ray cost, estimated from the surface areas of the two halves. Binning
   (16 bins) keeps the build fast. Read: MacDonald and Booth, "Heuristics for Ray Tracing Using

@@ -223,6 +223,59 @@ TEST_CASE("bvh: the tree has fewer than two nodes per primitive")
 	CHECK(bvh.nodeCount() > 1);
 }
 
+TEST_CASE("bvh: after collapsing, children lie in their parents and some nodes have more than two")
+{
+	std::mt19937 gen(7);
+	std::vector<Aabb> boxes;
+	std::uniform_real_distribution<float> position(0.f, 100.f);
+	for (int i = 0; i < 2000; ++i)
+	{
+		Aabb box;
+		const Point3f p(position(gen), position(gen), position(gen));
+		box.grow(p);
+		box.grow(p + Vec3f(0.5f, 2.f, 0.5f));
+		boxes.push_back(box);
+	}
+	const Bvh bvh(boxes);
+	const std::vector<Bvh::Node> &nodes = bvh.nodes();
+	const auto end = [&](std::size_t i) {
+		return nodes[i].count > 0 ? i + 1 : static_cast<std::size_t>(nodes[i].offset);
+	};
+	CHECK(end(0) == nodes.size());
+	std::size_t wide = 0;
+	std::vector<int> seen(boxes.size(), 0);
+	for (std::size_t i = 0; i < nodes.size(); ++i)
+	{
+		if (nodes[i].count > 0)
+		{
+			for (std::uint32_t k = 0; k < nodes[i].count; ++k)
+			{
+				++seen[bvh.order()[nodes[i].offset + k]];
+			}
+			continue;
+		}
+		// The children: the first follows the node, each next one follows the previous one's
+		// subtree, up to the node's own end.
+		REQUIRE(end(i) > i + 1);
+		REQUIRE(end(i) <= nodes.size());
+		std::size_t children = 0;
+		for (std::size_t c = i + 1; c < end(i); c = end(c))
+		{
+			REQUIRE(end(c) <= end(i));
+			++children;
+			for (int axis = 0; axis < 3; ++axis)
+			{
+				CHECK(nodes[c].boxMin[axis] >= nodes[i].boxMin[axis]);
+				CHECK(nodes[c].boxMax[axis] <= nodes[i].boxMax[axis]);
+			}
+		}
+		CHECK(children >= 2);
+		wide += children > 2;
+	}
+	CHECK(wide > 0);
+	CHECK(std::count(seen.begin(), seen.end(), 1) == static_cast<long>(boxes.size()));
+}
+
 TEST_CASE("bvh: several meshes in one tree match a loop over all of them")
 {
 	std::mt19937 gen(31);
