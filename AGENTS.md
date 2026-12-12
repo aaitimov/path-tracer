@@ -18,7 +18,7 @@ cmake -B build -DPT_CLANG_TIDY=ON -DCLANG_TIDY_EXE=clang-tidy-18   # clang-tidy 
 pre-commit run --all-files              # same lint job CI runs (pinned clang-format)
 ```
 
-Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered PNGs at the top of the repo are gitignored; write them outside the repo or under `build/`.
+Useful options: `-DPT_BUILD_TESTS=OFF`, `-DCMAKE_BUILD_TYPE=Debug`. Rendered PNGs (and BMPs from older versions) at the top of the repo are gitignored; write them outside the repo or under `build/`.
 
 ## Layout
 
