@@ -702,7 +702,7 @@ TEST_CASE("gltf: an environment map from extras, relative to the file, with inte
 	CHECK(brighter.scene->environment().rotation == 10.f);
 
 	// Errors name what is wrong: no image, a missing file, a bad intensity or rotation.
-	for (const auto &[extras, expected] :
+	for (const auto &entry :
 		 {std::pair<const char *, const char *>{R"({"environment": {}})", "extras.environment"},
 		  {R"({"environment": {"image": "nope.hdr"}})", "nope.hdr"},
 		  {R"({"environment": {"image": "maps/sky.hdr", "intensity": -1}})", "intensity"},
@@ -711,6 +711,8 @@ TEST_CASE("gltf: an environment map from extras, relative to the file, with inte
 		  // Finite, but no float: it would turn every sky-lit pixel NaN.
 		  {R"({"environment": {"image": "maps/sky.hdr", "rotation": 1e300}})", "rotation"}})
 	{
+		const char *extras = entry.first; // not a structured binding: CAPTURE needs C++20 for one
+		const char *expected = entry.second;
 		CAPTURE(extras);
 		CHECK(mentions(errorOf(dir.write("bad.gltf", withExtras(extras))), expected));
 	}
@@ -758,9 +760,11 @@ TEST_CASE("gltf: a sky and a camera target from extras")
 
 	// The target only says how far ahead the orbit point is: the node's rotation keeps the view.
 	// Off the view's axis, it is moved onto it; behind the camera, it is one unit ahead.
-	for (const auto &[target, expectedZ] :
+	for (const auto &entry :
 		 {std::pair<const char *, float>{"[3, 0, 1]", 1.f}, {"[0, 0, 10]", 4.f}})
 	{
+		const char *target = entry.first; // not a structured binding: CAPTURE needs C++20 for one
+		const float expectedZ = entry.second;
 		CAPTURE(target);
 		Square aside = square;
 		aside.nodes =

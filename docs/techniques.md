@@ -329,7 +329,9 @@ below, with code. "PBRT" in the lists means this book.
   keep the hue (AgX, the full ACES transform) work on the colour as a whole. Rendering is not
   affected: the image, the denoiser's input and the tests stay linear. `displayValue` in
   `src/image.cpp`. Read: Reinhard et al., "Photographic Tone Reproduction for Digital Images"
-  (SIGGRAPH 2002); Narkowicz, "ACES Filmic Tone Mapping Curve" (2016, blog post).
+  (SIGGRAPH 2002); Narkowicz, "ACES Filmic Tone Mapping Curve" (2016, blog post); for an
+  overview of exposure, tone mapping and colour spaces, Akenine-Möller et al., *Real-Time
+  Rendering* (4th edition, 2018), chapter 8, "Light and Color".
 - **Metropolis light transport (MLT).** The project started as an MLT demo; it is not in the code
   any more. Read: Veach and Guibas, "Metropolis Light Transport" (SIGGRAPH 1997). A simpler variant
   that many implementations use mutates the random numbers that drive the path instead of the path
