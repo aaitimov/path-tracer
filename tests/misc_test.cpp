@@ -30,13 +30,8 @@ TEST_CASE("color arithmetic")
 	CHECK(divided.r == doctest::Approx(0.5f));
 }
 
-TEST_CASE("color clamp and isBlack")
+TEST_CASE("color isBlack")
 {
-	Color c(-1.f, 0.5f, 7.f);
-	c.clamp();
-	CHECK(c.r == doctest::Approx(0.f));
-	CHECK(c.g == doctest::Approx(0.5f));
-	CHECK(c.b == doctest::Approx(1.f));
 	CHECK(Color(0.f, 0.f, 0.f).isBlack());
 	CHECK_FALSE(Color(0.f, 0.f, 0.01f).isBlack());
 }
@@ -167,16 +162,6 @@ TEST_CASE("a thin occluder just short of the target still blocks")
 		{{Vec3f(-50.f, -50.f, -0.01f), Vec3f(50.f, -50.f, -0.01f), Vec3f(0.f, 50.f, -0.01f), m}});
 	// Target on the z = 0 wall; the slab at z = -0.01 is 1% of the way short of it and must block.
 	CHECK_FALSE(scene->isPointVisible(Vec3f(0.2f, 0.2f, -1.f), Vec3f(0.2f, 0.2f, 0.f)));
-}
-
-TEST_CASE("clamp maps NaN and out-of-range values into [0, 1]")
-{
-	Color c(std::nanf(""), -std::numeric_limits<float>::infinity(),
-			std::numeric_limits<float>::infinity());
-	c.clamp();
-	CHECK(c.r == 0.f);
-	CHECK(c.g == 0.f);
-	CHECK(c.b == 1.f);
 }
 
 TEST_CASE("displayed bytes are rounded, not truncated, and NaN pixels are black")

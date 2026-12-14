@@ -61,7 +61,6 @@ add_library(pathtracer_core STATIC
   src/bvh.cpp
   src/camera.cpp
   src/cli.cpp
-  src/color.cpp
   src/gltf.cpp
   src/gltf_extras.cpp
   src/image.cpp

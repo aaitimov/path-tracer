@@ -10,10 +10,6 @@ struct Color
 
 	Color(float red, float green, float blue) : r(red), g(green), b(blue) {}
 
-	Color(const Color &other) = default;
-
-	Color &operator=(const Color &other) = default;
-
 	Color operator+(const Color &other) const
 	{
 		return Color(r + other.r, g + other.g, b + other.b);
@@ -38,6 +34,4 @@ struct Color
 	{
 		return r == 0 && g == 0 && b == 0;
 	}
-
-	void clamp();
 };

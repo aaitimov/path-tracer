@@ -1056,8 +1056,11 @@ TEST_CASE("path: a floor with leaning normals under a uniform sky loses a known 
 	// lean (docs/techniques.md). Pinned here so a change to it is noticed.
 	const std::array<std::pair<float, double>, 4> expected{
 		{{0.f, 1.0}, {15.f, 0.982}, {30.f, 0.932}, {60.f, 0.749}}};
-	for (const auto &[degrees, value] : expected)
+	for (const auto &entry : expected)
 	{
+		// Not a structured binding: CAPTURE's lambda capturing one needs C++20.
+		const float degrees = entry.first;
+		const double value = entry.second;
 		CAPTURE(degrees);
 		auto scene = std::make_unique<Scene>();
 		const MaterialId white = scene->addMaterial(Material::diffuse(Color(1.f, 1.f, 1.f)));
