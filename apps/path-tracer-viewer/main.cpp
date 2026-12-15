@@ -3,6 +3,7 @@
  *
  * All the logic (orbiting, accumulating samples, colour conversion) lives in the core library and
  * is tested there; this file is the window, the event loop and the pacing. */
+#include <SDL3/SDL.h> // IWYU pragma: keep (the umbrella header: SDL_Init, SDL_Window, SDL_Event, ...)
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
