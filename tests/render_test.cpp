@@ -982,7 +982,7 @@ TEST_CASE("path: a scene ten thousand times smaller, or far from the origin, is 
 	// the light at the floor stays the same) or moved 1e5 away from the origin must agree: the
 	// offsets that keep a ray off the surface it leaves cannot be a fixed distance, which is larger
 	// than the small scene's square's height (#50).
-	const auto shade = [](float scale, const Vec3f &shift, float x) {
+	const auto shade = [](float scale, const Vec3f &shift, float x, float height = 15.f) {
 		const auto at = [&](float px, float py, float pz) {
 			return Point3f(px * scale, py * scale, pz * scale) + shift;
 		};
@@ -1002,7 +1002,7 @@ TEST_CASE("path: a scene ten thousand times smaller, or far from the origin, is 
 		for (unsigned i = 0; i < n; ++i)
 		{
 			Rng rng(3, i, 0, 0);
-			sum += renderer.tracePath(Ray(at(x, 15.f, 0.3f), Vec3f(0.f, -1.f, 0.f)), rng).r;
+			sum += renderer.tracePath(Ray(at(x, height, 0.3f), Vec3f(0.f, -1.f, 0.f)), rng).r;
 		}
 		return sum / n;
 	};
@@ -1017,6 +1017,8 @@ TEST_CASE("path: a scene ten thousand times smaller, or far from the origin, is 
 	CHECK(shade(1.f, Vec3f(0.f), 0.f) == 0.0);
 	CHECK(shade(1e-4f, Vec3f(0.f), 8.f) == doctest::Approx(lit).epsilon(0.01).scale(0.0));
 	CHECK(shade(1e-4f, Vec3f(0.f), 0.f) == 0.0);
+	// Seen from far away (a telephoto camera): the offset does not grow with the ray's length.
+	CHECK(shade(1e-4f, Vec3f(0.f), 8.f, 1e8f) == doctest::Approx(lit).epsilon(0.01).scale(0.0));
 	// Far away, a float's spacing is about 1/128, more than the fixed offset was. The offset there
 	// is 0.25, which brings the point light sampling starts from that much nearer the light (2%).
 	const Vec3f far(123456.7f, 98765.43f, 87654.32f);

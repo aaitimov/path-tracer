@@ -328,12 +328,14 @@ public float2 barycentrics(TriangleData triangle, float3 origin, float3 directio
 }
 
 // How far a ray that leaves a surface starts off it, relative to the largest coordinate of the
-// triangle's vertices plus the length of the ray that hit it: about 17 steps between floats of
-// that size, comfortably more than the rounding error of a hit's position (computed from the
-// vertices, with barycentric coordinates whose error grows with the ray's length), so the ray
-// cannot hit the surface it leaves. Relative, so that it works at any scale: a fixed distance
-// would be too large for a tiny scene and too small far from the origin.
-static const float kRelativeOffset = 2e-6f;
+// triangle's vertices: about 17 steps between floats of that size, comfortably more than the
+// rounding error of a hit's position, so the ray cannot hit the surface it leaves. The position is
+// a + u e1 + v e2 from the vertices: in the triangle's plane up to the rounding of those terms,
+// however wrong u and v are, so the ray's length does not matter; but a large triangle's points
+// carry the error of its far corners everywhere (a 1e4 ground quad: about 1e-3 even near the
+// origin), so it is the vertices that count, not the hit point. Relative, so that it works at any
+// scale: a fixed distance would be too large for a tiny scene and too small far from the origin.
+public static const float kRelativeOffset = 2e-6f;
 
 /* `hit` (from triangleHit) with the triangle's shading: the vertex normals and texture coordinates
  * interpolated where the ray crosses it, at the barycentric coordinates `uv` (barycentrics). */
@@ -441,7 +443,7 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	const float3 b = abs(triangle.a + triangle.e1);
 	const float3 c = abs(triangle.a + triangle.e2);
 	const float3 largest = max(abs(triangle.a), max(b, c));
-	hit.offset = kRelativeOffset * (max(largest.x, max(largest.y, largest.z)) + t);
+	hit.offset = kRelativeOffset * max(largest.x, max(largest.y, largest.z));
 	// Twice the area the triangle covers in texture coordinates: a flat triangle's are its
 	// barycentric ones, which cover half the unit square.
 	float uvArea = 1.0f;

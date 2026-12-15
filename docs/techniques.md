@@ -263,8 +263,8 @@ below, with code. "PBRT" in the lists means this book.
   could put its origin behind the surface, which it would then hit again (dark specks, "shadow
   acne"). The hit point is computed from the triangle's vertices and the barycentric coordinates,
   not as origin + t * direction (whose error grows with t), and pushed along the normal by 2e-6
-  times the triangle's largest coordinate plus the ray's length: some 17 steps between floats of
-  that size, so a scene works the same at any scale and anywhere (`offsetFrom` in
+  times the triangle's largest coordinate: some 17 steps between floats of that size, so a scene
+  works the same at any scale and anywhere (`offsetFrom` in
   `shaders/scene.slang`; a fixed distance is too large for a tiny scene and too small far from the
   origin). Shadow rays then need no margin at their start, only one at the light's end, which
   grows with the numbers the same way. The price: a ray starts inside the slightly padded BVH box
