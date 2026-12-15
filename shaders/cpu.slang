@@ -86,9 +86,10 @@ export __extern_cpp SurfaceHit slangHitTriangle(TriangleData triangle, float3 or
 															 : noHit();
 }
 
-export __extern_cpp SurfaceHit slangIntersectScene(SceneView scene, float3 origin, float3 direction)
+export __extern_cpp SurfaceHit slangIntersectScene(SceneView scene, float3 origin, float3 direction,
+												   float coneWidth, float coneSpread)
 {
-	return intersectScene(scene, origin, direction);
+	return intersectScene(scene, origin, direction, coneWidth, coneSpread);
 }
 
 export __extern_cpp bool slangRayEntersBox(float3 boxMin, float3 boxMax, float3 origin,
@@ -157,7 +158,7 @@ export __extern_cpp float3 slangTracePath(SceneView scene, LightsView lights, fl
 {
 	Rng rng;
 	rng.key = key;
-	const float3 color = tracePath(scene, lights, origin, direction, rng);
+	const float3 color = tracePath(scene, lights, origin, direction, rng, 0.0f);
 	key = rng.key;
 	return color;
 }
@@ -179,12 +180,13 @@ export __extern_cpp void slangPixelFeatures(SceneView scene, LightsView lights, 
 	normal = features.normal;
 }
 
-export __extern_cpp float3 slangTextureColor(SceneView scene, uint texture, float2 uv)
+export __extern_cpp float3 slangTextureColor(SceneView scene, uint texture, float2 uv,
+											 float footprint)
 {
-	return textureColor(scene, texture, uv);
+	return textureColor(scene, texture, uv, footprint);
 }
 
 export __extern_cpp MaterialData slangMaterialAt(SceneView scene, uint material, float2 uv)
 {
-	return materialAt(scene, material, uv);
+	return materialAt(scene, material, uv, 0.0f);
 }

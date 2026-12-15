@@ -70,14 +70,15 @@ __extern_cpp public struct BvhNode
 }
 
 // A texture: width x height texels at `offset` in SceneView.texels, row by row from the top left,
-// each 8-bit sRGB packed as r | g << 8 | b << 16 | a << 24. Laid out as TextureData in
-// src/texture.h.
+// each 8 bits per channel packed as r | g << 8 | b << 16 | a << 24; then its other mipmap levels,
+// each half the size of the one before (rounded down, at least 1), `levels` in all (mipmapLevels
+// in src/texture.h). Laid out as TextureData in src/texture.h.
 public struct TextureData
 {
 	public uint offset;
 	public uint width;
 	public uint height;
-	public uint pad;
+	public uint levels;
 }
 
 // MaterialData.texture of a material without one.
@@ -111,6 +112,9 @@ __extern_cpp public struct SurfaceHit
 	// `normal`; the two are equal on flat triangles.
 	public float3 shadingNormal;
 	public float2 uv; // texture coordinates
+	// How wide the ray's footprint is here, in texture coordinates: what texture lookups average
+	// over (textureValue). 0 for a ray without a width.
+	public float footprint;
 }
 
 /* Moller-Trumbore ray/triangle intersection (Moller and Trumbore, "Fast, Minimum Storage
@@ -277,6 +281,7 @@ public SurfaceHit noHit()
 	hit.emission = float3(0.0f);
 	hit.shadingNormal = float3(0.0f);
 	hit.uv = float2(0.0f);
+	hit.footprint = 0.0f;
 	return hit;
 }
 
@@ -373,7 +378,9 @@ public SurfaceHit normalMapped(SceneView scene, SurfaceHit hit, uint normalMap, 
 	const float3 t = normalize(tangent);
 	// Mirrored texture coordinates turn v the other way round.
 	const float3 b = dot(cross(n, t), alongV) < 0.0f ? -cross(n, t) : cross(n, t);
-	float3 m = textureValue(scene, normalMap, hit.uv, false) * 2.0f - 1.0f;
+	// The finest level, unfiltered: averaging a normal map's tilts would flatten the surface
+	// without making it any rougher (which Toksvig's or LEAN mapping would add back).
+	float3 m = textureValue(scene, normalMap, hit.uv, false, 0.0f) * 2.0f - 1.0f;
 	m.xy *= scale;
 	const float3 tilted = t * m.x + b * m.y + n * m.z;
 	if (!(dot(tilted, tilted) > 1e-12f))
@@ -388,8 +395,15 @@ public SurfaceHit normalMapped(SceneView scene, SurfaceHit hit, uint normalMap, 
 	return hit;
 }
 
-/* The nearest surface the ray hits (at a distance above 0). `direction` is unit length. */
-public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 direction)
+/* The nearest surface the ray hits (at a distance above 0). `direction` is unit length.
+ *
+ * The ray is the axis of a cone (a ray cone, Akenine-Moller et al. 2019) that is `coneWidth` wide
+ * at its origin and widens by `coneSpread` per unit of distance: the camera ray of a pixel starts
+ * at 0 and widens by the angle a pixel spans. The hit's footprint is that cone's width where it
+ * meets the surface, in texture coordinates; texture lookups average over it (textureValue). Both
+ * 0: a ray without a width, whose lookups read the texture's finest level. */
+public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 direction, float coneWidth,
+								 float coneSpread)
 {
 	float t = 1.#INF;
 	float3 unused = float3(1.0f);
@@ -400,6 +414,9 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	}
 	const TriangleData triangle = scene.triangles[index];
 	SurfaceHit hit = triangleHit(triangle, direction, t);
+	// Twice the area the triangle covers in texture coordinates: a flat triangle's are its
+	// barycentric ones, which cover half the unit square.
+	float uvArea = 1.0f;
 	// A flat triangle keeps its geometric normal, and its texture coordinates are the barycentric
 	// ones (TriangleShading::flat), without reading its shading data: on the GPU that read made a
 	// render about 4% slower.
@@ -407,6 +424,9 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	{
 		const TriangleShadingData shading = scene.shading[index];
 		hit = shadeTriangleHit(hit, triangle, shading, origin, direction);
+		const float2 d1 = shading.uvB - float2(shading.uA, shading.vA);
+		const float2 d2 = shading.uvC - float2(shading.uA, shading.vA);
+		uvArea = abs(d1.x * d2.y - d2.x * d1.y);
 		if ((triangle.smooth & 2u) != 0u)
 		{
 			const MaterialData material = scene.materials[hit.material];
@@ -417,6 +437,19 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	else
 	{
 		hit.uv = barycentrics(triangle, origin, direction);
+	}
+	const float width = coneWidth + coneSpread * t;
+	if (width > 0.0f)
+	{
+		// The cone's cross-section is a circle `width` across; on the surface it stretches into an
+		// ellipse, 1 / cos times as long along the slope. A lookup averages over a square, as wide
+		// as the ellipse's geometric mean (width / sqrt(cos)): it keeps the area, blurring along
+		// the short axis a little and aliasing along the long one a little, instead of blurring a
+		// surface seen at a grazing angle all the way. Texture coordinates per unit of length are
+		// the square root of the ratio of the triangle's areas.
+		const float cosine = max(abs(dot(direction, triangle.normal)), 1e-4f);
+		const float uvPerLength = sqrt(uvArea / length(cross(triangle.e1, triangle.e2)));
+		hit.footprint = width * uvPerLength / sqrt(cosine);
 	}
 	// Only the side the winding normal faces emits.
 	if (hit.frontFace)
@@ -443,16 +476,41 @@ public float3 shadowTransmittance(SceneView scene, float3 origin, float3 directi
 
 // ---- Textures
 
-// The texel in column x and row y (from the top), each wrapped into the image; x and y are within a
-// texel of it (textureValue), so the wrapped values are never negative. sRGB colour is decoded to
-// linear; otherwise each channel is a plain number in [0, 1].
-float3 texel(SceneView scene, TextureData texture, float x, float y, bool srgb)
+// One mipmap level of a texture: width x height texels at `offset` in SceneView.texels.
+struct TextureLevel
 {
-	const float w = float(texture.width);
-	const float h = float(texture.height);
-	const uint column = min(uint(x - w * floor(x / w)), texture.width - 1u);
-	const uint row = min(uint(y - h * floor(y / h)), texture.height - 1u);
-	const uint packed = scene.texels[texture.offset + row * texture.width + column];
+	uint offset;
+	uint width;
+	uint height;
+}
+
+// Level `level` of a texture (below texture.levels): the levels are stored one after the other,
+// each half the size of the one before, rounded down, at least 1.
+TextureLevel textureLevel(TextureData texture, uint level)
+{
+	TextureLevel result;
+	result.offset = texture.offset;
+	result.width = texture.width;
+	result.height = texture.height;
+	for (uint i = 0u; i < level; ++i)
+	{
+		result.offset += result.width * result.height;
+		result.width = max(result.width / 2u, 1u);
+		result.height = max(result.height / 2u, 1u);
+	}
+	return result;
+}
+
+// The texel in column x and row y (from the top), each wrapped into the level; x and y are within
+// a texel of it (bilinear), so the wrapped values are never negative. sRGB colour is decoded to
+// linear; otherwise each channel is a plain number in [0, 1].
+float3 texel(SceneView scene, TextureLevel level, float x, float y, bool srgb)
+{
+	const float w = float(level.width);
+	const float h = float(level.height);
+	const uint column = min(uint(x - w * floor(x / w)), level.width - 1u);
+	const uint row = min(uint(y - h * floor(y / h)), level.height - 1u);
+	const uint packed = scene.texels[level.offset + row * level.width + column];
 	const uint3 channels = uint3(packed & 0xffu, (packed >> 8u) & 0xffu, (packed >> 16u) & 0xffu);
 	if (srgb)
 	{
@@ -462,10 +520,31 @@ float3 texel(SceneView scene, TextureData texture, float x, float y, bool srgb)
 	return float3(channels) / 255.0f;
 }
 
+// A level's value at `wrapped` (texture coordinates in [0, 1)): the four nearest texels, weighted
+// by how near each is (texel centres are at half-integer positions).
+float3 bilinear(SceneView scene, TextureLevel level, float2 wrapped, bool srgb)
+{
+	// Distances from the top left of the image, in texels, from texel centres: in [-0.5, size).
+	const float x = wrapped.x * float(level.width) - 0.5f;
+	const float y = (1.0f - wrapped.y) * float(level.height) - 0.5f;
+	const float x0 = floor(x);
+	const float y0 = floor(y);
+	const float fx = x - x0;
+	const float fy = y - y0;
+	const float3 top =
+		lerp(texel(scene, level, x0, y0, srgb), texel(scene, level, x0 + 1.0f, y0, srgb), fx);
+	const float3 bottom = lerp(texel(scene, level, x0, y0 + 1.0f, srgb),
+							   texel(scene, level, x0 + 1.0f, y0 + 1.0f, srgb), fx);
+	return lerp(top, bottom, fy);
+}
+
 // A texture's value at texture coordinates uv: u runs left to right, v bottom to top (glTF's v,
-// which runs down, is flipped when loading), and the image repeats outside [0, 1]. Bilinear: the
-// four nearest texels, weighted by how near each is (texel centres are at half-integer positions).
-float3 textureValue(SceneView scene, uint index, float2 uv, bool srgb)
+// which runs down, is flipped when loading), and the image repeats outside [0, 1].
+// Averaged over `footprint` (in texture coordinates, SurfaceHit.footprint): from the mipmap level
+// whose texels are that wide and the next finer one, each bilinear, weighted by how near the level
+// is (trilinear filtering; Williams 1983). A footprint of at most a texel reads the finest level,
+// bilinear.
+float3 textureValue(SceneView scene, uint index, float2 uv, bool srgb, float footprint)
 {
 	const TextureData texture = scene.textures[index];
 	// Into [0, 1) first, so that scaling by the size cannot overflow, however large uv is (a
@@ -473,38 +552,49 @@ float3 textureValue(SceneView scene, uint index, float2 uv, bool srgb)
 	float2 wrapped = uv - floor(uv);
 	wrapped.x = isfinite(wrapped.x) ? wrapped.x : 0.0f;
 	wrapped.y = isfinite(wrapped.y) ? wrapped.y : 0.0f;
-	// Distances from the top left of the image, in texels, from texel centres: in [-0.5, size).
-	const float x = wrapped.x * float(texture.width) - 0.5f;
-	const float y = (1.0f - wrapped.y) * float(texture.height) - 0.5f;
-	const float x0 = floor(x);
-	const float y0 = floor(y);
-	const float fx = x - x0;
-	const float fy = y - y0;
-	const float3 top = lerp(texel(scene, texture, x0, y0, srgb),
-							texel(scene, texture, x0 + 1.0f, y0, srgb), fx);
-	const float3 bottom = lerp(texel(scene, texture, x0, y0 + 1.0f, srgb),
-							   texel(scene, texture, x0 + 1.0f, y0 + 1.0f, srgb), fx);
-	return lerp(top, bottom, fy);
+	// The level whose texels are as wide as the footprint (level k's are 2^k of the finest's), for
+	// a texture that is not square by the mean of its sides. Not a number: the finest.
+	const float level =
+		log2(footprint * sqrt(float(texture.width) * float(texture.height)));
+	if (!(level > 0.0f) || texture.levels <= 1u)
+	{
+		return bilinear(scene, textureLevel(texture, 0u), wrapped, srgb);
+	}
+	const float coarsest = float(texture.levels - 1u);
+	if (level >= coarsest)
+	{
+		return bilinear(scene, textureLevel(texture, texture.levels - 1u), wrapped, srgb);
+	}
+	const uint finer = uint(level);
+	const TextureLevel a = textureLevel(texture, finer);
+	TextureLevel b;
+	b.offset = a.offset + a.width * a.height;
+	b.width = max(a.width / 2u, 1u);
+	b.height = max(a.height / 2u, 1u);
+	return lerp(bilinear(scene, a, wrapped, srgb), bilinear(scene, b, wrapped, srgb),
+				level - float(finer));
 }
 
-// The colour of a texture at texture coordinates uv, as linear colour (its texels are sRGB).
-public float3 textureColor(SceneView scene, uint index, float2 uv)
+// The colour of a texture at texture coordinates uv, averaged over `footprint` (textureValue), as
+// linear colour (its texels are sRGB).
+public float3 textureColor(SceneView scene, uint index, float2 uv, float footprint)
 {
-	return textureValue(scene, index, uv, true);
+	return textureValue(scene, index, uv, true, footprint);
 }
 
-// A material at texture coordinates uv: the scene's, with its textures applied there.
-public MaterialData materialAt(SceneView scene, uint index, float2 uv)
+// A material at texture coordinates uv: the scene's, with its textures applied there, averaged
+// over `footprint` (textureValue).
+public MaterialData materialAt(SceneView scene, uint index, float2 uv, float footprint)
 {
 	MaterialData material = scene.materials[index];
 	if (material.texture != kNoTexture)
 	{
-		material.color *= textureColor(scene, material.texture, uv);
+		material.color *= textureColor(scene, material.texture, uv, footprint);
 	}
 	if (material.metallicRoughness != kNoTexture)
 	{
 		// glTF's channels: green is roughness, blue is metalness.
-		const float3 value = textureValue(scene, material.metallicRoughness, uv, false);
+		const float3 value = textureValue(scene, material.metallicRoughness, uv, false, footprint);
 		material.roughness *= value.y;
 		material.metallic *= value.z;
 	}
@@ -512,7 +602,9 @@ public MaterialData materialAt(SceneView scene, uint index, float2 uv)
 }
 
 // What material `index` emits at texture coordinates uv: its emission, times its emissive texture
-// there if it has one (read only for an emitting material).
+// there if it has one (read only for an emitting material). Not averaged over a footprint: light
+// sampling, which has none, finds the same emission as a bounce that hits the light, so the two
+// strategies of multiple importance sampling estimate the same light.
 public float3 emissionAt(SceneView scene, uint index, float2 uv)
 {
 	const float3 emission = scene.materials[index].emission;
@@ -521,11 +613,11 @@ public float3 emissionAt(SceneView scene, uint index, float2 uv)
 		return emission;
 	}
 	const uint map = scene.materials[index].emissiveMap;
-	return map == kNoTexture ? emission : emission * textureColor(scene, map, uv);
+	return map == kNoTexture ? emission : emission * textureColor(scene, map, uv, 0.0f);
 }
 
-// The material at a hit.
+// The material at a hit, averaged over its footprint.
 public MaterialData surfaceMaterial(SceneView scene, SurfaceHit hit)
 {
-	return materialAt(scene, hit.material, hit.uv);
+	return materialAt(scene, hit.material, hit.uv, hit.footprint);
 }

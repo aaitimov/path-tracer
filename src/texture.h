@@ -40,16 +40,32 @@ public:
 	const std::vector<std::uint32_t> &texels() const;
 };
 
+/* How a texture's 8-bit values encode what they stand for: sRGB colour (a material's colour and
+ * emissive textures) or plain numbers in [0, 1] (metalness and roughness, normal maps). Mipmaps
+ * (mipmapLevels) average what the values stand for. */
+enum class TextureEncoding : std::uint8_t
+{
+	srgb,
+	linear,
+};
+
+/* The texture and its mipmaps: each level half the size of the one before (rounded down, at least
+ * 1), down to 1 x 1, each texel the mean of the texels of the level before that it covers (2 or 3
+ * per side). Averaged in linear values, then encoded again as `encoding`. The first level is
+ * `texture` itself. */
+std::vector<Texture> mipmapLevels(const Texture &texture, TextureEncoding encoding);
+
 /* The linear value of each 8-bit sRGB value, 256 of them (the IEC 61966-2-1 curve): the table the
  * shaders decode texels with (SceneView.srgbToLinear). */
 const std::vector<float> &srgbToLinearTable();
 
-/* A texture as the shaders see it: its texels at `offset` in the scene's texel array. The layout
- * is TextureData in shaders/scene.slang (checked in src/shaders.cpp). */
+/* A texture as the shaders see it: its texels at `offset` in the scene's texel array, followed by
+ * those of its other mipmap levels (`levels` in all, mipmapLevels). The layout is TextureData in
+ * shaders/scene.slang (checked in src/shaders.cpp). */
 struct TextureData
 {
 	std::uint32_t offset;
 	std::uint32_t width;
 	std::uint32_t height;
-	std::uint32_t pad = 0;
+	std::uint32_t levels = 1;
 };

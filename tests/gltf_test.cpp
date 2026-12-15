@@ -524,6 +524,19 @@ TEST_CASE("gltf: a metallic-roughness texture varies them across the surface; sp
 	const Material right = materialAtInScene(scene.arrays(), 0, TexCoord(0.75f, 0.5f));
 	CHECK(right.roughness() == doctest::Approx(0.f));
 	CHECK(right.metallic() == doctest::Approx(1.f));
+	// Its mipmaps average the values as numbers too: the 1 x 1 level after the two texels has green
+	// 64, half of 128 (as sRGB colour, the mean of 0.22 and 0 in linear light would be about 92).
+	REQUIRE(scene.arrays().textures[0].levels == 2);
+	CHECK(((scene.arrays().texels[2] >> 8u) & 0xffu) == 64u);
+	// The same image as a base colour as well: a second texture, whose mipmaps average colour.
+	Square both;
+	both.materials =
+		R"([{"pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0}, "baseColorTexture": {"index": 0}}}])";
+	both.extra = square.extra;
+	const LoadedScene bothLoaded = load(both);
+	CHECK(bothLoaded.scene->arrays().textures.size() == 2);
+	CHECK(bothLoaded.scene->material(0).texture() !=
+		  bothLoaded.scene->material(0).metallicRoughness());
 
 	// An emissive texture: details that glow. It multiplies the emission, and unlike a surface that
 	// glows all over it leaves the studio sky on.

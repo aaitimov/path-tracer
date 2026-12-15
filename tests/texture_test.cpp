@@ -314,3 +314,78 @@ TEST_CASE("normal map: blue follows the vertex normals, however the triangles ar
 		grey, towardsU, [](float x, float y) { return TexCoord(1e-6f * x, 1e-6f * y); }, down);
 	CHECK(tiny.x > 0.6f);
 }
+
+TEST_CASE("mipmaps: each level halves the size, down to 1 x 1, averaging what the texels stand for")
+{
+	// 5 x 3: 2 x 1, then 1 x 1.
+	const std::vector<Texture> levels = mipmapLevels(
+		Texture(5, 3, std::vector<std::uint32_t>(15, rgb(10, 20, 30))), TextureEncoding::srgb);
+	REQUIRE(levels.size() == 3);
+	CHECK((levels[0].width() == 5 && levels[0].height() == 3));
+	CHECK((levels[1].width() == 2 && levels[1].height() == 1));
+	CHECK((levels[2].width() == 1 && levels[2].height() == 1));
+	// A uniform texture stays the same colour.
+	CHECK(levels[2].texels()[0] == rgb(10, 20, 30));
+
+	// Black and white average to half the light: linear 0.5, which is sRGB 188 (0.503 against
+	// 187's 0.497), not the 128 an average of the 8-bit values would give. As numbers, 0 and 255
+	// average to 127.5, which rounds to 128. Alpha is always a number.
+	const Texture halves(2, 1, {rgb(0, 0, 0), rgb(255, 255, 255)});
+	CHECK(mipmapLevels(halves, TextureEncoding::srgb)[1].texels()[0] == rgb(188, 188, 188));
+	CHECK(mipmapLevels(halves, TextureEncoding::linear)[1].texels()[0] == rgb(128, 128, 128));
+	const Texture alpha(2, 1, {0x00000000u, 0xff000000u});
+	CHECK(mipmapLevels(alpha, TextureEncoding::srgb)[1].texels()[0] == 0x80000000u);
+
+	// An odd size: the last texel of the next level covers 3 (here all of them).
+	const Texture three(3, 1, {rgb(255, 0, 0), rgb(0, 0, 0), rgb(0, 0, 0)});
+	CHECK(mipmapLevels(three, TextureEncoding::linear)[1].texels()[0] == rgb(85, 0, 0));
+	// A 1 x 1 texture is its only level.
+	CHECK(mipmapLevels(Texture(1, 1, {rgb(1, 2, 3)}), TextureEncoding::srgb).size() == 1);
+}
+
+TEST_CASE("mipmaps: a lookup averages over its footprint, between the two nearest levels")
+{
+	Scene scene;
+	const TextureId id = scene.addTexture(quadrants());
+	const TexCoord red(0.25f, 0.75f);
+	// Up to a texel wide (half the texture), the finest level, bilinear, as without a footprint.
+	checkColor(textureColorInScene(scene.arrays(), id, red, 0.5f), 1.f, 0.f, 0.f);
+	// Two texels or more wide: the 1 x 1 level, the mean of red, green, blue and white in linear
+	// light (0.5 each), as sRGB 188.
+	const float mean = srgbToLinearTable()[188];
+	checkColor(textureColorInScene(scene.arrays(), id, red, 1.f), mean, mean, mean);
+	checkColor(textureColorInScene(scene.arrays(), id, red, 1e30f), mean, mean, mean);
+	// In between, blended by how far up the levels the footprint is: log2(0.75 * 2) of the way.
+	const float w = std::log2(1.5f);
+	checkColor(textureColorInScene(scene.arrays(), id, red, 0.75f), (1.f - w) + w * mean, w * mean,
+			   w * mean);
+	// A footprint that is not a number reads the finest level.
+	checkColor(textureColorInScene(scene.arrays(), id, red, std::nanf("")), 1.f, 0.f, 0.f);
+}
+
+TEST_CASE("mipmaps: a hit's footprint is the cone's width there, in texture coordinates")
+{
+	// A flat triangle 2 x 2 in the xy-plane: its texture coordinates are its barycentric ones, so
+	// a unit of texture coordinates is 2 units long.
+	Scene scene;
+	const MaterialId grey = scene.addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+	scene.addMesh(
+		{Triangle(Point3f(0.f, 0.f, 0.f), Point3f(2.f, 0.f, 0.f), Point3f(0.f, 2.f, 0.f), grey)});
+	// Head on from 4 units away, a cone 0.02 wide at its origin that widens by 0.01 per unit:
+	// 0.06 wide where it hits, which is 0.03 in texture coordinates.
+	const Ray down(Point3f(0.5f, 0.5f, 4.f), Vec3f(0.f, 0.f, -1.f));
+	const std::optional<Intersection> head = intersectScene(scene.arrays(), down, 0.02f, 0.01f);
+	REQUIRE(head.has_value());
+	CHECK(head->footprint == doctest::Approx(0.03f).epsilon(1e-4));
+	// At 60 degrees from the normal (cos 0.5), 8 units away: 0.1 wide, stretched by 1 / sqrt(0.5).
+	const Vec3f slant = glm::normalize(Vec3f(std::sqrt(3.f), 0.f, -1.f));
+	const Ray across(Point3f(0.5f, 0.5f, 0.f) - 8.f * slant, slant);
+	const std::optional<Intersection> slanted =
+		intersectScene(scene.arrays(), across, 0.02f, 0.01f);
+	REQUIRE(slanted.has_value());
+	CHECK(slanted->footprint == doctest::Approx(0.05f / std::sqrt(0.5f)).epsilon(1e-4));
+	// A ray without a width reads the finest level.
+	const std::optional<Intersection> thin = intersectScene(scene.arrays(), down);
+	REQUIRE(thin.has_value());
+	CHECK(thin->footprint == 0.f);
+}

@@ -77,7 +77,7 @@ area shows whatever colour it stores. They repeat outside [0, 1].
   `TANGENT` data is not read, so tilts can show a slight crease along triangle edges where the file's tangents would have
   been smooth). Emission is the emissive factor times `KHR_materials_emissive_strength`, times the emissive texture at each point if
   there is one (a display, a lit visor). Light sampling picks glowing triangles by area, not by how bright their texture is,
-  so a mostly dark emissive texture lights the scene correctly but with more noise. Not read yet: occlusion textures, texture transforms, samplers (textures always repeat), alpha (cut-outs render solid), and
+  so a mostly dark emissive texture lights the scene correctly but with more noise. Not read yet: occlusion textures, texture transforms, samplers (textures always repeat, and are always filtered with mipmaps), alpha (cut-outs render solid), and
   the other material extensions (clearcoat, sheen and so on).
 - **Camera**: the first perspective camera in the scene. The point the viewer orbits around can be given in the camera
   node's `extras` as `{"target": [x, y, z]}` (in world space, ahead of the camera); without it, it is one unit ahead.

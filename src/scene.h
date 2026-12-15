@@ -40,9 +40,10 @@ private:
 	void updateBvh() const;
 
 public:
-	/* Adds a texture to the scene's table and returns its id, for Material::textured. Throws
-	 * std::length_error if the scene's texels would no longer fit 32-bit indices. */
-	TextureId addTexture(const Texture &texture);
+	/* Adds a texture and its mipmaps (mipmapLevels, averaged as `encoding`: sRGB for colour) to the
+	 * scene's table and returns its id, for Material::textured. Throws std::length_error if the
+	 * scene's texels would no longer fit 32-bit indices. */
+	TextureId addTexture(const Texture &texture, TextureEncoding encoding = TextureEncoding::srgb);
 
 	/* Adds a material to the scene's table and returns its id. Objects and lights refer to
 	 * materials by id. Throws std::invalid_argument for a texture not added yet. */
