@@ -230,9 +230,11 @@ public bool stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	{
 		// Straight through a pane (the direction is the ray's), which light sampling sees through:
 		// the same ray goes on past it, for the light at the next hit as if the pane were not
-		// there. Past it by kSurfaceOffset from its plane, as a bounce's origin is; along the ray
-		// that is 1 / cos times as far (at most 1000 times, for a ray almost along the pane).
-		path.tMin = hit.t + kSurfaceOffset / max(abs(dot(direction, hit.normal)), 1e-3f);
+		// there. Past it by kSurfaceOffset from its plane, as a bounce's origin is, which along
+		// the ray is 1 / cos times as far; but never more than 4 kSurfaceOffset along the ray, so
+		// that a ray almost along the pane cannot skip a frame or wall just behind it (it passes
+		// closer to the pane's plane then, a little more likely to find the pane again).
+		path.tMin = hit.t + kSurfaceOffset / max(abs(dot(direction, hit.normal)), 0.25f);
 		path.specularBounce = countedInFull;
 		path.previousBsdfPdf = previousBsdfPdf;
 	}
