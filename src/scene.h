@@ -102,6 +102,10 @@ public:
 	float lightPdfSolidAngle(const Point3f &from, const Point3f &point,
 							 const Normal3f &normal) const;
 
+	/* True if no opaque surface lies between the two points. Occluders at `pointFrom` count: a
+	 * point on a surface must first be moved off it (as the renderer does, offsetFrom in
+	 * shaders/scene.slang). Near `point` they do not, so a point on a light is not shadowed by
+	 * the light. */
 	bool isPointVisible(const Point3f &pointFrom, const Point3f &point) const;
 
 	/* The arrays the shaders read, with the BVH up to date. */

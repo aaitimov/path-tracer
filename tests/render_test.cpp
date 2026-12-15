@@ -885,9 +885,12 @@ TEST_CASE("path: the sun shines through a window pane, dimmed by its colour and 
 	const Vec3f towardsSun = glm::normalize(Vec3f(std::sqrt(3.f), 1.f, 0.f));
 	scene->addPointLight({towardsSun, 4.f, Color(1.f, 1.f, 1.f), 1});
 	const Point3f lit(-6.f, 0.f, 5.f);
-	const Point3f centre = lit + towardsSun * 100.f;
 	const Vec3f u(0.f, 0.f, 1.f);
 	const Vec3f v = glm::cross(towardsSun, u);
+	// The pane's centre a little to the side of where the ray crosses it: right on the diagonal
+	// between its two triangles, the shadow ray would cross both (neighbours overlap by
+	// kEdgeEpsilon), and the pane would dim the light twice.
+	const Point3f centre = lit + towardsSun * 100.f + 0.3f * u;
 	scene->addMesh({Triangle(centre - u - v, centre + u - v, centre + u + v, pane),
 					Triangle(centre - u - v, centre + u + v, centre - u + v, pane)});
 	const Renderer renderer = pathTracer(std::move(scene));
@@ -968,6 +971,59 @@ TEST_CASE("path: a ray through a pane at a grazing angle still hits a wall just 
 		const Color c = renderer.tracePath(Ray(Point3f(0.f, 0.01f, -5.f), direction), rng);
 		CHECK(c.r == 0.f);
 	}
+}
+
+TEST_CASE("path: a scene ten thousand times smaller, or far from the origin, is lit the same")
+{
+	// A grey floor at y = 0, a black square 5 above it around x = z = 0, and a point light 10
+	// above the origin; no sky. Seen straight down, the point under the square is in its shadow
+	// (0), and the point at x = 8 gets the light's direct light alone (a bounce finds the black
+	// square or nothing). The same scene scaled down by 1e4 (the light 1e8 times dimmer, so that
+	// the light at the floor stays the same) or moved 1e5 away from the origin must agree: the
+	// offsets that keep a ray off the surface it leaves cannot be a fixed distance, which is larger
+	// than the small scene's square's height (#50).
+	const auto shade = [](float scale, const Vec3f &shift, float x, float height = 15.f) {
+		const auto at = [&](float px, float py, float pz) {
+			return Point3f(px * scale, py * scale, pz * scale) + shift;
+		};
+		auto scene = std::make_unique<Scene>();
+		const MaterialId grey = scene->addMaterial(Material::diffuse(Color(0.5f, 0.5f, 0.5f)));
+		const MaterialId black = scene->addMaterial(Material::diffuse(Color(0.f, 0.f, 0.f)));
+		scene->addMesh(
+			{Triangle(at(-20.f, 0.f, -20.f), at(-20.f, 0.f, 20.f), at(20.f, 0.f, 20.f), grey),
+			 Triangle(at(-20.f, 0.f, -20.f), at(20.f, 0.f, 20.f), at(20.f, 0.f, -20.f), grey)});
+		scene->addMesh(
+			{Triangle(at(-1.f, 5.f, -1.f), at(-1.f, 5.f, 1.f), at(1.f, 5.f, 1.f), black),
+			 Triangle(at(-1.f, 5.f, -1.f), at(1.f, 5.f, 1.f), at(1.f, 5.f, -1.f), black)});
+		scene->addPointLight({at(0.f, 10.f, 0.f), 100.f * scale * scale, Color(1.f, 1.f, 1.f)});
+		const Renderer renderer = pathTracer(std::move(scene));
+		double sum = 0.0;
+		const unsigned n = 64;
+		for (unsigned i = 0; i < n; ++i)
+		{
+			Rng rng(3, i, 0, 0);
+			sum += renderer.tracePath(Ray(at(x, height, 0.3f), Vec3f(0.f, -1.f, 0.f)), rng).r;
+		}
+		return sum / n;
+	};
+	// Direct light at (8, 0, 0.3): 0.5 / pi times the light's 100 / (4 pi) per steradian, times
+	// cos / d^2, with d^2 = 164.09 and cos = 10 / d.
+	const double lit = shade(1.f, Vec3f(0.f), 8.f);
+	// (Approx's scale 0 makes the tolerances relative: the values are far below 1.)
+	CHECK(lit == doctest::Approx(0.5 / 3.14159265 * 100.0 / (4.0 * 3.14159265) * 10.0 /
+								 std::pow(164.09, 1.5))
+					 .epsilon(1e-3)
+					 .scale(0.0));
+	CHECK(shade(1.f, Vec3f(0.f), 0.f) == 0.0);
+	CHECK(shade(1e-4f, Vec3f(0.f), 8.f) == doctest::Approx(lit).epsilon(0.01).scale(0.0));
+	CHECK(shade(1e-4f, Vec3f(0.f), 0.f) == 0.0);
+	// Seen from far away (a telephoto camera): the offset does not grow with the ray's length.
+	CHECK(shade(1e-4f, Vec3f(0.f), 8.f, 1e8f) == doctest::Approx(lit).epsilon(0.01).scale(0.0));
+	// Far away, a float's spacing is about 1/128, more than the fixed offset was. The offset there
+	// is 0.25, which brings the point light sampling starts from that much nearer the light (2%).
+	const Vec3f far(123456.7f, 98765.43f, 87654.32f);
+	CHECK(shade(1.f, far, 8.f) == doctest::Approx(lit).epsilon(0.05).scale(0.0));
+	CHECK(shade(1.f, far, 0.f) == 0.0);
 }
 
 TEST_CASE("path: a light behind the surface does not light it, even when nothing is in between")

@@ -123,9 +123,9 @@ TEST_CASE("bvh: shadow queries match a loop over all triangles")
 	{
 		const Ray ray = randomRay(gen);
 		const float tMax = distance(gen);
-		const bool expected = bruteForceOccluded(soup.triangles, ray, 1e-3f, tMax);
-		// isPointVisible ignores hits within 1e-3 of either end.
-		const Point3f target = ray.origin + ray.direction * (tMax + 1e-3f);
+		const bool expected = bruteForceOccluded(soup.triangles, ray, 0.f, tMax);
+		// isPointVisible ignores hits within a tiny relative margin of the target end only.
+		const Point3f target = ray.origin + ray.direction * tMax;
 		CHECK(soup.scene->isPointVisible(ray.origin, target) == !expected);
 		blocked += expected;
 	}

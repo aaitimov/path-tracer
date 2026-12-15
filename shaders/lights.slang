@@ -10,17 +10,14 @@ import bsdf;
 import random;
 import scene;
 
-// Occluders closer than this to either end of a shadow ray are ignored. At the target end a point
-// lying on a surface (a sample on a ceiling light that is coplanar with other geometry) is not
-// shadowed by it; at the start it keeps the surface the ray leaves from from shadowing itself.
-static const float kShadowEpsilon = 1e-3f;
-
 // How far a shadow ray towards a sun looks: past anything in a scene.
 static const float kFarAway = 1e30f;
 
-// At the target end the margin also grows with the numbers involved, because the rounding error of
-// a hit distance does: the target may be on an emitting triangle, which must not block the ray
-// aimed at it.
+// Occluders this close to the target end of a shadow ray, relative to the numbers involved (the
+// rounding error of a hit distance grows with them), are ignored: a point lying on a surface (a
+// sample on a ceiling light that is coplanar with other geometry, or on the emitting triangle
+// itself) is not shadowed by it. The start needs no margin: shadow rays start off the surface
+// (offsetFrom in shaders/scene.slang).
 static const float kShadowRelativeEpsilon = 2e-6f;
 
 static const float kInvPi = 0.318309886183790671538f;
@@ -277,15 +274,14 @@ public float3 pointTransmittance(SceneView scene, float3 from, float3 point)
 {
 	const float3 toPoint = point - from;
 	const float distance = length(toPoint);
-	if (distance <= kShadowEpsilon)
+	if (!(distance > 0.0f))
 	{
 		return float3(1.0f);
 	}
 	const float3 magnitude = abs(point);
 	const float size = max(magnitude.x, max(magnitude.y, magnitude.z)) + distance;
-	const float maxT = distance - max(kShadowEpsilon, kShadowRelativeEpsilon * size);
-	// Hits within epsilon of the start are the surface the ray leaves from.
-	return shadowTransmittance(scene, from, toPoint / distance, kShadowEpsilon, maxT);
+	const float maxT = distance - kShadowRelativeEpsilon * size;
+	return shadowTransmittance(scene, from, toPoint / distance, 0.0f, maxT);
 }
 
 // True if no opaque surface lies between the two points.
@@ -406,7 +402,7 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 		sample.emission =
 			skyRadiance(lights, sample.direction) *
 			shadowTransmittance(scene, shadowOrigin(from, shift, sample.direction), sample.direction,
-								kShadowEpsilon, kFarAway);
+								0.0f, kFarAway);
 		return sample;
 	}
 
@@ -419,7 +415,7 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 		sample.direction = light.position;
 		const float3 transmittance =
 			shadowTransmittance(scene, shadowOrigin(from, shift, light.position), light.position,
-								kShadowEpsilon, kFarAway);
+								0.0f, kFarAway);
 		sample.emission = light.color * light.intensity * transmittance;
 		return sample;
 	}
