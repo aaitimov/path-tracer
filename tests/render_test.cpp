@@ -945,6 +945,31 @@ TEST_CASE("path: a pane that reflects nothing changes nothing, also for lights b
 	CHECK(meanWith(true, Color(0.5f, 0.5f, 0.5f)) == doctest::Approx(0.5 * without).epsilon(0.03));
 }
 
+TEST_CASE("path: a ray through a pane at a grazing angle still hits a wall just behind it")
+{
+	// A pane that reflects nothing (IOR 1) in the plane y = 0, crossed at cos 0.002, and a black
+	// wall across the ray 0.2 past the crossing: the path must stop at the wall (0), not miss it
+	// and see the sky (2) behind it.
+	auto scene = std::make_unique<Scene>();
+	const MaterialId pane = scene->addMaterial(Material::thinGlass(Color(1.f, 1.f, 1.f), 1.f));
+	const MaterialId black = scene->addMaterial(Material::diffuse(Color(0.f, 0.f, 0.f)));
+	scene->addMesh({Triangle(Point3f(-10.f, 0.f, -10.f), Point3f(-10.f, 0.f, 10.f),
+							 Point3f(10.f, 0.f, 10.f), pane),
+					Triangle(Point3f(-10.f, 0.f, -10.f), Point3f(10.f, 0.f, 10.f),
+							 Point3f(10.f, 0.f, -10.f), pane)});
+	scene->addMesh({Triangle(Point3f(-1.f, -1.f, 0.2f), Point3f(1.f, -1.f, 0.2f),
+							 Point3f(0.f, 1.f, 0.2f), black)});
+	scene->setSky({Color(2.f, 2.f, 2.f), Color(2.f, 2.f, 2.f)});
+	const Renderer renderer = pathTracer(std::move(scene));
+	const Vec3f direction = glm::normalize(Vec3f(0.f, -0.002f, 1.f));
+	for (unsigned i = 0; i < 8; ++i)
+	{
+		Rng rng(5, i, 0, 0);
+		const Color c = renderer.tracePath(Ray(Point3f(0.f, 0.01f, -5.f), direction), rng);
+		CHECK(c.r == 0.f);
+	}
+}
+
 TEST_CASE("path: a light behind the surface does not light it, even when nothing is in between")
 {
 	// The point light is a hair below the triangle's plane and beyond its edge, so the shadow ray

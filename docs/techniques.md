@@ -223,7 +223,15 @@ below, with code. "PBRT" in the lists means this book.
   time. And each GPU thread renders several pixels, starting a new path as soon as one ends ("path
   regeneration"): the 32 threads of a SIMD group run in step, so otherwise all of them wait for the
   longest path among them. On an M1, a 512x512 pass of the Cornell box takes 22 ms on the GPU
-  against 48 ms on all 8 CPU cores. Read: Aila and Laine, "Understanding the Efficiency of Ray
+  against 48 ms on all 8 CPU cores. A third thing is registers: the whole renderer is one kernel, so
+  the registers its busiest point needs decide how many threads the GPU keeps running at once, for
+  every scene. The path's state (`PathState`) and what the kernel loop keeps between paths count
+  most, since they stay live through all of a bounce: a few floats less took the kernel from 384
+  to 448 threads per group (the pipeline's `maxTotalThreadsPerThreadgroup` shows it), 7-9% faster
+  on every scene (#150). So the path keeps no point of its own for MIS across window panes (it
+  moves `tMin` past a pane instead of the origin), `stepPath` returns whether the path goes on
+  rather than storing it, and the kernel adds each sample to the pixel's mean in memory rather
+  than holding the mean. Read: Aila and Laine, "Understanding the Efficiency of Ray
   Traversal on GPUs" (HPG 2009), which also describes regeneration; Laine, Karras, Aila,
   "Megakernels Considered Harmful: Wavefront Path Tracing on GPUs" (HPG 2013), a possible next
   step (not planned; #110).

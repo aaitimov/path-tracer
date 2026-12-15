@@ -112,35 +112,31 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	lights.environmentConditional = environmentConditional;
 	lights.environmentSampled = pass.environmentSampled;
 
-	uint x = pixel % width;
-	uint y = pixel / width;
-	float3 mean = loadPixel(pixel);
+	// Only the pixel's index is kept from one path to the next: its coordinates are worked out
+	// again and its mean is read and written in memory for each sample, so that the registers they
+	// would take are free during the bounces (fewer registers per thread, more threads at once;
+	// docs/techniques.md, "GPU path tracing").
 	uint done = 0u; // samples of this pixel finished in this pass
-	Rng rng = makeRng(pass.seedLow, pass.seedHigh, x, y, pass.before);
-	PathState path = startCameraPath(pass.camera, x, y, rng);
+	Rng rng = makeRng(pass.seedLow, pass.seedHigh, pixel % width, pixel / width, pass.before);
+	PathState path = startCameraPath(pass.camera, pixel % width, pixel / width, rng);
 	while (true)
 	{
-		stepPath(scene, lights, path, rng, pixelSpread(pass.camera));
-		if (!path.done)
+		if (stepPath(scene, lights, path, rng, pixelSpread(pass.camera)))
 		{
 			continue;
 		}
 		++done;
-		mean = addSample(mean, pass.before + done, path.color);
+		storePixel(pixel, addSample(loadPixel(pixel), pass.before + done, path.color));
 		if (done == pass.samples)
 		{
-			storePixel(pixel, mean);
 			pixel += pass.threads;
 			if (pixel >= end)
 			{
 				return;
 			}
-			x = pixel % width;
-			y = pixel / width;
-			mean = loadPixel(pixel);
 			done = 0u;
 		}
-		rng = makeRng(pass.seedLow, pass.seedHigh, x, y, pass.before + done);
-		path = startCameraPath(pass.camera, x, y, rng);
+		rng = makeRng(pass.seedLow, pass.seedHigh, pixel % width, pixel / width, pass.before + done);
+		path = startCameraPath(pass.camera, pixel % width, pixel / width, rng);
 	}
 }

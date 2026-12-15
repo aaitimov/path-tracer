@@ -189,7 +189,7 @@ bool emits(SceneView scene, uint material)
 /* Walks the BVH. With anyHit, stops at the first opaque primitive crossed at a distance in (tMin,
  * tMax) and returns its index (or kNoPrimitive); window panes (Material::thinGlass) it crosses
  * instead multiply `transmittance` by what they let through. Otherwise finds the nearest hit at a
- * distance above 0 and returns its index, with the distance in tMax. Of exactly equally distant
+ * distance above tMin and returns its index, with the distance in tMax. Of exactly equally distant
  * hits an emitting one wins (a light lying in a ceiling shows), and otherwise the one added to the
  * scene first (the lowest TriangleData.id), whatever order the tree visits them in.
  *
@@ -250,7 +250,7 @@ uint traverse(SceneView scene, float3 origin, float3 direction, float tMin, inou
 			}
 			// Behind the nearest hit so far: no need to read its material (about 2% of a render of
 			// a big scene).
-			if (!(t > 0.0f) || (best != kNoPrimitive && t > tMax))
+			if (!(t > tMin) || (best != kNoPrimitive && t > tMax))
 			{
 				continue;
 			}
@@ -395,19 +395,20 @@ public SurfaceHit normalMapped(SceneView scene, SurfaceHit hit, uint normalMap, 
 	return hit;
 }
 
-/* The nearest surface the ray hits (at a distance above 0). `direction` is unit length.
+/* The nearest surface the ray hits at a distance above tMin (at least 0). `direction` is unit
+ * length.
  *
  * The ray is the axis of a cone (a ray cone, Akenine-Moller et al. 2019) that is `coneWidth` wide
  * at its origin and widens by `coneSpread` per unit of distance: the camera ray of a pixel starts
  * at 0 and widens by the angle a pixel spans. The hit's footprint is that cone's width where it
  * meets the surface, in texture coordinates; texture lookups average over it (textureValue). Both
  * 0: a ray without a width, whose lookups read the texture's finest level. */
-public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 direction, float coneWidth,
-								 float coneSpread)
+public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 direction, float tMin,
+								 float coneWidth, float coneSpread)
 {
 	float t = 1.#INF;
 	float3 unused = float3(1.0f);
-	const uint index = traverse(scene, origin, direction, 0.0f, t, false, unused);
+	const uint index = traverse(scene, origin, direction, tMin, t, false, unused);
 	if (index == kNoPrimitive)
 	{
 		return noHit();
