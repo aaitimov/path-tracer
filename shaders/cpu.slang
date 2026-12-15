@@ -89,7 +89,7 @@ export __extern_cpp SurfaceHit slangHitTriangle(TriangleData triangle, float3 or
 export __extern_cpp SurfaceHit slangIntersectScene(SceneView scene, float3 origin, float3 direction,
 												   float coneWidth, float coneSpread)
 {
-	return intersectScene(scene, origin, direction, coneWidth, coneSpread);
+	return intersectScene(scene, origin, direction, 0.0f, coneWidth, coneSpread);
 }
 
 export __extern_cpp bool slangRayEntersBox(float3 boxMin, float3 boxMax, float3 origin,

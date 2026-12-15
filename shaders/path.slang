@@ -57,8 +57,14 @@ bool isBlack(float3 color)
 // the threads it runs in step with (shaders/gpu.slang).
 public struct PathState
 {
-	public float3 origin;	 // of the next ray
+	// Of the next ray, which looks for hits beyond `tMin` along it. When the path passes straight
+	// through a window pane (thin glass), the ray stays and only tMin moves past the pane: the
+	// origin stays where light sampling last started, which the MIS weight of an emitter the ray
+	// hits needs (light sampling sees through panes), and a point less to keep is fewer GPU
+	// registers.
+	public float3 origin;
 	public float3 direction; // of the next ray, unit length
+	public float tMin;
 	public float3 color;	 // the light gathered so far
 	public float3 throughput; // what the light reaching the next ray's origin is multiplied by
 	// The BSDF sampling pdf of the last bounce direction, for the MIS weight of an emitter it hits.
@@ -68,11 +74,6 @@ public struct PathState
 	// Emission that light sampling did not look for is added in full after such a bounce, and at
 	// the camera.
 	public bool specularBounce;
-	// Where light sampling last started: the MIS weight of an emitter a bounce hits uses the
-	// distance from here. It stays put when the path passes straight through a window pane, which
-	// light sampling sees through.
-	public float3 lightSamplingOrigin;
-	public bool done; // the path has ended; `color` is its estimate
 	// How wide the cone around the next ray is at its origin (intersectScene). It starts at 0 at
 	// the camera and widens by the pixel's angle over the length of the path, as if every bounce
 	// were off a flat mirror: narrower than the cone after a rough bounce really is, so textures
@@ -91,20 +92,21 @@ public PathState startPath(float3 origin, float3 direction)
 	path.previousBsdfPdf = 0.0f;
 	path.depth = 0u;
 	path.specularBounce = false;
-	path.lightSamplingOrigin = origin;
-	path.done = false;
+	path.tMin = 0.0f;
 	path.coneWidth = 0.0f;
 	return path;
 }
 
 // Follows the path for one bounce: finds the surface its ray hits, adds the light seen there and
-// the light sampled from it, and picks the next direction. Sets `done` when the path ends. The
-// path's cone widens by `coneSpread` per unit of distance (pixelSpread; 0: no texture filtering).
-public void stepPath(SceneView scene, LightsView lights, inout PathState path, inout Rng rng,
+// the light sampled from it, and picks the next direction. Returns false when the path ends, with
+// its estimate in `color` (a return value rather than a member, so that the GPU keeps no register
+// for it from one bounce to the next). The path's cone widens by `coneSpread` per unit of distance
+// (pixelSpread; 0: no texture filtering).
+public bool stepPath(SceneView scene, LightsView lights, inout PathState path, inout Rng rng,
 					 float coneSpread)
 {
 	const SurfaceHit hit =
-		intersectScene(scene, path.origin, path.direction, path.coneWidth, coneSpread);
+		intersectScene(scene, path.origin, path.direction, path.tMin, path.coneWidth, coneSpread);
 	if (!hit.found)
 	{
 		// The ray leaves the scene and sees the sky. Light sampling never picks the gradient sky,
@@ -119,8 +121,7 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 			weight = powerHeuristic(path.previousBsdfPdf, lightPdf);
 		}
 		path.color = path.color + path.throughput * skyRadiance(lights, path.direction) * weight;
-		path.done = true;
-		return;
+		return false;
 	}
 
 	// The hit point pushed slightly off the surface, on the side the ray arrived from (the normal
@@ -147,7 +148,7 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 			// for a light's emitting side it is the winding normal.
 			const float3 hitPoint = path.origin + path.direction * hit.t;
 			const float lightPdf =
-				lightPdfSolidAngle(lights, path.lightSamplingOrigin, hitPoint, hit.normal);
+				lightPdfSolidAngle(lights, path.origin, hitPoint, hit.normal);
 			const float weight = powerHeuristic(path.previousBsdfPdf, lightPdf);
 			path.color = path.color + path.throughput * hit.emission * weight;
 		}
@@ -221,26 +222,28 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	// through: the path ends.
 	if ((dot(direction, normal) > 0.0f) != (dot(direction, hit.normal) > 0.0f))
 	{
-		path.done = true;
-		return;
+		return false;
 	}
 
-	// A direction through the surface (refraction) starts on the far side of it.
 	const bool through = dot(direction, hit.normal) < 0.0f;
-	path.origin = through ? point - 2.0f * kSurfaceOffset * hit.normal : point;
-	path.direction = direction;
-	path.coneWidth += coneSpread * hit.t;
 	if (through && material.type == kThinGlass)
 	{
-		// Straight through a pane, which light sampling sees through: for the light at the next
-		// hit, as if the pane were not there.
+		// Straight through a pane (the direction is the ray's), which light sampling sees through:
+		// the same ray goes on past it, for the light at the next hit as if the pane were not
+		// there. Past it by kSurfaceOffset from its plane, as a bounce's origin is; along the ray
+		// that is 1 / cos times as far (at most 1000 times, for a ray almost along the pane).
+		path.tMin = hit.t + kSurfaceOffset / max(abs(dot(direction, hit.normal)), 1e-3f);
 		path.specularBounce = countedInFull;
 		path.previousBsdfPdf = previousBsdfPdf;
 	}
 	else
 	{
+		// A direction through the surface (refraction) starts on the far side of it.
+		path.origin = through ? point - 2.0f * kSurfaceOffset * hit.normal : point;
+		path.direction = direction;
+		path.tMin = 0.0f;
+		path.coneWidth += coneSpread * hit.t;
 		path.previousBsdfPdf = pdf;
-		path.lightSamplingOrigin = path.origin;
 		// At rough glass light sampling covers only the directions out of the glass (above): a
 		// light found by a bounce into the glass, or kept inside it, counts in full.
 		if (roughGlass && through == hit.frontFace)
@@ -256,21 +259,19 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	// not show it).
 	if (!(p > 0.0f) || any(isnan(path.throughput)))
 	{
-		path.done = true;
-		return;
+		return false;
 	}
 	if (path.depth > 3u)
 	{
 		setDimension(rng, bounceDimension(path.depth, 6u));
 		if (nextFloat(rng) > p)
 		{
-			path.done = true;
-			return;
+			return false;
 		}
 		path.throughput = path.throughput / p;
 	}
 	++path.depth;
-	path.done = path.depth >= kMaxPathDepth;
+	return path.depth < kMaxPathDepth;
 }
 
 // The light arriving at `origin` from `direction` (unit length), estimated with one random path
@@ -279,9 +280,8 @@ public float3 tracePath(SceneView scene, LightsView lights, float3 origin, float
 						inout Rng rng, float coneSpread)
 {
 	PathState path = startPath(origin, direction);
-	while (!path.done)
+	while (stepPath(scene, lights, path, rng, coneSpread))
 	{
-		stepPath(scene, lights, path, rng, coneSpread);
 	}
 	return path.color;
 }
@@ -352,7 +352,7 @@ public PixelFeatures pixelFeatures(SceneView scene, LightsView lights, CameraDat
 		for (uint bounce = 0u; bounce < kFeatureMirrorBounces; ++bounce)
 		{
 			const SurfaceHit hit =
-				intersectScene(scene, origin, direction, coneWidth, pixelSpread(camera));
+				intersectScene(scene, origin, direction, 0.0f, coneWidth, pixelSpread(camera));
 			if (!hit.found)
 			{
 				// The sky, like any light, has albedo 1 (and no normal); no sky stays black.
