@@ -127,7 +127,7 @@ Four spheres outdoors (`--scene scenes/outdoor-spheres.gltf --tone-map filmic --
 ## Current state
 
 - Triangle meshes, in one bounding volume hierarchy over the whole scene (built with the surface area heuristic)
-- Three materials. Opaque surfaces are all glTF's metallic-roughness material: a blend, by metalness, of a metal (a GGX microfacet reflection tinted by the base colour) and a dielectric (a diffuse base under a clear coat), with a roughness, all three of which a texture can vary across the surface, and glTF's specular weight, which at 0 removes the coat and leaves a matt (Lambertian) surface; glTF's diffuse transmission makes it a thin translucent sheet that lets part of its diffuse light through (the lampshade in the night room). There are no perfect mirrors: roughness 0 is a very sharp reflection (`scenes/cornell-mirror-spheres.gltf`). Clear ones are glass (refraction with exact Fresnel, smooth or frosted by a roughness; `scenes/cornell-glass.gltf`, and the frosted sphere in `scenes/outdoor-spheres.gltf`) and thin glass (a window pane that shadow rays pass through)
+- Three materials. Opaque surfaces are all glTF's metallic-roughness material: a blend, by metalness, of a metal (a GGX microfacet reflection tinted by the base colour, with the light that bounces between microfacets given back, so a rough metal is not too dark) and a dielectric (a diffuse base under a clear coat), with a roughness, all three of which a texture can vary across the surface, and glTF's specular weight, which at 0 removes the coat and leaves a matt (Lambertian) surface; glTF's diffuse transmission makes it a thin translucent sheet that lets part of its diffuse light through (the lampshade in the night room). There are no perfect mirrors: roughness 0 is a very sharp reflection (`scenes/cornell-mirror-spheres.gltf`). Clear ones are glass (refraction with exact Fresnel, smooth or frosted by a roughness; `scenes/cornell-glass.gltf`, and the frosted sphere in `scenes/outdoor-spheres.gltf`) and thin glass (a window pane that shadow rays pass through)
 - Next-event estimation combined with BSDF sampling by multiple importance sampling (power heuristic)
 - A gradient sky, or an environment map (an HDRI, from a Radiance `.hdr` file) that lights the scene, importance-sampled by its brightness
 - Exposure and tone mapping (clip or a filmic curve) for the saved and shown image
@@ -140,7 +140,7 @@ Four spheres outdoors (`--scene scenes/outdoor-spheres.gltf --tone-map filmic --
 - A realtime viewer that refines the image as you orbit, pan and zoom ([docs/viewer.md](docs/viewer.md))
 - Unit tests plus a statistical render regression test, and tests that compare the GPU's images with the CPU's; renders with the same seed are reproducible
 
-What is left is in the GitHub issues: the HDRI sky and the rest of glTF import (#117), subsurface scattering (#135), multiple scattering for rough metals (#136), known correctness leftovers (#50), an include lint (#48), and ideas that are not planned (#110: a GPU backend for Linux and Windows, wavefront path tracing, more viewer features).
+What is left is in the GitHub issues: texture filtering and the rest of glTF's texture features (#117), subsurface scattering (#135), multiple scattering for rough glass (#136), known correctness leftovers (#50), an include lint (#48), and ideas that are not planned (#110: a GPU backend for Linux and Windows, wavefront path tracing, more viewer features).
 
 ## Conventions
 

@@ -4,6 +4,8 @@
 // vectors away from the surface, and `normal` is the unit normal on the side the ray arrived from.
 module bsdf;
 
+import ggx_albedo;
+
 // Must match Material::Type in src/material.h (checked in src/shaders.cpp).
 public static const uint kStandard = 0u;  // glTF's metallic-roughness: see Material::standard
 public static const uint kGlass = 1u;
@@ -164,6 +166,162 @@ float pdfGgx(float alpha, float3 wi, float3 wo, float3 normal)
         return 0.0f;
     const float3 h = normalize(wi + wo);
     return smithG1(cosO, alpha) * ggxD(dot(normal, h), alpha) / (4.0f * cosO);
+}
+
+// ---- Multiple scattering (Kulla and Conty, "Revisiting Physically Based Shading at Imageworks",
+// SIGGRAPH 2017). evalGgx is light that bounces once off the microfacets; light that bounces
+// between them is lost, up to 69% for a rough metal. The lobe below gives it back: with a Fresnel
+// term of 1 the two together reflect all the light at every angle. It is reciprocal:
+// (1 - E(wi)) (1 - E(wo)) / (pi (1 - Eavg)), with E the share evalGgx reflects and 1 - Eavg the
+// share it loses on average (shaders/ggx_albedo.slang, from scripts/make_ggx_albedo.py), times a
+// colour for the Fresnel term over the bounces. The tables are interpolated linearly, between
+// roughnesses too, the same way for E and for the loss, so the lobe stays consistent with them.
+
+// Where `roughness` falls between the tables' rows: the row below and the weight of the one above.
+void ggxRow(float roughness, out uint row, out float weight)
+{
+    const float y = clamp(roughness, 0.0f, 1.0f) * float(kGgxAlbedoRoughnesses - 1u);
+    row = min(uint(y), kGgxAlbedoRoughnesses - 2u);
+    weight = y - float(row);
+}
+
+// E(cosTheta) in one row of the table.
+float ggxAlbedoInRow(uint row, float cosTheta)
+{
+    const float x = clamp(cosTheta, 0.0f, 1.0f) * float(kGgxAlbedoCosines - 1u);
+    const uint column = min(uint(x), kGgxAlbedoCosines - 2u);
+    const uint i = row * kGgxAlbedoCosines + column;
+    return lerp(kGgxAlbedo[i], kGgxAlbedo[i + 1u], x - float(column));
+}
+
+// E(cosTheta, roughness).
+float ggxAlbedo(float cosTheta, float roughness)
+{
+    uint row;
+    float weight;
+    ggxRow(roughness, row, weight);
+    return lerp(ggxAlbedoInRow(row, cosTheta), ggxAlbedoInRow(row + 1u, cosTheta), weight);
+}
+
+// 1 - Eavg in one row: twice the integral of (1 - E) * cos over the hemisphere's cosines.
+float ggxLossInRow(uint row)
+{
+    return 2.0f * kGgxLoss[row * kGgxAlbedoCosines + kGgxAlbedoCosines - 1u];
+}
+
+// 1 - Eavg(roughness).
+float ggxLoss(float roughness)
+{
+    uint row;
+    float weight;
+    ggxRow(roughness, row, weight);
+    return lerp(ggxLossInRow(row), ggxLossInRow(row + 1u), weight);
+}
+
+// Below this loss the lobe is left out: it would add less than 0.01% (and divide 0 by 0).
+static const float kMinGgxLoss = 1e-4f;
+
+// The multiple-scattering lobe of a metal of colour `f0`.
+float3 evalGgxMultiple(float3 f0, float roughness, float3 wi, float3 wo, float3 normal)
+{
+    const float cosI = dot(wi, normal);
+    const float cosO = dot(wo, normal);
+    const float loss = ggxLoss(roughness);
+    if (!(cosI > 0.0f && cosO > 0.0f) || !(loss > kMinGgxLoss))
+        return float3(0.0f);
+    // The Fresnel term averaged over the hemisphere (Schlick's, exactly: f0 + (1 - f0) / 21), and
+    // what it leaves of the light after the bounces between facets (a geometric series): white
+    // for a white metal, darker and more saturated than f0 for a coloured one.
+    const float3 fresnel = f0 + (float3(1.0f) - f0) / 21.0f;
+    const float3 colour = fresnel * fresnel * (1.0f - loss) / (float3(1.0f) - fresnel * loss);
+    return colour * ((1.0f - ggxAlbedo(cosI, roughness)) * (1.0f - ggxAlbedo(cosO, roughness)) /
+                     (kPi * loss));
+}
+
+// The density with which sampleGgxMultiple picks wi: the lobe's shape, (1 - E(wi)) * cos / (pi *
+// (1 - Eavg)), so that its samples all weigh the same.
+float pdfGgxMultiple(float roughness, float3 wi, float3 normal)
+{
+    const float cosI = dot(wi, normal);
+    const float loss = ggxLoss(roughness);
+    if (!(cosI > 0.0f) || !(loss > kMinGgxLoss))
+        return 0.0f;
+    return (1.0f - ggxAlbedo(cosI, roughness)) * cosI / (kPi * loss);
+}
+
+// A direction with density pdfGgxMultiple. The interpolated shape is a blend of two rows' shapes,
+// so u3 picks one of the rows, in proportion to its weight times its loss; u1 then picks the
+// cosine by inverting that row's running integral L (exactly: between two grid points, where
+// 1 - E is linear, L is a cubic in the cosine, solved with Newton's method); u2 picks the angle
+// around the normal.
+float3 sampleGgxMultiple(float roughness, float3 normal, float u1, float u2, float u3)
+{
+    uint row;
+    float weight;
+    ggxRow(roughness, row, weight);
+    const float below = (1.0f - weight) * ggxLossInRow(row);
+    const float above = weight * ggxLossInRow(row + 1u);
+    if (u3 * (below + above) >= below)
+        row += 1u;
+    const uint first = row * kGgxAlbedoCosines;
+    const float target = u1 * kGgxLoss[first + kGgxAlbedoCosines - 1u];
+    // The last grid point whose L is at most the target (a binary search; L only grows).
+    uint low = 0u;
+    uint high = kGgxAlbedoCosines - 1u;
+    while (high - low > 1u)
+    {
+        const uint middle = (low + high) / 2u;
+        if (kGgxLoss[first + middle] <= target)
+            low = middle;
+        else
+            high = middle;
+    }
+    // On [a, a + step], 1 - E = l0 + slope * (c - a), so L(c) - L(a) = the integral of
+    // (l0 + slope * (s - a)) * s from a to c.
+    const float step = 1.0f / float(kGgxAlbedoCosines - 1u);
+    const float a = float(low) * step;
+    const float l0 = 1.0f - kGgxAlbedo[first + low];
+    const float slope = (kGgxAlbedo[first + low] - kGgxAlbedo[first + low + 1u]) / step;
+    const float rest = target - kGgxLoss[first + low];
+    const float segment = kGgxLoss[first + low + 1u] - kGgxLoss[first + low];
+    float c = a + step * (segment > 0.0f ? clamp(rest / segment, 0.0f, 1.0f) : 0.5f);
+    for (uint i = 0u; i < 6u; ++i)
+    {
+        const float k = l0 - slope * a;
+        const float value = k * (c * c - a * a) / 2.0f + slope * (c * c * c - a * a * a) / 3.0f;
+        const float density = (k + slope * c) * c;
+        if (density > 0.0f)
+            c = clamp(c - (value - rest) / density, a, a + step);
+    }
+    c = max(c, 1e-6f); // not in the tangent plane, where the pdf is 0
+    const float sine = sqrt(max(0.0f, 1.0f - c * c));
+    const float phi = u2 * 2.0f * kPi;
+    return toWorld(float3(sine * cos(phi), c, sine * sin(phi)), normal);
+}
+
+// The probability that a metal samples the multiple-scattering lobe rather than evalGgx's. Each
+// lobe's samples weigh at most (its share of the light) / (its probability), so this follows the
+// share of the multiple-scattering lobe, 1 - E(wo), but stops at 1/2: then no sample weighs more
+// than 2, even at grazing angles, where a smooth metal's E is small.
+float ggxMultipleChoice(float cosO, float roughness)
+{
+    if (!(cosO > 0.0f) || !(ggxLoss(roughness) > kMinGgxLoss))
+        return 0.0f;
+    return clamp(1.0f - ggxAlbedo(cosO, roughness), 0.0f, 0.5f);
+}
+
+// The metal: the GGX lobe and the multiple-scattering one.
+float3 evalMetal(float3 f0, float roughness, float3 wi, float3 wo, float3 normal)
+{
+    return evalGgx(f0, ggxAlpha(roughness), wi, wo, normal) +
+           evalGgxMultiple(f0, roughness, wi, wo, normal);
+}
+
+float pdfMetal(float roughness, float3 wi, float3 wo, float3 normal)
+{
+    const float choice = ggxMultipleChoice(dot(wo, normal), roughness);
+    return (1.0f - choice) * pdfGgx(ggxAlpha(roughness), wi, wo, normal) +
+           choice * pdfGgxMultiple(roughness, wi, normal);
 }
 
 // Sampling the distribution of visible normals (Heitz, "Sampling the GGX Distribution of Visible
@@ -439,7 +597,7 @@ public float3 evalBsdf(MaterialData material, float3 wi, float3 wo, float3 norma
     if (m < 1.0f)
         result = (1.0f - m) * evalDielectric(material, wi, wo, normal);
     if (m > 0.0f)
-        result += m * evalGgx(material.color, ggxAlpha(material.roughness), wi, wo, normal);
+        result += m * evalMetal(material.color, material.roughness, wi, wo, normal);
     return result;
 }
 
@@ -460,12 +618,13 @@ public float pdfBsdf(MaterialData material, float3 wi, float3 wo, float3 normal,
     if (m < 1.0f)
         result = (1.0f - m) * pdfDielectric(material, wi, wo, normal);
     if (m > 0.0f)
-        result += m * pdfGgx(ggxAlpha(material.roughness), wi, wo, normal);
+        result += m * pdfMetal(material.roughness, wi, wo, normal);
     return result;
 }
 
-// u1 and u2 pick a direction; u3 is the third number rough glass needs, to choose between
-// reflecting and refracting once the microfacet is picked (smooth glass chooses with u1).
+// u1 and u2 pick a direction; u3 is a third number: rough glass chooses with it between reflecting
+// and refracting once the microfacet is picked (smooth glass chooses with u1), and a metal's
+// multiple-scattering lobe picks a row of its table.
 public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool frontFace, float u1,
                        float u2, float u3, out float3 direction, out float3 f, out float pdf,
                        out bool isDelta)
@@ -531,11 +690,23 @@ public void sampleBsdf(MaterialData material, float3 wo, float3 normal, bool fro
     // Otherwise the metal's lobe with probability `metallic`, else the dielectric's (u1 rescaled
     // to [0, 1) for the one chosen); pdfBsdf below is the density of the two together.
     bool through = false;
-    direction = u1 < m ? sampleGgxDirection(ggxAlpha(roughness), wo, normal,
-                                            min(u1 / m, kBelowOne), u2)
-                       : sampleDielectricDirection(material, wo, normal,
-                                                   min((u1 - m) / (1.0f - m), kBelowOne), u2,
-                                                   through);
+    if (u1 < m)
+    {
+        // The metal: its multiple-scattering lobe with probability `choice` (which picks one of
+        // two rows of its table with u3),
+        // else the GGX lobe, u rescaled again for the one chosen.
+        const float u = min(u1 / m, kBelowOne);
+        const float choice = ggxMultipleChoice(dot(wo, normal), roughness);
+        direction = u < choice
+                        ? sampleGgxMultiple(roughness, normal, min(u / choice, kBelowOne), u2, u3)
+                        : sampleGgxDirection(ggxAlpha(roughness), wo, normal,
+                                             min((u - choice) / (1.0f - choice), kBelowOne), u2);
+    }
+    else
+    {
+        direction = sampleDielectricDirection(material, wo, normal,
+                                              min((u1 - m) / (1.0f - m), kBelowOne), u2, through);
+    }
     pdf = pdfBsdf(material, direction, wo, normal, frontFace);
     if (!(pdf > 0.0f) || (dot(direction, normal) < 0.0f) != through)
     {
