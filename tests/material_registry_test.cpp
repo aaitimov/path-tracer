@@ -1,7 +1,6 @@
 #include <doctest/doctest.h>
 #include <stdexcept>
 #include <vector>
-#include "light.h"
 #include "objects.h"
 #include "scene.h"
 

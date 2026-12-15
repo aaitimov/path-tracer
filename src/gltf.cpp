@@ -12,7 +12,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include "gltf_extras.h"
 #include "light.h"

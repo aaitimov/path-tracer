@@ -3,7 +3,6 @@
  *
  * All the logic (orbiting, accumulating samples, colour conversion) lives in the core library and
  * is tested there; this file is the window, the event loop and the pacing. */
-#include <SDL3/SDL.h>
 
 #include <CLI/CLI.hpp>
 #include <algorithm>

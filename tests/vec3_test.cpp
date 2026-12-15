@@ -1,7 +1,5 @@
 #include <doctest/doctest.h>
 
-#include <cmath>
-
 #include "geometry.h"
 
 // These use only the Vec3f typedef and free functions so they keep passing when the type

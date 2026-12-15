@@ -1,13 +1,11 @@
 #include <doctest/doctest.h>
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <optional>
 #include <random>
 #include <vector>
 #include "bvh.h"
 #include "objects.h"
-#include "test_random.h"
 #include "scene.h"
 #include "shaders.h"
 #include <thread>
