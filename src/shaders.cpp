@@ -177,7 +177,7 @@ struct ShaderLayout
 
 	static_assert(sizeof(::TextureData) == sizeof(::TextureData_0) && sizeof(::TextureData) == 16);
 	static_assert(offsetof(::TextureData, offset) == 0 && offsetof(::TextureData, width) == 4);
-	static_assert(offsetof(::TextureData, height) == 8);
+	static_assert(offsetof(::TextureData, height) == 8 && offsetof(::TextureData, levels) == 12);
 
 	static_assert(sizeof(PointLight) == sizeof(PointLightData) && sizeof(PointLight) == 32);
 	static_assert(offsetof(PointLight, position) == 0 && offsetof(PointLight, intensity) == 12);
@@ -282,6 +282,7 @@ std::optional<Intersection> toIntersection(const SurfaceHit &hit)
 	intersection.emission = toColor(hit.emission_1);
 	intersection.shadingNormal = toVector(hit.shadingNormal_0);
 	intersection.uv = TexCoord(hit.uv_0.x, hit.uv_0.y);
+	intersection.footprint = hit.footprint_0;
 	return intersection;
 }
 } // namespace
@@ -292,13 +293,16 @@ std::optional<Intersection> Triangle::intersect(const Ray &ray) const
 										   toSlang(ray.direction)));
 }
 
-std::optional<Intersection> intersectScene(const SceneArrays &scene, const Ray &ray)
+std::optional<Intersection> intersectScene(const SceneArrays &scene, const Ray &ray,
+										   float coneWidth, float coneSpread)
 {
 	SceneView view = viewOf(scene);
-	return toIntersection(slangIntersectScene(&view, toSlang(ray.origin), toSlang(ray.direction)));
+	return toIntersection(slangIntersectScene(&view, toSlang(ray.origin), toSlang(ray.direction),
+											  coneWidth, coneSpread));
 }
 
-Color textureColorInScene(const SceneArrays &scene, TextureId texture, const TexCoord &uv)
+Color textureColorInScene(const SceneArrays &scene, TextureId texture, const TexCoord &uv,
+						  float footprint)
 {
 	if (texture >= scene.textures.size())
 	{
@@ -308,7 +312,7 @@ Color textureColorInScene(const SceneArrays &scene, TextureId texture, const Tex
 	Vector<float, 2> at;
 	at.x = uv.x;
 	at.y = uv.y;
-	const Float3 c = slangTextureColor(&view, texture, at);
+	const Float3 c = slangTextureColor(&view, texture, at, footprint);
 	return {c.x, c.y, c.z};
 }
 

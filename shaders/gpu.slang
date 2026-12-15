@@ -120,7 +120,7 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	PathState path = startCameraPath(pass.camera, x, y, rng);
 	while (true)
 	{
-		stepPath(scene, lights, path, rng);
+		stepPath(scene, lights, path, rng, pixelSpread(pass.camera));
 		if (!path.done)
 		{
 			continue;

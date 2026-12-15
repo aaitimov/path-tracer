@@ -29,16 +29,21 @@ struct SceneArrays
 	const EnvironmentDistribution &environmentDistribution;
 };
 
-/* The colour of texture `texture` at texture coordinates `uv`, as linear colour (bilinear; see
- * textureColor in shaders/scene.slang). */
-Color textureColorInScene(const SceneArrays &scene, TextureId texture, const TexCoord &uv);
+/* The colour of texture `texture` at texture coordinates `uv`, as linear colour, averaged over
+ * `footprint` in texture coordinates (bilinear in the finest level for 0, trilinear in its mipmaps
+ * otherwise; see textureColor in shaders/scene.slang). */
+Color textureColorInScene(const SceneArrays &scene, TextureId texture, const TexCoord &uv,
+						  float footprint = 0.f);
 
 /* Material `material` at texture coordinates `uv`, with its textures applied there (materialAt in
  * shaders/scene.slang). */
 Material materialAtInScene(const SceneArrays &scene, MaterialId material, const TexCoord &uv);
 
-/* The nearest hit at a distance above 0. */
-std::optional<Intersection> intersectScene(const SceneArrays &scene, const Ray &ray);
+/* The nearest hit at a distance above 0, for a ray whose cone is `coneWidth` wide at its origin and
+ * widens by `coneSpread` per unit of distance (Intersection::footprint; intersectScene in
+ * shaders/scene.slang). */
+std::optional<Intersection> intersectScene(const SceneArrays &scene, const Ray &ray,
+										   float coneWidth = 0.f, float coneSpread = 0.f);
 
 /* The slab test of the BVH traversal: does the ray enter the box at a distance in [0, tMax]?
  * (Exposed for testing.) */

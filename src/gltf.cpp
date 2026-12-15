@@ -73,7 +73,9 @@ class Loader
 	const cgltf_data &m_data;
 	Scene &m_scene;
 	std::map<const cgltf_material *, MaterialId> m_materials;
-	std::map<const cgltf_image *, TextureId> m_textures;
+	// One texture per image and encoding: an image used both as colour and as numbers has its
+	// mipmaps averaged both ways.
+	std::map<std::pair<const cgltf_image *, TextureEncoding>, TextureId> m_textures;
 	bool m_haveCamera = false;
 	bool m_haveSky = false;
 	const bool m_skipEnvironmentImage; // another environment map replaces the file's
@@ -362,15 +364,16 @@ private:
 		return Texture::load((m_dir / std::filesystem::u8path(decoded)).u8string());
 	}
 
-	TextureId textureOf(const cgltf_image &image)
+	TextureId textureOf(const cgltf_image &image, TextureEncoding encoding)
 	{
-		const auto known = m_textures.find(&image);
+		const auto key = std::make_pair(&image, encoding);
+		const auto known = m_textures.find(key);
 		if (known != m_textures.end())
 		{
 			return known->second;
 		}
-		const TextureId id = m_scene.addTexture(imageOf(image));
-		m_textures.emplace(&image, id);
+		const TextureId id = m_scene.addTexture(imageOf(image), encoding);
+		m_textures.emplace(key, id);
 		return id;
 	}
 
@@ -510,18 +513,20 @@ private:
 			}
 			if (valuesImage != nullptr)
 			{
-				material = material.withMetallicRoughness(textureOf(*valuesImage));
+				material = material.withMetallicRoughness(
+					textureOf(*valuesImage, TextureEncoding::linear));
 			}
 		}
 		if (textured && baseImage != nullptr)
 		{
-			material = material.textured(textureOf(*baseImage));
+			material = material.textured(textureOf(*baseImage, TextureEncoding::srgb));
 		}
 		if (m.normal_texture.texture != nullptr && m.normal_texture.texture->image != nullptr &&
 			std::isfinite(m.normal_texture.scale))
 		{
-			material = material.withNormalMap(textureOf(*m.normal_texture.texture->image),
-											  m.normal_texture.scale);
+			material = material.withNormalMap(
+				textureOf(*m.normal_texture.texture->image, TextureEncoding::linear),
+				m.normal_texture.scale);
 		}
 
 		const float strength =
@@ -536,7 +541,7 @@ private:
 			{
 				// Details that glow (a display, a visor) rather than a lamp: they do not stop the
 				// file from getting the studio sky (litByItself).
-				material = material.withEmissiveMap(textureOf(*glow->image));
+				material = material.withEmissiveMap(textureOf(*glow->image, TextureEncoding::srgb));
 			}
 		}
 		return material;

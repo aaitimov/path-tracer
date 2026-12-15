@@ -73,6 +73,11 @@ public struct PathState
 	// light sampling sees through.
 	public float3 lightSamplingOrigin;
 	public bool done; // the path has ended; `color` is its estimate
+	// How wide the cone around the next ray is at its origin (intersectScene). It starts at 0 at
+	// the camera and widens by the pixel's angle over the length of the path, as if every bounce
+	// were off a flat mirror: narrower than the cone after a rough bounce really is, so textures
+	// are averaged over less than they could be, never over more.
+	public float coneWidth;
 }
 
 // A path starting with a ray from `origin` towards `direction` (unit length).
@@ -88,14 +93,18 @@ public PathState startPath(float3 origin, float3 direction)
 	path.specularBounce = false;
 	path.lightSamplingOrigin = origin;
 	path.done = false;
+	path.coneWidth = 0.0f;
 	return path;
 }
 
 // Follows the path for one bounce: finds the surface its ray hits, adds the light seen there and
-// the light sampled from it, and picks the next direction. Sets `done` when the path ends.
-public void stepPath(SceneView scene, LightsView lights, inout PathState path, inout Rng rng)
+// the light sampled from it, and picks the next direction. Sets `done` when the path ends. The
+// path's cone widens by `coneSpread` per unit of distance (pixelSpread; 0: no texture filtering).
+public void stepPath(SceneView scene, LightsView lights, inout PathState path, inout Rng rng,
+					 float coneSpread)
 {
-	const SurfaceHit hit = intersectScene(scene, path.origin, path.direction);
+	const SurfaceHit hit =
+		intersectScene(scene, path.origin, path.direction, path.coneWidth, coneSpread);
 	if (!hit.found)
 	{
 		// The ray leaves the scene and sees the sky. Light sampling never picks the gradient sky,
@@ -220,6 +229,7 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	const bool through = dot(direction, hit.normal) < 0.0f;
 	path.origin = through ? point - 2.0f * kSurfaceOffset * hit.normal : point;
 	path.direction = direction;
+	path.coneWidth += coneSpread * hit.t;
 	if (through && material.type == kThinGlass)
 	{
 		// Straight through a pane, which light sampling sees through: for the light at the next
@@ -263,14 +273,15 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	path.done = path.depth >= kMaxPathDepth;
 }
 
-// The light arriving at `origin` from `direction` (unit length), estimated with one random path.
+// The light arriving at `origin` from `direction` (unit length), estimated with one random path
+// whose cone widens by `coneSpread` (stepPath).
 public float3 tracePath(SceneView scene, LightsView lights, float3 origin, float3 direction,
-						inout Rng rng)
+						inout Rng rng, float coneSpread)
 {
 	PathState path = startPath(origin, direction);
 	while (!path.done)
 	{
-		stepPath(scene, lights, path, rng);
+		stepPath(scene, lights, path, rng, coneSpread);
 	}
 	return path.color;
 }
@@ -301,7 +312,8 @@ public float3 renderPixel(SceneView scene, LightsView lights, CameraData camera,
 	{
 		Rng rng = makeRng(seedLow, seedHigh, x, y, before + i - 1u);
 		const PathState start = startCameraPath(camera, x, y, rng);
-		const float3 c = tracePath(scene, lights, start.origin, start.direction, rng);
+		const float3 c =
+			tracePath(scene, lights, start.origin, start.direction, rng, pixelSpread(camera));
 		mean = addSample(mean, before + i, c);
 	}
 	return mean;
@@ -335,9 +347,12 @@ public PixelFeatures pixelFeatures(SceneView scene, LightsView lights, CameraDat
 		float3 origin = start.origin;
 		float3 direction = start.direction;
 		float3 tint = float3(1.0f);
+		// The same cone as the path's, so that the albedo is the colour the image averages to.
+		float coneWidth = 0.0f;
 		for (uint bounce = 0u; bounce < kFeatureMirrorBounces; ++bounce)
 		{
-			const SurfaceHit hit = intersectScene(scene, origin, direction);
+			const SurfaceHit hit =
+				intersectScene(scene, origin, direction, coneWidth, pixelSpread(camera));
 			if (!hit.found)
 			{
 				// The sky, like any light, has albedo 1 (and no normal); no sky stays black.
@@ -366,6 +381,7 @@ public PixelFeatures pixelFeatures(SceneView scene, LightsView lights, CameraDat
 				break;
 			}
 			tint *= material.color;
+			coneWidth += pixelSpread(camera) * hit.t;
 			origin = origin + direction * hit.t + hit.normal * kSurfaceOffset;
 			direction = reflected;
 		}

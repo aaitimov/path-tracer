@@ -23,3 +23,10 @@ public float3 cameraRayDirection(CameraData camera, float x, float y)
 	const float yScreen = (1.0f - 2.0f * (y + 0.5f) / float(camera.height)) * camera.tanHalfFov;
 	return normalize(camera.right * xScreen + camera.up * yScreen - camera.forward);
 }
+
+// The angle one pixel spans, at the centre of the image: how fast a pixel's ray cone widens with
+// distance (intersectScene).
+public float pixelSpread(CameraData camera)
+{
+	return 2.0f * camera.tanHalfFov / float(camera.height);
+}

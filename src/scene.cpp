@@ -5,17 +5,25 @@
 #include "scene.h"
 #include "shaders.h"
 
-TextureId Scene::addTexture(const Texture &texture)
+TextureId Scene::addTexture(const Texture &texture, TextureEncoding encoding)
 {
-	const std::vector<std::uint32_t> &texels = texture.texels();
-	if (texels.size() > std::numeric_limits<std::uint32_t>::max() - m_texels.size() ||
+	const std::vector<Texture> levels = mipmapLevels(texture, encoding);
+	std::size_t count = 0;
+	for (const Texture &level : levels)
+	{
+		count += level.texels().size();
+	}
+	if (count > std::numeric_limits<std::uint32_t>::max() - m_texels.size() ||
 		m_textures.size() >= kNoTexture)
 	{
 		throw std::length_error("The scene's textures are too large");
 	}
-	m_textures.push_back(
-		{static_cast<std::uint32_t>(m_texels.size()), texture.width(), texture.height()});
-	m_texels.insert(m_texels.end(), texels.begin(), texels.end());
+	m_textures.push_back({static_cast<std::uint32_t>(m_texels.size()), texture.width(),
+						  texture.height(), static_cast<std::uint32_t>(levels.size())});
+	for (const Texture &level : levels)
+	{
+		m_texels.insert(m_texels.end(), level.texels().begin(), level.texels().end());
+	}
 	return static_cast<TextureId>(m_textures.size() - 1);
 }
 

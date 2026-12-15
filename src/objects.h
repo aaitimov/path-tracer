@@ -95,6 +95,9 @@ struct Intersection
 	 * texture coordinates (Scene::intersect; elsewhere `normal` and (0, 0)). */
 	Normal3f shadingNormal;
 	TexCoord uv{0.f, 0.f};
+	/* How wide the ray's cone is where it hits, in texture coordinates: what texture lookups
+	 * average over (0 for a ray without a width; intersectScene). */
+	float footprint = 0.f;
 
 	Intersection(float t, MaterialId material, const Normal3f &normal)
 		: t(t), material(material), normal(normal), shadingNormal(normal)

@@ -262,12 +262,40 @@ below, with code. "PBRT" in the lists means this book.
   are one flat array, like the triangles, so the CPU and the GPU read them the same way (not
   through the GPU's texture hardware, which the CPU does not have). Each texel is 8-bit sRGB, as
   image files store it, decoded to linear colour through a 256-entry table (cheaper than the
-  curve's `pow`), and the four texels around the point are blended (bilinear filtering). There is
-  no filtering over the area a pixel covers yet (mipmaps or ray differentials), so a texture seen
-  from far away can shimmer until enough samples average it out.
+  curve's `pow`), and the four texels around the point are blended (bilinear filtering).
 
   Read: PBRT, the chapter on textures (texture coordinates, filtering, and why sRGB has to be
   decoded); the sRGB curve is IEC 61966-2-1.
+- **Texture filtering (mipmaps and ray cones).** A texture seen from far away has many texels in
+  one pixel; reading one point of it per sample is noise that only many samples average out (a
+  distant lawn shimmers). Instead each lookup averages the texels the ray's footprint covers.
+  - *Mipmaps* (Williams 1983): each texture is stored with copies of itself at half the size, a
+    quarter, and so on down to 1 x 1 (`mipmapLevels` in `src/texture.cpp`, a third more memory).
+    Each texel of a level is the mean of the 2 x 2 (or 3) below it, averaged in linear light and
+    stored as sRGB again: averaging the 8-bit sRGB values would darken a texture of contrasting
+    texels as it recedes. A lookup reads the two levels whose texels are nearest the footprint's
+    width, bilinear in each, and blends them (trilinear filtering; `textureValue` in
+    `shaders/scene.slang`).
+  - *Ray cones* (Akenine-Moller et al. 2019): the footprint comes from a cone around each ray. A
+    camera ray's cone starts at a point and widens by the angle a pixel spans (`pixelSpread`); where
+    it hits, its width, divided by how long a unit of texture coordinates is on that triangle,
+    is the footprint in texture coordinates (`intersectScene`). A surface seen at an angle
+    stretches the cone's circle into an ellipse; a mipmap lookup is square, so it takes the
+    ellipse's geometric mean (width / sqrt(cos)), between blurring a slanted surface completely and
+    not filtering along the slope at all. The cone keeps widening by the same angle after a bounce,
+    as if every surface were a flat mirror: narrower than the cone after a rough bounce, so it
+    filters less than it could, never more. This is one float per path (`PathState.coneWidth`),
+    where ray differentials (PBRT's way) would need four vectors.
+  - Filtering is a little bias: what a pixel converges to is the texture blurred over the
+    footprint, not the point samples' average, which also blurs by the pixel filter. The two differ
+    only in detail smaller than a pixel. Not filtered: normal maps (averaging tilts flattens a bumpy
+    surface without making it rougher; Toksvig's and LEAN mapping fix that), and emissive textures
+    (light sampling, which has no cone, must see the same emission as a bounce that hits the
+    light, for multiple importance sampling).
+
+  Read: Williams, "Pyramidal Parametrics" (SIGGRAPH 1983); Akenine-Moller et al., "Texture Level
+  of Detail Strategies for Real-Time Ray Tracing" (Ray Tracing Gems, 2019, chapter 20); PBRT, the
+  sections on ray differentials and on mipmaps.
 - **Bounding volume hierarchy (BVH).** One tree over all the triangles of a scene
   (`Scene` in `src/scene.cpp`). Primitives are grouped in a tree of bounding boxes so that a ray
   skips whole groups it misses. It turned the 6320-triangle teapot from 6 minutes to 3 seconds.

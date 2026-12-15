@@ -131,7 +131,7 @@ Four spheres outdoors (`--scene scenes/outdoor-spheres.gltf --tone-map filmic --
 - Next-event estimation combined with BSDF sampling by multiple importance sampling (power heuristic)
 - A gradient sky, or an environment map (an HDRI, from a Radiance `.hdr` file) that lights the scene, importance-sampled by its brightness
 - Exposure and tone mapping (clip or a filmic curve) for the saved and shown image
-- Image textures for a material's colour, its metalness and roughness, its emission, and normal maps (PNG, JPEG and others), placed by the mesh's texture coordinates; smooth shading with vertex normals
+- Image textures for a material's colour, its metalness and roughness, its emission, and normal maps (PNG, JPEG and others), placed by the mesh's texture coordinates, and averaged over what a pixel covers (mipmaps, with ray cones), so a distant texture does not shimmer; smooth shading with vertex normals
 - glTF 2.0 import (`.gltf`, `.glb`): meshes, materials (glTF's metallic-roughness with `KHR_materials_specular`'s factor, and transmission as glass), base colour, metallic-roughness, normal and emissive textures, cameras and lights
 - Scenes are glTF 2.0 files ([what is read](docs/scene-format.md)); the Cornell box scenes and the sunlit room (at four times of day) in `scenes/` are written by scripts (image size is a command-line option)
 - Quasi-Monte Carlo sampling: each pixel's samples come from an Owen-scrambled Sobol sequence, so they spread evenly instead of clumping
@@ -140,7 +140,7 @@ Four spheres outdoors (`--scene scenes/outdoor-spheres.gltf --tone-map filmic --
 - A realtime viewer that refines the image as you orbit, pan and zoom ([docs/viewer.md](docs/viewer.md))
 - Unit tests plus a statistical render regression test, and tests that compare the GPU's images with the CPU's; renders with the same seed are reproducible
 
-What is left is in the GitHub issues: texture filtering and the rest of glTF's texture features (#117), subsurface scattering (#135), multiple scattering for rough glass (#136), known correctness leftovers (#50), an include lint (#48), and ideas that are not planned (#110: a GPU backend for Linux and Windows, wavefront path tracing, more viewer features).
+What is left is in the GitHub issues: the rest of glTF's texture features (#117), subsurface scattering (#135), multiple scattering for rough glass (#136), known correctness leftovers (#50), an include lint (#48), and ideas that are not planned (#110: a GPU backend for Linux and Windows, wavefront path tracing, more viewer features).
 
 ## Conventions
 
