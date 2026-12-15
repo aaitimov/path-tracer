@@ -378,10 +378,39 @@ float3 sampleGgxDirection(float alpha, float3 wo, float3 normal, float u1, float
 // typical: ((1.5 - 1) / (1.5 + 1))^2.
 static const float kDielectricF0 = 0.04f;
 
-// The share of light the coat reflects when it arrives at an angle with cosine `cosTheta`.
-float coatFresnel(float cosTheta, float specular)
+// The share of the light arriving at cosine `cosTheta` that the coat reflects: its lobe's albedo E
+// (the GGX lobe with Schlick's Fresnel, kCoatAlbedo), times `specular`.
+float coatAlbedo(float cosTheta, float roughness, float specular)
 {
-    return specular * schlickFresnel(float3(kDielectricF0), cosTheta).x;
+    uint row;
+    float weight;
+    ggxRow(roughness, row, weight);
+    const float x = clamp(cosTheta, 0.0f, 1.0f) * float(kGgxAlbedoCosines - 1u);
+    const uint column = min(uint(x), kGgxAlbedoCosines - 2u);
+    const uint i = row * kGgxAlbedoCosines + column;
+    const float t = x - float(column);
+    const float below = lerp(kCoatAlbedo[i], kCoatAlbedo[i + 1u], t);
+    const uint j = i + kGgxAlbedoCosines;
+    const float above = lerp(kCoatAlbedo[j], kCoatAlbedo[j + 1u], t);
+    return specular * lerp(below, above, weight);
+}
+
+// What the coat leaves to the diffuse lobes between directions with cosines cosI and cosO: the
+// light it does not reflect on the way in, times what it does not reflect on the way out, divided
+// by the mean of the former over the hemisphere (Kulla and Conty 2017). Symmetric, so the BRDF
+// stays reciprocal; and the base's lobe then reflects, of a white base, exactly the light the coat
+// does not, so a white coated surface keeps all the light (also the light a rough coat's single
+// bounce loses).
+float coatThrough(float cosI, float cosO, float roughness, float specular)
+{
+    if (!(specular > 0.0f))
+        return 1.0f;
+    uint row;
+    float weight;
+    ggxRow(roughness, row, weight);
+    const float average = specular * lerp(kCoatAverage[row], kCoatAverage[row + 1u], weight);
+    return (1.0f - coatAlbedo(cosI, roughness, specular)) *
+           (1.0f - coatAlbedo(cosO, roughness, specular)) / (1.0f - average);
 }
 
 // The probability of sampling the coat rather than the base. It follows the Fresnel share, but is
@@ -407,21 +436,16 @@ float3 evalDielectric(MaterialData material, float3 wi, float3 wo, float3 normal
         // Through to the other side: what the coat lets in on this side and out on the other.
         if (!(transmission > 0.0f))
             return float3(0.0f);
-        const float through = specular > 0.0f ? (1.0f - coatFresnel(cosO, specular)) *
-                                                    (1.0f - coatFresnel(-cosI, specular))
-                                              : 1.0f;
-        return transmission * material.transmissionColor / kPi * through;
+        return transmission * material.transmissionColor / kPi *
+               coatThrough(-cosI, cosO, roughness, specular);
     }
     if (!(cosI > 0.0f))
         return float3(0.0f);
     if (!(specular > 0.0f))
         return (1.0f - transmission) * color / kPi; // no coat: Lambertian
-    // The diffuse lobe gets what the coat does not reflect, on the way in and on the way out. The
-    // product is symmetric in wi and wo, so the BRDF stays reciprocal, and it never exceeds the
-    // colour divided by pi.
-    const float through =
-        (1.0f - coatFresnel(cosO, specular)) * (1.0f - coatFresnel(cosI, specular));
-    const float3 base = (1.0f - transmission) * color / kPi * through;
+    // The diffuse lobe gets what the coat does not reflect, on the way in and on the way out.
+    const float3 base =
+        (1.0f - transmission) * color / kPi * coatThrough(cosI, cosO, roughness, specular);
     return specular * evalGgx(float3(kDielectricF0), ggxAlpha(roughness), wi, wo, normal) + base;
 }
 
@@ -502,8 +526,43 @@ float3 roughGlassNormal(float3 wi, float3 wo, float3 normal, float eta)
     return dot(h, normal) < 0.0f ? -h : h;
 }
 
+// One row of kGlassAlbedo, at cosTheta: `row` counts rows of kGlassAlbedoCosines from the start.
+float glassAlbedoInRow(uint row, float cosTheta)
+{
+    const float x = clamp(cosTheta, 0.0f, 1.0f) * float(kGlassAlbedoCosines - 1u);
+    const uint column = min(uint(x), kGlassAlbedoCosines - 2u);
+    const uint i = row * kGlassAlbedoCosines + column;
+    return lerp(kGlassAlbedo[i], kGlassAlbedo[i + 1u], x - float(column));
+}
+
+// The share of the light leaving at cosine `cosO` that rough glass's single-bounce lobes reflect
+// and let through together (kGlassAlbedo, interpolated in the roughness and the index too), from
+// outside the glass or from inside it.
+float glassAlbedo(float cosO, float roughness, float ior, bool inside)
+{
+    const float z = (clamp(ior, kGlassAlbedoMinIor, kGlassAlbedoMaxIor) - kGlassAlbedoMinIor) /
+                    (kGlassAlbedoMaxIor - kGlassAlbedoMinIor) * float(kGlassAlbedoIors - 1u);
+    const uint k = min(uint(z), kGlassAlbedoIors - 2u);
+    const float y = clamp(roughness, 0.0f, 1.0f) * float(kGlassAlbedoRoughnesses - 1u);
+    const uint r = min(uint(y), kGlassAlbedoRoughnesses - 2u);
+    const uint row = ((inside ? kGlassAlbedoIors : 0u) + k) * kGlassAlbedoRoughnesses + r;
+    const uint next = row + kGlassAlbedoRoughnesses; // the next index
+    const float wy = y - float(r);
+    const float atK = lerp(glassAlbedoInRow(row, cosO), glassAlbedoInRow(row + 1u, cosO), wy);
+    const float atNext =
+        lerp(glassAlbedoInRow(next, cosO), glassAlbedoInRow(next + 1u, cosO), wy);
+    return lerp(atK, atNext, z - float(k));
+}
+
+// Rough glass's lobes are scaled by 1 / glassAlbedo, so that they give back the light lost between
+// microfacets (Turquin 2019); by at most this much, so that at grazing angles, where little gets
+// past the facets' masking, sample weights stay small (a little light is still lost there).
+static const float kMaxGlassScale = 4.0f;
+
 // evalBsdf and pdfBsdf for rough glass together: f, and the density with which sampleRoughGlass
-// picks wi.
+// picks wi. f is the single-bounce lobes scaled by 1 / E(wo) (glassAlbedo), so that with colour 1
+// they keep all the light that arrives along wo; not exactly reciprocal (the scale depends on wo
+// only), which a path tracer that only follows paths from the camera does not mind.
 void evalRoughGlass(MaterialData material, float3 wi, float3 wo, float3 normal, bool frontFace,
                     out float3 f, out float pdf)
 {
@@ -522,19 +581,22 @@ void evalRoughGlass(MaterialData material, float3 wi, float3 wo, float3 normal, 
         return;
     const float alpha = ggxAlpha(material.roughness);
     const float reflectance = fresnelDielectric(dot(wo, h), n.x, n.y);
+    const float3 color =
+        material.color *
+        min(1.0f / glassAlbedo(cosO, material.roughness, material.ior, !frontFace), kMaxGlassScale);
     const float d = ggxD(dot(normal, h), alpha);
     const float g = smithG1(cosO, alpha) * smithG1(abs(cosI), alpha);
     const float visible = pdfVisibleNormal(alpha, h, wo, normal);
     if (reflects)
     {
-        f = material.color * (reflectance * d * g / (4.0f * cosI * cosO));
+        f = color * (reflectance * d * g / (4.0f * cosI * cosO));
         pdf = reflectance * visible / (4.0f * dot(wo, h));
         return;
     }
     // Refraction: the change of variables from h to wi (Walter et al., equation 17).
     const float denominator = dot(wi, h) + dot(wo, h) / eta;
     const float transmittance = 1.0f - reflectance;
-    f = material.color * (transmittance * d * g *
+    f = color * (transmittance * d * g *
                           abs(dot(wi, h) * dot(wo, h) / (cosI * cosO * denominator * denominator)));
     pdf = transmittance * visible * abs(dot(wi, h)) / (denominator * denominator);
 }

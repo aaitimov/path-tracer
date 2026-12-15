@@ -204,12 +204,14 @@ TEST_CASE("standard: specular scales the coat, and without it the surface is Lam
 			CHECK(pdfBsdf(matt, wi, wo, normal, true) ==
 				  doctest::Approx(wi.y / 3.14159265f).epsilon(1e-5));
 		}
-		// In between, more coat as specular grows, and the metal does not care.
+		// In between, more coat as specular grows (to within a hair: the base is divided by what
+		// the coat leaves it on average, which grows with specular too), and the metal does not
+		// care.
 		const Color half = evalBsdf(coated(color, 0.3f).withSpecular(0.5f), wi, wo, normal, true);
 		const Color full = evalBsdf(coated(color, 0.3f), wi, wo, normal, true);
 		const Color none = evalBsdf(coated(color, 0.3f).withSpecular(0.f), wi, wo, normal, true);
-		CHECK(half.r <= std::max(full.r, none.r) + 1e-6f);
-		CHECK(half.r >= std::min(full.r, none.r) - 1e-6f);
+		CHECK(half.r <= std::max(full.r, none.r) * 1.001f);
+		CHECK(half.r >= std::min(full.r, none.r) * 0.999f);
 		const Color m1 = evalBsdf(metal(color, 0.3f), wi, wo, normal, true);
 		const Color m2 = evalBsdf(metal(color, 0.3f).withSpecular(0.f), wi, wo, normal, true);
 		CHECK(m1.g == m2.g);
@@ -509,11 +511,11 @@ TEST_CASE("dielectric: the BRDF is reciprocal, and zero below the surface")
 	CHECK(checked > 100);
 }
 
-TEST_CASE("dielectric: a surface never reflects more light than arrives")
+TEST_CASE("dielectric: a white plastic reflects all the light, at every roughness and angle")
 {
-	// A white plastic is the worst case: the albedo, from the sampler's weights and from direct
-	// integration of the BRDF (which must agree), stays at or below 1 for every angle and
-	// roughness.
+	// The albedo, from the sampler's weights and from direct integration of the BRDF (which must
+	// agree), is 1: the base gets exactly the light the coat does not reflect, including what a
+	// rough coat's single bounce loses (#136).
 	const Vec3f normal(0.f, 1.f, 0.f);
 	for (float theta : {0.f, 0.8f, 1.4f})
 	{
@@ -534,11 +536,7 @@ TEST_CASE("dielectric: a surface never reflects more light than arrives")
 			const double albedo = sum / n;
 			CAPTURE(theta);
 			CAPTURE(roughness);
-			CHECK(albedo <= 1.001);
-			// Not much energy is lost: the worst case (rough coat, grazing light) keeps about 0.56,
-			// where the simple split gives the diffuse lobe less than it could and a rough coat
-			// loses energy to single scattering.
-			CHECK(albedo > 0.5);
+			CHECK(albedo == doctest::Approx(1.0).epsilon(0.005));
 			if (roughness >= 0.4f)
 			{
 				// A broad lobe is easy to integrate by uniform sampling.
@@ -582,12 +580,15 @@ TEST_CASE("dielectric: the coat takes more of the light at grazing angles")
 		return evalBsdf(white, wi, wo, normal, true).g - evalBsdf(black, wi, wo, normal, true).g;
 	};
 	const float full = 1.f / 3.14159265f;
-	// Straight on, the coat reflects 4% going in and going out: the base keeps about 92%.
+	// Straight on, the coat reflects 4% going in and going out, and the base is divided by the
+	// 91.4% the coat leaves it on average (Eavg is 0.086 for a smooth coat, 1/21 of the way from
+	// 0.04 to 1): about 1.008.
 	const Vec3f up(0.f, 1.f, 0.f);
-	CHECK(diffusePart(up, up) == doctest::Approx(full * 0.96f * 0.96f).epsilon(0.01));
-	// At a grazing angle the coat reflects most of the light and the base gets little.
+	CHECK(diffusePart(up, up) == doctest::Approx(full * 0.96f * 0.96f / 0.914f).epsilon(0.01));
+	// At a grazing angle the coat reflects more of the light (a rough coat less than a smooth one
+	// would, as its microfacets hide each other) and the base gets less.
 	const Vec3f grazing = normalize(Vec3f(30.f, 1.f, 0.f));
-	CHECK(diffusePart(up, grazing) < 0.5f * diffusePart(up, up));
+	CHECK(diffusePart(up, grazing) < 0.75f * diffusePart(up, up));
 }
 
 TEST_CASE("dielectric: sampling never gives NaN or an unbounded weight, even at extremes")
@@ -817,8 +818,8 @@ TEST_CASE("standard: the pdf matches the sampler, and no more light leaves than 
 	}
 }
 
-TEST_CASE("rough glass: the pdf and f match the sampler, the pdf is the sampler's density, and no "
-		  "light is created")
+TEST_CASE("rough glass: the pdf and f match the sampler, the pdf is the sampler's density, and "
+		  "white glass keeps all the light")
 {
 	const Vec3f normal(0.f, 1.f, 0.f);
 	const float kSteep = 0.26f; // cos(75 degrees)
@@ -878,10 +879,10 @@ TEST_CASE("rough glass: the pdf and f match the sampler, the pdf is the sampler'
 				CAPTURE(frontFace);
 				CAPTURE(theta);
 				CAPTURE(roughness);
-				CHECK(albedo <= 1.001);
-				// Light that scatters more than once between microfacets is lost (#136): up to more
-				// than half of it for very rough glass, from inside at a grazing angle.
-				CHECK(albedo > 0.4);
+				// White glass keeps all the light: the lobes are scaled by 1 / E, which gives back
+				// the light that bounces between microfacets (#136); to within the tables'
+				// interpolation.
+				CHECK(albedo == doctest::Approx(1.0).epsilon(0.015));
 				if (roughness >= 0.5f)
 				{
 					// Sharp lobes are too narrow for uniform sampling to integrate their pdf.
@@ -893,6 +894,41 @@ TEST_CASE("rough glass: the pdf and f match the sampler, the pdf is the sampler'
 				if (frontFace)
 				{
 					CHECK(reflected < valid / 2);
+				}
+			}
+		}
+	}
+}
+
+TEST_CASE("rough glass: white glass keeps all the light at other indices of refraction too")
+{
+	// Water and diamond, from outside and from inside: the tables cover the index too.
+	const Vec3f normal(0.f, 1.f, 0.f);
+	for (const float ior : {1.33f, 2.4f})
+	{
+		for (const bool frontFace : {true, false})
+		{
+			for (const float theta : {0.f, 0.7f, 1.4f})
+			{
+				const Vec3f wo = normalize(Vec3f(std::sin(theta), std::cos(theta), 0.f));
+				for (const float roughness : {0.3f, 1.f})
+				{
+					const Material material = Material::glass(Color(1.f, 1.f, 1.f), ior, roughness);
+					std::mt19937 gen(31);
+					std::uniform_real_distribution<float> unit(0.f, 1.f);
+					double albedo = 0.0;
+					const int n = 100000;
+					for (int i = 0; i < n; ++i)
+					{
+						const BsdfSample s = sampleBsdf(material, wo, normal, unit(gen), unit(gen),
+														unit(gen), frontFace);
+						albedo += s.f.g * absDot(normal, s.direction) / s.pdf;
+					}
+					CAPTURE(ior);
+					CAPTURE(frontFace);
+					CAPTURE(theta);
+					CAPTURE(roughness);
+					CHECK(albedo / n == doctest::Approx(1.0).epsilon(0.02));
 				}
 			}
 		}
