@@ -83,7 +83,7 @@ below, with code. "PBRT" in the lists means this book.
   in Microfacet-Based BRDFs" (JCGT 2014); Schlick, "An Inexpensive BRDF Model for Physically-based
   Rendering" (1994); Heitz, "Sampling the GGX Distribution of Visible Normals" (JCGT 2018); PBRT,
   the section on microfacet models.
-- **Multiple scattering for rough metals (energy compensation).** The GGX lobe models light that
+- **Multiple scattering (energy compensation): rough metals.** The GGX lobe models light that
   bounces once off a facet; light that bounces between facets before leaving is lost, so a rough
   metal came out too dark: at roughness 1 and normal incidence a white metal reflected only
   1 - ln 2 = 31% of the light. A second lobe gives it back (Kulla and Conty): with E(cos) the share
@@ -97,7 +97,7 @@ below, with code. "PBRT" in the lists means this book.
   with the shader's own formulas), interpolated linearly. The lobe is sampled exactly by its
   shape, (1 - E(wi)) * cos, by inverting that integral, and chosen at most half of the time, so
   that no sample weighs more than 2. It is skipped where the GGX lobe loses less than 0.01%
-  (smooth metal), whose images are unchanged. The coat of the dielectric and rough glass do not have it yet (#136).
+  (smooth metal), whose images are unchanged. The coat and rough glass are compensated too (below).
   Read: Kulla and Conty, "Revisiting Physically Based Shading at Imageworks" (SIGGRAPH course
   2017); Turquin, "Practical multiple scattering compensation for microfacet models" (2019), a
   simpler variant that scales the GGX lobe instead.
@@ -126,8 +126,18 @@ below, with code. "PBRT" in the lists means this book.
   reflection where the ray arrives from outside, and for the refraction where it arrives from
   inside (the shadow ray then starts just outside the surface). That second case is what makes a
   frosted object glow with the light behind it; on the outdoor spheres it lowers the error at 64
-  samples per pixel by 16%. A light found by a bounce into the glass counts in full. Unlike rough metal, it still loses the
-  light that scatters more than once between facets (#136), most of all inside very rough glass.
+  samples per pixel by 16%. A light found by a bounce into the glass counts in full.
+  The lobes model one bounce off a facet, which loses the light that scatters between facets:
+  white glass of roughness 1, seen from inside, kept less than half of it. Both lobes are scaled
+  by 1 / E(wo), with E what they reflect and let through together for light leaving along wo
+  (albedo scaling; Turquin 2019), so white glass keeps all the light (tests check 2%, at indices
+  1.33 to 2.4, from both sides). E comes from a table of 16 roughnesses by 16 cosines by 8
+  indices from 1.1 to 2.5 (others are clamped), for each side (`glassAlbedo`; from
+  `scripts/make_ggx_albedo.py`). Simpler than Kulla and Conty's lobe for glass, which would need
+  its own sampler and split the lost light between reflection and refraction; the price is that
+  the BSDF is not exactly reciprocal (the scale depends on wo only), which a path tracer that
+  follows paths from the camera does not mind. The scale is capped at 4, so at extreme grazing
+  angles a little light is still lost rather than weighting samples heavily.
   Radiance is not scaled by the squared ratio of the indices when crossing, as for smooth glass.
   `scenes/outdoor-spheres.gltf` has a frosted sphere (roughness 0.35).
 - **Thin glass (a window pane).** The `thin-glass` material stands for both sides of a pane at
@@ -147,12 +157,18 @@ below, with code. "PBRT" in the lists means this book.
   Lambertian (scatters light equally in all directions; matt paint, chalk). It does not simulate the light bending into the coat,
   scattering off the base and coming out again. The usual shortcut is used instead: the BRDF is
   the sum of a white glossy lobe (GGX, with a Fresnel reflectance of 4% at normal incidence, an
-  index of refraction of 1.5) and a coloured diffuse lobe, and the diffuse lobe is scaled by what
-  the coat lets through on the way in and out, (1 - F(wi)) * (1 - F(wo)), so energy is conserved
-  and the BRDF is symmetric. The sampler picks one lobe at random (the glossy one with the
-  Fresnel share, kept between 25% and 75%) and the pdf is the mix of both. The approximation
-  ignores light that bounces between the coat and the base more than once and the colour
-  change from the coat's refraction. `shaders/bsdf.slang`. Read: Burley, "Physically Based Shading at
+  index of refraction of 1.5) and a coloured diffuse lobe. The diffuse lobe gets what the coat
+  does not reflect (Kulla and Conty's energy-conserving layering): (1 - E(wi)) (1 - E(wo)) /
+  (1 - Eavg), with E the share the coat's lobe reflects for light leaving at that angle (its
+  albedo, which for a rough coat is less than Fresnel's F, as facets hide each other) and Eavg its
+  cosine-weighted mean (`coatThrough`; tables from `scripts/make_ggx_albedo.py`). It is symmetric,
+  so the BRDF is reciprocal, and a white coated surface reflects all the light (tests check it to
+  0.5%): what the coat does not reflect, the base does, including the light a rough coat's single
+  bounce loses. Dividing by 1 - Eavg also stands in for light the coat reflects back down onto
+  the base, which a simple product of the two lobes would lose (about 9% of a white base's light
+  with a 4% coat). The sampler picks one lobe at random (the glossy one with the Fresnel share,
+  kept between 25% and 75%) and the pdf is the mix of both. The approximation ignores the colour
+  change from the coat's refraction and treats a coloured base like a white one. `shaders/bsdf.slang`. Read: Burley, "Physically Based Shading at
   Disney" (SIGGRAPH course 2012); PBRT, the Fresnel section and the layered BSDF section;
   Weidlich and Wilkie, "Arbitrarily Layered Micro-Facet Surfaces" (GRAPHITE 2007) for the
   physically based version.
@@ -199,11 +215,10 @@ below, with code. "PBRT" in the lists means this book.
 
 ## Not yet: more materials
 
-- **Multiple scattering for rough glass and the coat (#136).** Metals have energy compensation
-  (above); rough glass and the dielectric's coat still lose the light that bounces between facets.
-  Glass needs tables per index of refraction, for reflection and refraction both. Read: Kulla and
-  Conty (above); Heitz, Hanika, d'Eon, Dachsbacher, "Multiple-Scattering Microfacet BSDFs with
-  the Smith Model" (SIGGRAPH 2016), exact but stochastic.
+- **Exact multiple scattering.** The energy compensation above (metals, the coat, rough glass)
+  gives back the right amount of light, in an approximate direction. Heitz, Hanika, d'Eon,
+  Dachsbacher, "Multiple-Scattering Microfacet BSDFs with the Smith Model" (SIGGRAPH 2016) follow
+  the light's random walk over the microsurface: exact, but slower and noisier. Not planned.
 - **Subsurface scattering (skin, snow, wax, marble; #135).** Light enters the material, scatters inside
   and leaves somewhere else. Two routes: a BSSRDF that approximates it (Jensen et al., "A
   Practical Model for Subsurface Light Transport", SIGGRAPH 2001; Christensen and Burley,
