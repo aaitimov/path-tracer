@@ -12,6 +12,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <glm/glm.hpp> // IWYU pragma: keep (the umbrella header: glm::mat4, glm::vec3, ...)
 #include <glm/gtc/type_ptr.hpp>
 #include "gltf_extras.h"
 #include "light.h"
