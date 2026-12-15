@@ -8,8 +8,9 @@ in the code; where a statement is about another system and was not tested, it sa
 - **Right-handed**, like OpenGL: with x to the right and y up, +z points towards the viewer. The
   camera looks down its own -z. `cross(x, y) = z`.
 - **Units** are arbitrary. The Cornell box scenes use the numbers of the original box description
-  (about 550 per side, millimetres in the original); nothing in the renderer depends on the unit,
-  except the absolute epsilons (issue #50).
+  (about 550 per side, millimetres in the original); nothing in the renderer depends on the unit:
+  the offsets that keep a ray off the surface it leaves grow with the coordinates
+  (`offsetFrom` in `shaders/scene.slang`).
 - **Colours** are linear RGB floats. Emission is not limited to 1. The output PNG is gamma
   encoded (2.2), see `src/image.cpp`.
 

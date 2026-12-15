@@ -112,9 +112,21 @@ __extern_cpp public struct SurfaceHit
 	// `normal`; the two are equal on flat triangles.
 	public float3 shadingNormal;
 	public float2 uv; // texture coordinates
+	// Where the ray hits, from the triangle's vertices and the barycentric coordinates (more
+	// precise than origin + t * direction, whose error grows with t), and how far off the surface
+	// a ray that leaves it from there starts (kRelativeOffset; offsetFrom); intersectScene only.
+	public float3 position;
+	public float offset;
 	// How wide the ray's footprint is here, in texture coordinates: what texture lookups average
 	// over (textureValue). 0 for a ray without a width.
 	public float footprint;
+}
+
+/* A point just off the surface at `hit`, on the side `n` (unit length) points to: where a ray that
+ * leaves the surface there starts, so that it cannot hit the surface again. */
+public float3 offsetFrom(SurfaceHit hit, float3 n)
+{
+	return hit.position + n * hit.offset;
 }
 
 /* Moller-Trumbore ray/triangle intersection (Moller and Trumbore, "Fast, Minimum Storage
@@ -281,6 +293,8 @@ public SurfaceHit noHit()
 	hit.emission = float3(0.0f);
 	hit.shadingNormal = float3(0.0f);
 	hit.uv = float2(0.0f);
+	hit.position = float3(0.0f);
+	hit.offset = 0.0f;
 	hit.footprint = 0.0f;
 	return hit;
 }
@@ -313,12 +327,19 @@ public float2 barycentrics(TriangleData triangle, float3 origin, float3 directio
 	return float2(dot(s, p), dot(direction, q)) / det;
 }
 
+// How far a ray that leaves a surface starts off it, relative to the largest coordinate of the
+// triangle's vertices plus the length of the ray that hit it: about 17 steps between floats of
+// that size, comfortably more than the rounding error of a hit's position (computed from the
+// vertices, with barycentric coordinates whose error grows with the ray's length), so the ray
+// cannot hit the surface it leaves. Relative, so that it works at any scale: a fixed distance
+// would be too large for a tiny scene and too small far from the origin.
+static const float kRelativeOffset = 2e-6f;
+
 /* `hit` (from triangleHit) with the triangle's shading: the vertex normals and texture coordinates
- * interpolated where the ray crosses it. */
+ * interpolated where the ray crosses it, at the barycentric coordinates `uv` (barycentrics). */
 public SurfaceHit shadeTriangleHit(SurfaceHit hit, TriangleData triangle,
-								   TriangleShadingData shading, float3 origin, float3 direction)
+								   TriangleShadingData shading, float2 uv, float3 direction)
 {
-	const float2 uv = barycentrics(triangle, origin, direction);
 	const float wa = 1.0f - uv.x - uv.y;
 	hit.uv = wa * float2(shading.uA, shading.vA) + uv.x * shading.uvB + uv.y * shading.uvC;
 	const float3 n = wa * shading.normalA + uv.x * shading.normalB + uv.y * shading.normalC;
@@ -415,6 +436,12 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	}
 	const TriangleData triangle = scene.triangles[index];
 	SurfaceHit hit = triangleHit(triangle, direction, t);
+	const float2 weights = barycentrics(triangle, origin, direction);
+	hit.position = triangle.a + weights.x * triangle.e1 + weights.y * triangle.e2;
+	const float3 b = abs(triangle.a + triangle.e1);
+	const float3 c = abs(triangle.a + triangle.e2);
+	const float3 largest = max(abs(triangle.a), max(b, c));
+	hit.offset = kRelativeOffset * (max(largest.x, max(largest.y, largest.z)) + t);
 	// Twice the area the triangle covers in texture coordinates: a flat triangle's are its
 	// barycentric ones, which cover half the unit square.
 	float uvArea = 1.0f;
@@ -424,7 +451,7 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	if (triangle.smooth != 0u)
 	{
 		const TriangleShadingData shading = scene.shading[index];
-		hit = shadeTriangleHit(hit, triangle, shading, origin, direction);
+		hit = shadeTriangleHit(hit, triangle, shading, weights, direction);
 		const float2 d1 = shading.uvB - float2(shading.uA, shading.vA);
 		const float2 d2 = shading.uvC - float2(shading.uA, shading.vA);
 		uvArea = abs(d1.x * d2.y - d2.x * d1.y);
@@ -437,7 +464,7 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	}
 	else
 	{
-		hit.uv = barycentrics(triangle, origin, direction);
+		hit.uv = weights;
 	}
 	const float width = coneWidth + coneSpread * t;
 	if (width > 0.0f)

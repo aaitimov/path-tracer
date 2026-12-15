@@ -885,9 +885,12 @@ TEST_CASE("path: the sun shines through a window pane, dimmed by its colour and 
 	const Vec3f towardsSun = glm::normalize(Vec3f(std::sqrt(3.f), 1.f, 0.f));
 	scene->addPointLight({towardsSun, 4.f, Color(1.f, 1.f, 1.f), 1});
 	const Point3f lit(-6.f, 0.f, 5.f);
-	const Point3f centre = lit + towardsSun * 100.f;
 	const Vec3f u(0.f, 0.f, 1.f);
 	const Vec3f v = glm::cross(towardsSun, u);
+	// The pane's centre a little to the side of where the ray crosses it: right on the diagonal
+	// between its two triangles, the shadow ray would cross both (neighbours overlap by
+	// kEdgeEpsilon), and the pane would dim the light twice.
+	const Point3f centre = lit + towardsSun * 100.f + 0.3f * u;
 	scene->addMesh({Triangle(centre - u - v, centre + u - v, centre + u + v, pane),
 					Triangle(centre - u - v, centre + u + v, centre - u + v, pane)});
 	const Renderer renderer = pathTracer(std::move(scene));

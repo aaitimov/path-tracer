@@ -10,11 +10,6 @@ import lights;
 import random;
 import scene;
 
-// Distance secondary rays start off the surface. Absolute, tuned for scenes of a few hundred units
-// (float error at coordinates around 500 is about 6e-5); it should become relative to the scene's
-// size.
-static const float kSurfaceOffset = 1e-3f;
-
 // A path is cut off after this many bounces. Russian roulette ends paths with probability 1 -
 // throughput, which is 0 for a path whose throughput stays at 1 (white matt surfaces, say): one
 // trapped in a closed white box would bounce forever and hang the render. Real paths are far
@@ -124,10 +119,11 @@ public bool stepPath(SceneView scene, LightsView lights, inout PathState path, i
 		return false;
 	}
 
-	// The hit point pushed slightly off the surface, on the side the ray arrived from (the normal
-	// faces the ray). Secondary rays start here so float error cannot place their origin behind
-	// the surface and make them hit the surface they just left.
-	const float3 point = path.origin + path.direction * hit.t + hit.normal * kSurfaceOffset;
+	// Secondary rays start from the hit point pushed slightly off the surface, on the side the ray
+	// arrived from (the normal faces the ray), or on the other side for one that goes through, so
+	// float error cannot place their origin behind the surface and make them hit the surface they
+	// just left (offsetFrom: the offset grows with the coordinates, so any scale works). Worked
+	// out where they are needed rather than kept from here, which would take GPU registers.
 	// The BSDF sees the shading normal (smooth on a mesh with vertex normals); offsets and the
 	// sides of the surface go by the geometric one, hit.normal.
 	const float3 normal = hit.shadingNormal;
@@ -146,9 +142,8 @@ public bool stepPath(SceneView scene, LightsView lights, inout PathState path, i
 			// strategies against each other (the light's side of this is below). The normal faces
 			// the ray, i.e. the ray's origin, where light sampling would have started from as well;
 			// for a light's emitting side it is the winding normal.
-			const float3 hitPoint = path.origin + path.direction * hit.t;
 			const float lightPdf =
-				lightPdfSolidAngle(lights, path.origin, hitPoint, hit.normal);
+				lightPdfSolidAngle(lights, path.origin, hit.position, hit.normal);
 			const float weight = powerHeuristic(path.previousBsdfPdf, lightPdf);
 			path.color = path.color + path.throughput * hit.emission * weight;
 		}
@@ -176,11 +171,11 @@ public bool stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	const float side = sampleThrough ? -1.0f : 1.0f;
 	const bool translucent =
 		material.type == kStandard && material.transmission > 0.0f && material.metallic < 1.0f;
-	const float3 shift = translucent ? -2.0f * kSurfaceOffset * hit.normal : float3(0.0f);
+	const float3 shift = translucent ? -2.0f * hit.offset * hit.normal : float3(0.0f);
 	if (!glass && numberOfLights(lights) > 0u && (!mirrorLike || lights.pointLightCount > 0u))
 	{
 		setDimension(rng, bounceDimension(path.depth, 0u));
-		const float3 from = sampleThrough ? point - 2.0f * kSurfaceOffset * hit.normal : point;
+		const float3 from = offsetFrom(hit, sampleThrough ? -hit.normal : hit.normal);
 		const LightSampleData light = sampleLight(scene, lights, from, shift, rng);
 		const float3 wi = light.direction;
 		// One-sided: a light behind the surface (on the wrong side) must not light it, by either
@@ -230,18 +225,18 @@ public bool stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	{
 		// Straight through a pane (the direction is the ray's), which light sampling sees through:
 		// the same ray goes on past it, for the light at the next hit as if the pane were not
-		// there. Past it by kSurfaceOffset from its plane, as a bounce's origin is, which along
-		// the ray is 1 / cos times as far; but never more than 4 kSurfaceOffset along the ray, so
+		// there. Past it by as far from its plane as a bounce's origin is (offsetFrom),
+		// which along the ray is 1 / cos times as far; but never more than 4 times as far, so
 		// that a ray almost along the pane cannot skip a frame or wall just behind it (it passes
 		// closer to the pane's plane then, a little more likely to find the pane again).
-		path.tMin = hit.t + kSurfaceOffset / max(abs(dot(direction, hit.normal)), 0.25f);
+		path.tMin = hit.t + hit.offset / max(abs(dot(direction, hit.normal)), 0.25f);
 		path.specularBounce = countedInFull;
 		path.previousBsdfPdf = previousBsdfPdf;
 	}
 	else
 	{
 		// A direction through the surface (refraction) starts on the far side of it.
-		path.origin = through ? point - 2.0f * kSurfaceOffset * hit.normal : point;
+		path.origin = offsetFrom(hit, through ? -hit.normal : hit.normal);
 		path.direction = direction;
 		path.tMin = 0.0f;
 		path.coneWidth += coneSpread * hit.t;
@@ -384,7 +379,7 @@ public PixelFeatures pixelFeatures(SceneView scene, LightsView lights, CameraDat
 			}
 			tint *= material.color;
 			coneWidth += pixelSpread(camera) * hit.t;
-			origin = origin + direction * hit.t + hit.normal * kSurfaceOffset;
+			origin = offsetFrom(hit, hit.normal);
 			direction = reflected;
 		}
 	}
