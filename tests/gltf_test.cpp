@@ -6,7 +6,6 @@
 #include <fstream>
 #include <functional>
 #include <random>
-#include <algorithm>
 #include <sstream>
 #include <stdexcept>
 #include <string>

@@ -9,7 +9,6 @@
 #include <iterator>
 #include <stdexcept>
 #include <limits>
-#include <memory>
 #include <vector>
 
 #include "image.h"

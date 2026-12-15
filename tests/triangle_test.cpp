@@ -7,10 +7,8 @@
 
 #include "geometry.h"
 #include "material.h"
-#include "light.h"
 #include "objects.h"
 #include "scene.h"
-#include "random.h"
 #include "test_random.h"
 
 namespace

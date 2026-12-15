@@ -1,11 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
-#include <limits>
 #include <memory>
-#include <sstream>
-#include <stdexcept>
-#include <string>
 
 #include "color.h"
 #include "image.h"
