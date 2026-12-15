@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <array>
 #include <cmath>
 #include <random>
 #include <stdexcept>
@@ -252,7 +253,8 @@ TEST_CASE("metal: the pdf is a density that matches the sampler")
 		double integral = 0.0;
 		for (int i = 0; i < n; ++i)
 		{
-			const BsdfSample s = sampleBsdf(material, wo, normal, unit(gen), unit(gen), 0.f, true);
+			const BsdfSample s =
+				sampleBsdf(material, wo, normal, unit(gen), unit(gen), unit(gen), true);
 			valid += !s.f.isBlack();
 			// A uniformly random direction on the upper hemisphere (density 1 / 2 pi).
 			const float cosT = unit(gen);
@@ -292,38 +294,76 @@ TEST_CASE("metal: the BRDF is reciprocal, and zero below the surface")
 	CHECK(checked > 100);
 }
 
-TEST_CASE("metal: a surface never reflects more light than arrives")
+TEST_CASE("metal: a white metal reflects all the light, at every roughness and angle")
 {
-	// The mean of f * cos / pdf over samples is the share of the light reflected. For a white
-	// metal at normal incidence it is just below 1 when the surface is smooth (a little is lost to
-	// masking) and smaller when it is rough (single-scattering GGX loses the light that would
-	// bounce between microfacets: 31% of it at the roughest setting). It must never exceed 1.
+	// The mean of f * cos / pdf over samples is the share of the light reflected. The GGX lobe
+	// alone reflects light that bounces once off the microfacets (at roughness 1 and normal
+	// incidence 1 - ln 2, 31%: scripts/make_ggx_albedo.py checks it); the multiple-scattering lobe
+	// gives back the rest (Kulla and Conty), up to the error of interpolating its tables (0.2%;
+	// 0.7% at cos 0.05, nearer grazing than tested here).
 	const Vec3f normal(0.f, 1.f, 0.f);
 	for (float roughness : {0.1f, 0.3f, 0.6f, 1.f})
 	{
-		const Material material = metal(Color(1.f, 1.f, 1.f), roughness);
-		std::mt19937 gen(5);
+		for (float cosO : {1.f, 0.5f, 0.15f})
+		{
+			const Material material = metal(Color(1.f, 1.f, 1.f), roughness);
+			const Vec3f wo(std::sqrt(1.f - cosO * cosO), cosO, 0.f);
+			std::mt19937 gen(5);
+			std::uniform_real_distribution<float> unit(0.f, 1.f);
+			double sum = 0.0;
+			const int n = 200000;
+			for (int i = 0; i < n; ++i)
+			{
+				const BsdfSample s =
+					sampleBsdf(material, wo, normal, unit(gen), unit(gen), unit(gen), true);
+				sum += s.f.r * absDot(normal, s.direction) / s.pdf;
+			}
+			CAPTURE(roughness);
+			CAPTURE(cosO);
+			CHECK(sum / n == doctest::Approx(1.0).epsilon(0.005));
+		}
+	}
+}
+
+TEST_CASE("metal: the samples follow the pdf, band by band")
+{
+	// Stronger than comparing totals: the share of samples in each band of cosines must equal the
+	// integral of the pdf over that band. At roughness 0.75 and a grazing wo the
+	// multiple-scattering lobe takes many of the samples, so a sampler that does not follow its
+	// shape shows.
+	const Vec3f normal(0.f, 1.f, 0.f);
+	for (float cosO : {0.9f, 0.3f})
+	{
+		const Material material = metal(Color(1.f, 1.f, 1.f), 0.75f);
+		const Vec3f wo(std::sqrt(1.f - cosO * cosO), cosO, 0.f);
+		std::mt19937 gen(17);
 		std::uniform_real_distribution<float> unit(0.f, 1.f);
-		double sum = 0.0;
-		const int n = 100000;
+		constexpr int bands = 8;
+		const int n = 400000;
+		std::array<double, bands> sampled{};
+		std::array<double, bands> integrated{};
 		for (int i = 0; i < n; ++i)
 		{
 			const BsdfSample s =
-				sampleBsdf(material, normal, normal, unit(gen), unit(gen), 0.f, true);
-			sum += s.f.r * absDot(normal, s.direction) / s.pdf;
+				sampleBsdf(material, wo, normal, unit(gen), unit(gen), unit(gen), true);
+			const float cosS = dot(normal, s.direction);
+			if (!s.f.isBlack() && cosS > 0.f)
+				sampled[std::min(bands - 1, static_cast<int>(cosS * bands))] += 1.0 / n;
+			// A uniformly random direction on the upper hemisphere (density 1 / 2 pi).
+			const float cosT = unit(gen);
+			const float sinT = std::sqrt(1.f - cosT * cosT);
+			const float phi = unit(gen) * 6.2831853f;
+			const Vec3f wi(sinT * std::cos(phi), cosT, sinT * std::sin(phi));
+			integrated[std::min(bands - 1, static_cast<int>(cosT * bands))] +=
+				pdfBsdf(material, wi, wo, normal, true) * 6.2831853 / n;
 		}
-		const double albedo = sum / n;
-		CAPTURE(roughness);
-		CHECK(albedo <= 1.001);
-		CHECK(albedo > 0.3);
-		if (roughness <= 0.1f)
+		CAPTURE(cosO);
+		for (int b = 0; b < bands; ++b)
 		{
-			CHECK(albedo > 0.95);
-		}
-		if (roughness == 1.f)
-		{
-			// With alpha = 1 the integral can be done by hand (D is constant): 1 - ln 2.
-			CHECK(albedo == doctest::Approx(1.0 - std::log(2.0)).epsilon(0.01));
+			CAPTURE(b);
+			// The two estimates' noise stays below 0.002 here; sampling the multiple-scattering
+			// lobe by the cosine alone, against its pdf's (1 - E) * cos, is off by 0.0055.
+			CHECK(std::abs(sampled[b] - integrated[b]) < 0.003);
 		}
 	}
 }
@@ -356,19 +396,26 @@ TEST_CASE("metal: sampling never gives NaN or an unbounded weight, even at extre
 		for (const Vec3f &wo :
 			 {normal, normalize(Vec3f(1.f, 0.01f, 0.f)), normalize(Vec3f(1.f, 1.f, 1.f))})
 		{
-			for (float u1 : {0.f, 0.5f, belowOne, 1.f})
+			for (float u1 : {0.f, 0.2f, 0.5f, belowOne, 1.f})
 			{
 				for (float u2 : {0.f, 0.3f, 0.99f})
 				{
-					const BsdfSample s = sampleBsdf(material, wo, normal, u1, u2, 0.f, true);
-					CAPTURE(roughness);
-					CAPTURE(u1);
-					CAPTURE(u2);
-					CHECK(std::isfinite(s.pdf));
-					CHECK(s.pdf > 0.f);
-					const float weight = s.f.r * absDot(normal, s.direction) / s.pdf;
-					CHECK(std::isfinite(weight));
-					CHECK(weight <= 1.001f);
+					for (float u3 : {0.f, 0.5f, belowOne})
+					{
+						const BsdfSample s = sampleBsdf(material, wo, normal, u1, u2, u3, true);
+						CAPTURE(roughness);
+						CAPTURE(u1);
+						CAPTURE(u2);
+						CAPTURE(u3);
+						CHECK(std::isfinite(s.pdf));
+						CHECK(s.pdf > 0.f);
+						const float weight = s.f.r * absDot(normal, s.direction) / s.pdf;
+						CHECK(std::isfinite(weight));
+						// Each lobe's samples weigh at most its share of the light over its
+						// probability, and the multiple-scattering lobe is picked at most half the
+						// time (ggxMultipleChoice), so no weight exceeds 2: no fireflies.
+						CHECK(weight <= 2.001f);
+					}
 				}
 			}
 		}
@@ -743,7 +790,7 @@ TEST_CASE("standard: the pdf matches the sampler, and no more light leaves than 
 			for (int i = 0; i < n; ++i)
 			{
 				const BsdfSample s =
-					sampleBsdf(material, wo, normal, unit(gen), unit(gen), 0.f, true);
+					sampleBsdf(material, wo, normal, unit(gen), unit(gen), unit(gen), true);
 				REQUIRE(std::isfinite(s.pdf));
 				REQUIRE(std::isfinite(s.f.g));
 				valid += !s.f.isBlack();
@@ -916,7 +963,7 @@ TEST_CASE("diffuse transmission: the pdf and f match the sampler over the whole 
 			for (int i = 0; i < n; ++i)
 			{
 				const BsdfSample s =
-					sampleBsdf(material, wo, normal, unit(gen), unit(gen), 0.f, true);
+					sampleBsdf(material, wo, normal, unit(gen), unit(gen), unit(gen), true);
 				REQUIRE(std::isfinite(s.pdf));
 				REQUIRE(std::isfinite(s.f.g));
 				if (!s.f.isBlack())

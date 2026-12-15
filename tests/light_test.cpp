@@ -338,7 +338,8 @@ void checkStrategiesAgree(const Material &material, const Vec3f &wo, double tole
 		// Strategy 2: sample the BSDF and see whether the ray hits the light.
 		const float u1 = rng::nextFloat();
 		const float u2 = rng::nextFloat();
-		const BsdfSample s = sampleBsdf(material, wo, normal, u1, u2, 0.f, true);
+		const float u3 = rng::nextFloat();
+		const BsdfSample s = sampleBsdf(material, wo, normal, u1, u2, u3, true);
 		const auto hit = scene.intersect(Ray::withUnitDirection(point, s.direction));
 		if (hit.has_value() && !hit->emission.isBlack())
 		{

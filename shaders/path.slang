@@ -193,17 +193,15 @@ public void stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	}
 
 	// BSDF sampling (smooth glass uses only u1, to choose between reflecting and refracting; rough
-	// glass makes that choice with u3, after u1 and u2 have picked a microfacet).
+	// glass makes that choice with u3, after u1 and u2 have picked a microfacet; a metal's
+	// multiple-scattering lobe uses u3 too). u3 has a dimension of its own, so drawing it for every
+	// material changes no other number.
 	setDimension(rng, bounceDimension(path.depth, 4u));
 	const float2 u = nextFloat2(rng);
 	const float u1 = u.x;
 	const float u2 = u.y;
-	float u3 = 0.0f;
-	if (roughGlass)
-	{
-		setDimension(rng, bounceDimension(path.depth, 7u));
-		u3 = nextFloat(rng);
-	}
+	setDimension(rng, bounceDimension(path.depth, 7u));
+	const float u3 = nextFloat(rng);
 	float3 f;
 	float pdf;
 	bool isDelta;
