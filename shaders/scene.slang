@@ -30,7 +30,8 @@ __extern_cpp public struct TriangleData
 	public uint material;  // index into SceneView::materials
 	public float3 e1;
 	public uint smooth; // bit 1: the triangle has shading data (SceneView::shading) to interpolate;
-						// bit 2: its material has a normal map
+						// bit 2: its material has a normal map; bit 3: light sampling aims at it
+						// (LightsView::translucentTriangles)
 	public float3 e2;
 	// How many triangles the scene had before this one (Scene::addMesh): breaks ties between
 	// equally distant hits. The scene stores its triangles in the tree's order, not this one.
@@ -117,6 +118,9 @@ __extern_cpp public struct SurfaceHit
 	// a ray that leaves it from there starts (kRelativeOffset; offsetFrom); intersectScene only.
 	public float3 position;
 	public float offset;
+	// Whether light sampling aims at this triangle (a translucent surface with a light inside;
+	// LightsView::translucentTriangles).
+	public bool aimedAt;
 	// How wide the ray's footprint is here, in texture coordinates: what texture lookups average
 	// over (textureValue). 0 for a ray without a width.
 	public float footprint;
@@ -295,6 +299,7 @@ public SurfaceHit noHit()
 	hit.uv = float2(0.0f);
 	hit.position = float3(0.0f);
 	hit.offset = 0.0f;
+	hit.aimedAt = false;
 	hit.footprint = 0.0f;
 	return hit;
 }
@@ -437,8 +442,19 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 		return noHit();
 	}
 	const TriangleData triangle = scene.triangles[index];
+	return surfaceAt(scene, index, barycentrics(triangle, origin, direction), direction, t,
+					 coneWidth + coneSpread * t);
+}
+
+/* The surface of triangle `index` at the point with barycentric weights `weights` (of b and c;
+ * barycentrics), seen along `direction` from `t` away, by a ray cone `width` across there (0: no
+ * texture filtering): what intersectScene returns for a hit there. */
+public SurfaceHit surfaceAt(SceneView scene, uint index, float2 weights, float3 direction, float t,
+							float width)
+{
+	const TriangleData triangle = scene.triangles[index];
 	SurfaceHit hit = triangleHit(triangle, direction, t);
-	const float2 weights = barycentrics(triangle, origin, direction);
+	hit.aimedAt = (triangle.smooth & 4u) != 0u;
 	hit.position = triangle.a + weights.x * triangle.e1 + weights.y * triangle.e2;
 	const float3 b = abs(triangle.a + triangle.e1);
 	const float3 c = abs(triangle.a + triangle.e2);
@@ -450,7 +466,7 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	// A flat triangle keeps its geometric normal, and its texture coordinates are the barycentric
 	// ones (TriangleShading::flat), without reading its shading data: on the GPU that read made a
 	// render about 4% slower.
-	if (triangle.smooth != 0u)
+	if ((triangle.smooth & 1u) != 0u)
 	{
 		const TriangleShadingData shading = scene.shading[index];
 		hit = shadeTriangleHit(hit, triangle, shading, weights, direction);
@@ -468,7 +484,6 @@ public SurfaceHit intersectScene(SceneView scene, float3 origin, float3 directio
 	{
 		hit.uv = weights;
 	}
-	const float width = coneWidth + coneSpread * t;
 	if (width > 0.0f)
 	{
 		// The cone's cross-section is a circle `width` across; on the surface it stretches into an

@@ -42,8 +42,20 @@ TEST_CASE("scenes: the sunlit room's times of day differ only in the sun, the sk
 		const LoadedScene other = loadSceneByName(name);
 		const SceneArrays arrays = other.scene->arrays();
 		REQUIRE(arrays.triangles.size() == room.triangles.size());
-		CHECK(std::memcmp(arrays.triangles.data(), room.triangles.data(),
-						  room.triangles.size() * sizeof(Triangle)) == 0);
+		// The same triangles, but at night light sampling aims at the lampshade, which holds the
+		// glowing bulb: one flag differs there (Triangle::flags, 4).
+		std::size_t aimed = 0;
+		for (std::size_t i = 0; i < room.triangles.size(); ++i)
+		{
+			const Triangle &a = arrays.triangles[i];
+			const Triangle &b = room.triangles[i];
+			aimed += (a.flags() & 4u) != 0u ? 1u : 0u;
+			CHECK((a.flags() & ~4u) == b.flags());
+			CHECK(std::memcmp(&a, &b, 28) == 0); // up to the flags
+			CHECK(std::memcmp(reinterpret_cast<const char *>(&a) + 32,
+							  reinterpret_cast<const char *>(&b) + 32, sizeof(Triangle) - 32) == 0);
+		}
+		CHECK((aimed > 0u) == night);
 		REQUIRE(arrays.materials.size() == room.materials.size());
 		// At night the lamp's bulb glows: one material differs, by its emission only.
 		std::size_t glowing = 0;

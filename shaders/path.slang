@@ -29,6 +29,16 @@ uint bounceDimension(uint depth, uint offset)
 	return 2u + kBounceDimensions * depth + offset;
 }
 
+// Light sampling aimed at a translucent surface (translucentLight) at bounce k takes 8 more, far
+// from the others (a dimension only seeds a hash, so any number will do), so that a scene without
+// translucent surfaces draws the same numbers as before: picking the triangle, the point on it,
+// and then the light sampling from that point (as at offset 0 above).
+static const uint kTranslucentDimensions = 0x40000000u;
+uint translucentDimension(uint depth)
+{
+	return kTranslucentDimensions + kBounceDimensions * depth;
+}
+
 // Multiple importance sampling: a direction can be found by two strategies, sampling a light and
 // sampling the surface's BSDF. Both contributions are added, each weighted so that the weights of
 // all strategies that could have produced a direction sum to 1. This is the power heuristic with
@@ -45,6 +55,130 @@ public float powerHeuristic(float pdf, float otherPdf)
 bool isBlack(float3 color)
 {
 	return color.x == 0.0f && color.y == 0.0f && color.z == 0.0f;
+}
+
+// A standard material that lets light through (a lampshade), which is lit from both sides.
+bool isTranslucent(MaterialData material)
+{
+	return material.type == kStandard && material.transmission > 0.0f && material.metallic < 1.0f;
+}
+
+
+// The BSDF of the surface at `hit` for light arriving along `wi` and leaving along `wo`, times the
+// cosine at the surface: 0 for a direction from which light sampling takes no light. Lights are
+// sampled on the side of the surface outside any glass: the side the ray came from, except at
+// rough glass hit from inside, where the light is sampled for the refraction out of the glass (the
+// light that makes a frosted object glow); a light inside glass is found by bounces only. A
+// translucent surface is lit from both sides. One-sided otherwise: a light behind the surface
+// must not light it, by either normal (a smooth normal can lean towards a light that the surface
+// itself faces away from); for a translucent surface the two normals must agree on the side.
+float3 bsdfCos(SurfaceHit hit, MaterialData material, float3 wi, float3 wo)
+{
+	const float side = isRoughGlass(material) && !hit.frontFace ? -1.0f : 1.0f;
+	const float lightSide = isTranslucent(material) && dot(wi, hit.normal) < 0.0f ? -1.0f : side;
+	const float cosSurface = lightSide * dot(wi, hit.shadingNormal);
+	if (!(cosSurface > 0.0f && lightSide * dot(wi, hit.normal) > 0.0f))
+	{
+		return float3(0.0f);
+	}
+	return evalBsdf(material, wi, wo, hit.shadingNormal, hit.frontFace) * cosSurface;
+}
+
+// Where shadow rays from the surface at `hit` start (offsetFrom): on the side the ray came from,
+// or just outside rough glass hit from inside (bsdfCos). `shift` takes them to the far side of a
+// translucent surface, for a light there (shadowOrigin in shaders/lights.slang).
+float3 shadowFrom(SurfaceHit hit, MaterialData material, out float3 shift)
+{
+	shift = isTranslucent(material) ? -2.0f * hit.offset * hit.normal : float3(0.0f);
+	return offsetFrom(hit, isRoughGlass(material) && !hit.frontFace ? -hit.normal : hit.normal);
+}
+
+// Light sampling at `hit`: the light from a light picked at random that the surface sends along
+// `wo`, weighted against a bounce that could find the same light (MIS). At a mirror-like metal
+// only point lights and suns count (stepPath). Draws from the rng's current dimension on
+// (sampleLight).
+float3 directLight(SceneView scene, LightsView lights, SurfaceHit hit, MaterialData material,
+				   float3 wo, inout Rng rng)
+{
+	float3 shift;
+	const float3 from = shadowFrom(hit, material, shift);
+	const LightSampleData light = sampleLight(scene, lights, from, shift, rng);
+	if (!(light.pdf > 0.0f) || isBlack(light.emission) || (!light.isDelta && isMirrorLike(material)))
+	{
+		return float3(0.0f);
+	}
+	const float3 f = bsdfCos(hit, material, light.direction, wo);
+	// A point light cannot be hit by a bounce, so light sampling is its only strategy.
+	float weight = 1.0f;
+	if (!light.isDelta)
+	{
+		weight = powerHeuristic(
+			light.pdf, pdfBsdf(material, light.direction, wo, hit.shadingNormal, hit.frontFace));
+	}
+	return light.emission * f * weight / light.pdf;
+}
+
+// The pdf per unit solid angle, seen from `from`, of the point `point` of a translucent surface,
+// picked by area (translucentLight), where the surface's normal makes the cosine `cosine` with the
+// direction between them.
+float translucentPdf(LightsView lights, float3 from, float3 point, float cosine)
+{
+	const float3 between = point - from;
+	return dot(between, between) / (cosine * lights.translucentArea);
+}
+
+// Light sampling aimed at a translucent surface (a lampshade around a bulb) instead of at a light:
+// the light a surface lets through or reflects comes from its whole area, which a bounce finds only
+// now and then if it is small; a point on it, picked by area, catches that light more often. The
+// light the point sends towards the surface at `hit` is what light sampling there gathers
+// (directLight, which stepPath calls with `there`, `thereMaterial` and `thereWo`, times `factor`);
+// weighted against a bounce from `hit` that finds the same point and samples a light there
+// (stepPath). Only the light that reaches the translucent surface straight from a light is covered
+// this way; the rest it sends is left to bounces. False if the point sends nothing this way.
+// Draws from the 4 dimensions from `dimension`; directLight then takes the next 4.
+bool aimAtTranslucent(SceneView scene, LightsView lights, SurfaceHit hit, MaterialData material,
+					  float3 wo, inout Rng rng, uint dimension, out SurfaceHit there,
+					  out MaterialData thereMaterial, out float3 thereWo, out float3 factor)
+{
+	there = noHit();
+	thereMaterial = scene.materials[0];
+	thereWo = float3(0.0f);
+	factor = float3(0.0f);
+	setDimension(rng, dimension);
+	const float target = nextFloat(rng) * lights.translucentArea;
+	const uint index = lights.translucentTriangles[findTriangle(
+		lights.translucentCumulativeArea, lights.translucentTriangleCount, target)];
+	const TriangleData triangle = scene.triangles[index];
+	const float2 u = nextFloat2(rng);
+	const float2 weights = triangleSampleWeights(u.x, u.y);
+	const float3 point = triangle.a + triangle.e1 * weights.x + triangle.e2 * weights.y;
+	float3 shift;
+	const float3 from = shadowFrom(hit, material, shift);
+	const float distance = length(point - from);
+	const float3 wi = (point - from) / distance;
+	const float cosine = abs(dot(triangle.normal, wi));
+	if (!(distance > 0.0f) || !(cosine > 0.0f))
+	{
+		return false;
+	}
+	const float3 f = bsdfCos(hit, material, wi, wo);
+	if (isBlack(f))
+	{
+		return false;
+	}
+	const float3 transmittance = pointTransmittance(scene, shadowOrigin(from, shift, wi), point);
+	if (!any(transmittance > 0.0f))
+	{
+		return false;
+	}
+	there = surfaceAt(scene, index, weights, wi, distance, 0.0f);
+	thereMaterial = surfaceMaterial(scene, there);
+	thereWo = -wi;
+	const float pdf = translucentPdf(lights, from, point, cosine);
+	const float weight =
+		powerHeuristic(pdf, pdfBsdf(material, wi, wo, hit.shadingNormal, hit.frontFace));
+	factor = f * transmittance * weight / pdf;
+	return true;
 }
 
 // One path of light, followed backwards from the camera one bounce at a time (stepPath). A GPU
@@ -96,9 +230,11 @@ public PathState startPath(float3 origin, float3 direction)
 // the light sampled from it, and picks the next direction. Returns false when the path ends, with
 // its estimate in `color` (a return value rather than a member, so that the GPU keeps no register
 // for it from one bounce to the next). The path's cone widens by `coneSpread` per unit of distance
-// (pixelSpread; 0: no texture filtering).
+// (pixelSpread; 0: no texture filtering). `translucentAiming` false leaves out light sampling aimed
+// at translucent surfaces, for a scene that has none: a constant in the GPU kernel, whose code for
+// it then takes no registers (shaders/gpu.slang).
 public bool stepPath(SceneView scene, LightsView lights, inout PathState path, inout Rng rng,
-					 float coneSpread)
+					 float coneSpread, bool translucentAiming)
 {
 	const SurfaceHit hit =
 		intersectScene(scene, path.origin, path.direction, path.tMin, path.coneWidth, coneSpread);
@@ -161,39 +297,50 @@ public bool stepPath(SceneView scene, LightsView lights, inout PathState path, i
 	const bool mirrorLike = isMirrorLike(material);
 	path.specularBounce = glass || mirrorLike;
 
-	// Light sampling. Lights are sampled on the side of the surface outside any glass: the side the
-	// ray came from, except at rough glass hit from inside, where the shadow ray starts just
-	// outside the surface and the light is sampled for the refraction out of the glass (the light
-	// that makes a frosted object glow). A light inside glass is found by bounces only.
-	// A standard material that lets light through (a lampshade) is lit from both sides: a light on
-	// the far side is seen by a shadow ray that starts on that side.
-	const bool sampleThrough = roughGlass && !hit.frontFace;
-	const float side = sampleThrough ? -1.0f : 1.0f;
-	const bool translucent =
-		material.type == kStandard && material.transmission > 0.0f && material.metallic < 1.0f;
-	const float3 shift = translucent ? -2.0f * hit.offset * hit.normal : float3(0.0f);
-	if (!glass && numberOfLights(lights) > 0u && (!mirrorLike || lights.pointLightCount > 0u))
+	// Light sampling (directLight, bsdfCos), and then light sampling aimed at a translucent surface
+	// (aimAtTranslucent): wherever the first leaves the path's next bounce weighted against it (so
+	// not at a mirror-like metal, whose bounce counts in full), as the weight below assumes. Both
+	// end in directLight, called from one place in a loop that is not unrolled: inlined twice, it
+	// took the GPU kernel more registers.
+	if (!glass && numberOfLights(lights) > 0u)
 	{
-		setDimension(rng, bounceDimension(path.depth, 0u));
-		const float3 from = offsetFrom(hit, sampleThrough ? -hit.normal : hit.normal);
-		const LightSampleData light = sampleLight(scene, lights, from, shift, rng);
-		const float3 wi = light.direction;
-		// One-sided: a light behind the surface (on the wrong side) must not light it, by either
-		// normal (a smooth normal can lean towards a light that the surface itself faces away from).
-		// Both sides for a translucent surface, as long as the two normals agree on the side.
-		const float lightSide = translucent && dot(wi, hit.normal) < 0.0f ? -1.0f : side;
-		const float cosSurface = lightSide * dot(wi, normal);
-		if (light.pdf > 0.0f && cosSurface > 0.0f && lightSide * dot(wi, hit.normal) > 0.0f &&
-			!isBlack(light.emission) && (light.isDelta || !mirrorLike))
+		// A translucent surface that the last bounce found could have been picked by light
+		// sampling aimed at translucent surfaces there instead: weight the light sampled here
+		// against that (MIS). Not after a bounce without it, nor at the camera.
+		float3 factor = path.throughput;
+		if (translucentAiming && !countedInFull && hit.aimedAt)
 		{
-			const float3 f = evalBsdf(material, wi, wo, normal, hit.frontFace) * cosSurface;
-			// A point light cannot be hit by a bounce, so light sampling is its only strategy.
-			float weight = 1.0f;
-			if (!light.isDelta)
+			const float pdf = translucentPdf(lights, path.origin, hit.position,
+											 abs(dot(hit.normal, path.direction)));
+			factor *= powerHeuristic(path.previousBsdfPdf, pdf);
+		}
+		SurfaceHit at = hit;
+		MaterialData atMaterial = material;
+		float3 atWo = wo;
+		uint dimension = bounceDimension(path.depth, 0u);
+		const uint passes =
+			translucentAiming && !mirrorLike && lights.translucentTriangleCount > 0u ? 2u : 1u;
+		[loop]
+		for (uint pass = 0u; pass < passes; ++pass)
+		{
+			if (pass == 1u)
 			{
-				weight = powerHeuristic(light.pdf, pdfBsdf(material, wi, wo, normal, hit.frontFace));
+				float3 aimed;
+				if (!aimAtTranslucent(scene, lights, hit, material, wo, rng,
+									  translucentDimension(path.depth), at, atMaterial, atWo, aimed))
+				{
+					break;
+				}
+				factor = path.throughput * aimed;
+				dimension = translucentDimension(path.depth) + 4u;
 			}
-			path.color = path.color + path.throughput * light.emission * f * weight / light.pdf;
+			// At a mirror-like metal only point lights and suns are sampled (above).
+			if (isMirrorLike(atMaterial) && lights.pointLightCount == 0u)
+			{
+				continue;
+			}
+			setDimension(rng, dimension);
+			path.color = path.color + factor * directLight(scene, lights, at, atMaterial, atWo, rng);
 		}
 	}
 
@@ -279,7 +426,7 @@ public float3 tracePath(SceneView scene, LightsView lights, float3 origin, float
 						inout Rng rng, float coneSpread)
 {
 	PathState path = startPath(origin, direction);
-	while (stepPath(scene, lights, path, rng, coneSpread))
+	while (stepPath(scene, lights, path, rng, coneSpread, lights.translucentTriangleCount > 0u))
 	{
 	}
 	return path.color;

@@ -19,8 +19,9 @@ private:
 	Point3f m_a;
 	MaterialId m_material;
 	Vec3f m_e1;
-	std::uint32_t m_smooth =
-		0; // set by Scene::addMesh: 1 with shading data, 3 with a normal map too
+	// Flags (TriangleData.smooth), set by Scene: 1 with shading data, 2 with a normal map, 4 if
+	// light sampling aims at it (a translucent surface with a light inside).
+	std::uint32_t m_smooth = 0;
 	Vec3f m_e2;
 	// How many triangles the scene had before this one; set by Scene::addMesh (TriangleData.id).
 	std::uint32_t m_id = 0;
@@ -37,6 +38,13 @@ public:
 	const Normal3f &normal() const;
 
 	MaterialId material() const;
+
+	/* Its flags (TriangleData.smooth): 1 with shading data, 2 with a normal map, 4 if light
+	 * sampling aims at it. */
+	std::uint32_t flags() const
+	{
+		return m_smooth;
+	}
 
 	float area() const;
 

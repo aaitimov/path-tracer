@@ -23,6 +23,7 @@ struct SceneArrays
 	const std::vector<std::uint32_t> &texels; // of all textures (TextureData::offset)
 	const Bvh &bvh;
 	const AreaLights &areaLights;
+	const AreaLights &translucent; // the translucent triangles, which light sampling aims at too
 	const std::vector<PointLight> &pointLights;
 	const Sky &sky;
 	const Environment &environment; // replaces the sky if not empty
@@ -81,6 +82,8 @@ struct GpuPass
 	std::uint32_t areaTriangleCount;
 	std::uint32_t pointLightCount;
 	float lightArea;
+	std::uint32_t translucentTriangleCount;
+	float translucentArea;
 	std::uint32_t firstRow; // of the band of rows a GPU job renders
 	std::uint32_t rows;		// in the band
 	std::uint32_t threads;	// started for the band; thread i renders pixels i, i + threads, ...

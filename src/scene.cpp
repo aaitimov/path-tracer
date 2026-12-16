@@ -78,10 +78,64 @@ void Scene::addPointLight(const PointLight &light)
 		// The shaders use a sun's direction as it is, as the direction of light and shadow rays.
 		m_pointLights.back().position = glm::normalize(light.position);
 	}
+	// Which translucent surfaces light sampling aims at depends on where the lights are
+	// (updateBvh).
+	m_bvhStale = true;
 }
 
 namespace
 {
+/* The translucent triangles (Material::isTranslucent) that light sampling should aim at: those of
+ * a material whose triangles' bounding box holds a light (a point light, or the middle of an
+ * emitting triangle), as a lampshade holds its bulb. There the light the surface lets through is
+ * strong and the aiming pays; elsewhere its two extra shadow rays per bounce cost more than they
+ * save (a lampshade in daylight). Unbiased either way: only the noise differs. */
+AreaLights aimedTranslucent(const std::vector<Triangle> &triangles,
+							const std::vector<Material> &materials,
+							const std::vector<PointLight> &pointLights,
+							const AreaLights &areaLights)
+{
+	std::vector<Aabb> boxes(materials.size());
+	for (const Triangle &triangle : triangles)
+	{
+		if (materials[triangle.material()].isTranslucent())
+		{
+			boxes[triangle.material()].grow(triangle.bounds());
+		}
+	}
+	std::vector<char> holdsLight(materials.size(), 0);
+	const auto lightAt = [&](const Point3f &p) {
+		for (std::size_t m = 0; m < boxes.size(); ++m)
+		{
+			if (glm::all(glm::greaterThanEqual(p, boxes[m].min)) &&
+				glm::all(glm::lessThanEqual(p, boxes[m].max)))
+			{
+				holdsLight[m] = 1;
+			}
+		}
+	};
+	for (const PointLight &light : pointLights)
+	{
+		if (light.distant == 0u)
+		{
+			lightAt(light.position);
+		}
+	}
+	for (const std::uint32_t index : areaLights.triangles())
+	{
+		lightAt(triangles[index].bounds().centroid());
+	}
+	AreaLights aimed;
+	for (std::size_t i = 0; i < triangles.size(); ++i)
+	{
+		if (holdsLight[triangles[i].material()] != 0)
+		{
+			aimed.add(static_cast<std::uint32_t>(i), triangles[i]);
+		}
+	}
+	return aimed;
+}
+
 void checkEnvironmentIntensity(float intensity)
 {
 	if (!(intensity >= 0.f && intensity <= 1e6f))
@@ -133,23 +187,34 @@ void Scene::updateBvh() const
 	m_triangles = std::move(triangles);
 	m_shading = std::move(shading);
 	m_areaLights.renumber(newIndex);
+	m_translucent = aimedTranslucent(m_triangles, m_materials, m_pointLights, m_areaLights);
+	// Flag 4 on the triangles light sampling aims at, for the MIS weight of a bounce that finds one
+	// (shaders/path.slang).
+	for (Triangle &triangle : m_triangles)
+	{
+		triangle.m_smooth &= ~4u;
+	}
+	for (const std::uint32_t index : m_translucent.triangles())
+	{
+		m_triangles[index].m_smooth |= 4u;
+	}
 	m_bvhStale.store(false, std::memory_order_release);
 }
 
 SceneArrays Scene::arrays() const
 {
 	updateBvh();
-	return {m_triangles,
-			m_shading,
-			m_materials,
-			m_textures,
-			m_texels,
-			m_bvh,
-			m_areaLights,
-			m_pointLights,
-			m_sky,
-			m_environment,
-			m_environmentDistribution};
+	return {m_triangles,   m_shading,
+			m_materials,   m_textures,
+			m_texels,	   m_bvh,
+			m_areaLights,  m_translucentSampling ? m_translucent : AreaLights::none(),
+			m_pointLights, m_sky,
+			m_environment, m_environmentDistribution};
+}
+
+void Scene::setTranslucentSampling(bool on)
+{
+	m_translucentSampling = on;
 }
 
 void Scene::setSky(const Sky &sky)

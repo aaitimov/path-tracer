@@ -122,6 +122,11 @@ public:
 	/* White unless set with withDiffuseTransmission. */
 	const Color &diffuseTransmissionColor() const;
 
+	/* A standard material that lets light through (diffuseTransmission above 0, not all metal): a
+	 * lampshade. Light sampling also aims at such surfaces, for the light they let through, if a
+	 * light is inside them (Scene; isSampledTranslucent in shaders/path.slang must agree). */
+	bool isTranslucent() const;
+
 	/* The same material with a normal map, as glTF's normalTexture: a tangent-space normal per
 	 * point that tilts the shading normal of a mesh with texture coordinates (normalMapped in
 	 * shaders/scene.slang); `scale` multiplies the tilt. Read as plain numbers, not sRGB. Only

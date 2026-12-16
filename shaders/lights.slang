@@ -40,6 +40,12 @@ __extern_cpp public struct LightsView
 	public uint areaTriangleCount;
 	public uint pointLightCount;
 	public float area; // of all emitting triangles together
+	// The translucent triangles (Material::isTranslucent), the same way: light sampling also aims
+	// at them, for the light they let through (shaders/path.slang).
+	public StructuredBuffer<uint> translucentTriangles;
+	public StructuredBuffer<float> translucentCumulativeArea;
+	public uint translucentTriangleCount;
+	public float translucentArea;
 	// The sky: the light arriving along rays that hit nothing. Black for no sky.
 	public float3 skyHorizon; // looking level
 	public float3 skyZenith;  // looking straight up
@@ -228,7 +234,7 @@ public float3 sampleTrianglePoint(TriangleData triangle, float u1, float u2)
 
 // The weights of the vertices b and c (a's is 1 minus both) of the point sampleTrianglePoint
 // picks for (u1, u2).
-float2 triangleSampleWeights(float u1, float u2)
+public float2 triangleSampleWeights(float u1, float u2)
 {
 	if (u1 + u2 >= 1.0f)
 	{
@@ -290,16 +296,17 @@ public bool isPointVisible(SceneView scene, float3 from, float3 point)
 	return any(pointTransmittance(scene, from, point) > 0.0f);
 }
 
-// The emitting triangle that the number `target` in [0, area) falls on: the first whose running
-// total of areas is above it (a binary search).
-uint findAreaTriangle(LightsView lights, float target)
+// Of `count` triangles with the running total of areas `cumulativeArea`, the one the number
+// `target` in [0, total area) falls on: the first whose running total is above it (a binary
+// search).
+public uint findTriangle(StructuredBuffer<float> cumulativeArea, uint count, float target)
 {
 	uint low = 0u;
-	uint high = lights.areaTriangleCount;
+	uint high = count;
 	while (low < high)
 	{
 		const uint middle = (low + high) / 2u;
-		if (lights.cumulativeArea[middle] > target)
+		if (cumulativeArea[middle] > target)
 		{
 			high = middle;
 		}
@@ -308,7 +315,7 @@ uint findAreaTriangle(LightsView lights, float target)
 			low = middle + 1u;
 		}
 	}
-	return min(low, lights.areaTriangleCount - 1u);
+	return min(low, count - 1u);
 }
 
 // The texture coordinates at a point of triangle `index` with the weights of b and c: interpolated
@@ -316,7 +323,7 @@ uint findAreaTriangle(LightsView lights, float target)
 // triangle's are the weights themselves (TriangleShading::flat).
 float2 sampledTexCoord(SceneView scene, uint index, TriangleData triangle, float2 weights)
 {
-	if (triangle.smooth == 0u || scene.materials[triangle.material].emissiveMap == kNoTexture)
+	if ((triangle.smooth & 1u) == 0u || scene.materials[triangle.material].emissiveMap == kNoTexture)
 	{
 		return weights;
 	}
@@ -328,7 +335,7 @@ float2 sampledTexCoord(SceneView scene, uint index, TriangleData triangle, float
 // Where a shadow ray in `direction` starts: at `from`, or at `from + shift` for a direction that
 // goes the way of `shift` (to the far side of a surface that lets light through; a zero shift is
 // never taken).
-float3 shadowOrigin(float3 from, float3 shift, float3 direction)
+public float3 shadowOrigin(float3 from, float3 shift, float3 direction)
 {
 	return dot(direction, shift) > 0.0f ? from + shift : from;
 }
@@ -366,7 +373,8 @@ public LightSampleData sampleLight(SceneView scene, LightsView lights, float3 fr
 			// Pick a point of [0, total area), then the triangle whose slice of the running total
 			// contains it, then a point on that triangle.
 			const float target = nextFloat(rng) * lights.area;
-			const uint triangleIndex = lights.areaTriangles[findAreaTriangle(lights, target)];
+			const uint triangleIndex = lights.areaTriangles[findTriangle(
+				lights.cumulativeArea, lights.areaTriangleCount, target)];
 			const TriangleData triangle = scene.triangles[triangleIndex];
 			const float2 u = nextFloat2(rng);
 			const float2 weights = triangleSampleWeights(u.x, u.y);

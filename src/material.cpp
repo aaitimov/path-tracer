@@ -133,6 +133,11 @@ float Material::diffuseTransmission() const
 	return m_transmission;
 }
 
+bool Material::isTranslucent() const
+{
+	return type() == Type::Standard && m_transmission > 0.f && metallic() < 1.f;
+}
+
 const Color &Material::diffuseTransmissionColor() const
 {
 	return m_transmissionColor;

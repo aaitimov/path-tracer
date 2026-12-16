@@ -1026,6 +1026,91 @@ TEST_CASE("path: a scene ten thousand times smaller, or far from the origin, is 
 	CHECK(shade(1.f, far, 0.f) == 0.0);
 }
 
+TEST_CASE("path: aiming light sampling at a translucent surface changes the image only in noise")
+{
+	// A grey floor and a lampshade over a point light: a translucent box, open at the bottom, from
+	// 1.5 to 3.5 above the floor. The floor at x = 2.5 sees the light only through the shade's
+	// side. Light sampling aimed at the shade must give the same mean as bounces finding it alone,
+	// with less noise. Also with a mirror for a floor, which reflects the ray up into the shade: no
+	// light sampling at the mirror, so the light sampled at the shade then counts in full. A shade
+	// with no light inside (the light above it) is not aimed at: the same image, sample for sample.
+	const auto shade = [](bool aimed, double &spread, const Material &floor, const Ray &ray,
+						  float lightHeight) {
+		auto scene = std::make_unique<Scene>();
+		const MaterialId grey = scene->addMaterial(floor);
+		const MaterialId paper =
+			scene->addMaterial(Material::diffuse(Color(0.9f, 0.9f, 0.9f))
+								   .withDiffuseTransmission(0.8f, Color(1.f, 0.8f, 0.6f)));
+		scene->addMesh({Triangle(Point3f(-20.f, 0.f, -20.f), Point3f(-20.f, 0.f, 20.f),
+								 Point3f(20.f, 0.f, 20.f), grey),
+						Triangle(Point3f(-20.f, 0.f, -20.f), Point3f(20.f, 0.f, 20.f),
+								 Point3f(20.f, 0.f, -20.f), grey)});
+		std::vector<Triangle> box;
+		const auto quad = [&](const Point3f &a, const Point3f &b, const Point3f &c,
+							  const Point3f &d) {
+			box.emplace_back(a, b, c, paper);
+			box.emplace_back(a, c, d, paper);
+		};
+		quad(Point3f(-1.f, 3.5f, -1.f), Point3f(-1.f, 3.5f, 1.f), Point3f(1.f, 3.5f, 1.f),
+			 Point3f(1.f, 3.5f, -1.f));
+		for (const float x : {-1.f, 1.f})
+		{
+			quad(Point3f(x, 1.5f, -1.f), Point3f(x, 3.5f, -1.f), Point3f(x, 3.5f, 1.f),
+				 Point3f(x, 1.5f, 1.f));
+		}
+		for (const float z : {-1.f, 1.f})
+		{
+			quad(Point3f(-1.f, 1.5f, z), Point3f(-1.f, 3.5f, z), Point3f(1.f, 3.5f, z),
+				 Point3f(1.f, 1.5f, z));
+		}
+		scene->addMesh(box);
+		scene->addPointLight({Point3f(0.f, lightHeight, 0.f), 100.f, Color(1.f, 1.f, 1.f)});
+		scene->setTranslucentSampling(aimed);
+		const Renderer renderer = pathTracer(std::move(scene));
+		double sum = 0.0;
+		double squares = 0.0;
+		const unsigned n = 40000;
+		for (unsigned i = 0; i < n; ++i)
+		{
+			Rng rng(9, i, 0, 0);
+			const Color c = renderer.tracePath(ray, rng);
+			const double v = c.r + c.g + c.b;
+			sum += v;
+			squares += v * v;
+		}
+		const double mean = sum / n;
+		spread = std::sqrt((squares / n - mean * mean) / n); // the standard error of the mean
+		return mean;
+	};
+	const Material grey = Material::diffuse(Color(0.5f, 0.5f, 0.5f));
+	const Ray down(Point3f(2.5f, 1.f, 0.f), Vec3f(0.f, -1.f, 0.f));
+	double aimedError = 0.0;
+	double bouncesError = 0.0;
+	const double aimed = shade(true, aimedError, grey, down, 2.5f);
+	const double bounces = shade(false, bouncesError, grey, down, 2.5f);
+	CAPTURE(aimed);
+	CAPTURE(bounces);
+	CAPTURE(aimedError);
+	CAPTURE(bouncesError);
+	CHECK(aimed > 0.0);
+	CHECK(std::abs(aimed - bounces) <
+		  4.0 * std::sqrt(aimedError * aimedError + bouncesError * bouncesError));
+	CHECK(aimedError < 0.7 * bouncesError);
+
+	const Material mirror = Material::standard(Color(0.9f, 0.9f, 0.9f), 1.f, 0.f);
+	// Down to the mirror at x = 2.5, up into the shade's side at a height of 3.
+	const Ray viaMirror(Point3f(3.f, 1.f, 0.f), glm::normalize(Vec3f(-0.5f, -1.f, 0.f)));
+	const double aimedMirror = shade(true, aimedError, mirror, viaMirror, 2.5f);
+	const double bouncesMirror = shade(false, bouncesError, mirror, viaMirror, 2.5f);
+	CAPTURE(aimedMirror);
+	CAPTURE(bouncesMirror);
+	CHECK(aimedMirror > 0.0);
+	CHECK(std::abs(aimedMirror - bouncesMirror) <
+		  4.0 * std::sqrt(aimedError * aimedError + bouncesError * bouncesError));
+
+	CHECK(shade(true, aimedError, grey, down, 5.f) == shade(false, bouncesError, grey, down, 5.f));
+}
+
 TEST_CASE("path: a light behind the surface does not light it, even when nothing is in between")
 {
 	// The point light is a hair below the triangle's plane and beyond its edge, so the shadow ray

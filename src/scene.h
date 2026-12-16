@@ -26,7 +26,9 @@ private:
 	std::vector<TextureData> m_textures;
 	std::vector<std::uint32_t> m_texels; // of all textures, one after the other
 	std::vector<PointLight> m_pointLights;
-	mutable AreaLights m_areaLights;				   // the triangles whose material emits
+	mutable AreaLights m_areaLights;  // the triangles whose material emits
+	mutable AreaLights m_translucent; // the translucent triangles worth aiming at (updateBvh)
+	bool m_translucentSampling = true;
 	Sky m_sky;										   // black: no sky
 	Environment m_environment;						   // replaces the sky if not empty
 	EnvironmentDistribution m_environmentDistribution; // of m_environment, for light sampling
@@ -71,6 +73,11 @@ public:
 	/* The light arriving along rays that hit nothing. It lights the scene too, but is not a light
 	 * for numberOfLights and sampleLight: only rays that leave the scene find it. */
 	void setSky(const Sky &sky);
+
+	/* Whether light sampling also aims at translucent surfaces with a light inside (lampshades;
+	 * Material::isTranslucent), on by default. Off, the image is the same, only noisier where
+	 * light comes through them: for comparing the two. */
+	void setTranslucentSampling(bool on);
 
 	/* An environment map, which replaces the sky (setSky) for rays that hit nothing; an empty one
 	 * leaves the sky. Unlike the sky it is a light for numberOfLights and sampleLight, unless it is
