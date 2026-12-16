@@ -49,6 +49,16 @@ public float powerHeuristic(float pdf, float otherPdf)
 	const float a = pdf * pdf;
 	const float b = otherPdf * otherPdf;
 	const float sum = a + b;
+	if (isinf(sum))
+	{
+		// A square overflowed (a small surface seen edge-on from far away has a huge pdf per unit
+		// solid angle), which would give inf / inf = NaN: the same weight from the pdfs scaled by
+		// the larger, both finite.
+		const float larger = max(pdf, otherPdf);
+		const float x = pdf / larger;
+		const float y = otherPdf / larger;
+		return x * x / (x * x + y * y);
+	}
 	return sum > 0.0f ? a / sum : 0.0f;
 }
 
