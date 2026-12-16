@@ -22,6 +22,8 @@ StructuredBuffer<float> srgbToLinear;
 StructuredBuffer<BvhNode> nodes;
 StructuredBuffer<uint> areaTriangles;
 StructuredBuffer<float> cumulativeArea;
+StructuredBuffer<uint> translucentTriangles;
+StructuredBuffer<float> translucentCumulativeArea;
 StructuredBuffer<PointLightData> pointLights;
 StructuredBuffer<float> environment;
 StructuredBuffer<float> environmentMarginal;
@@ -42,6 +44,8 @@ struct Pass
 	uint areaTriangleCount;
 	uint pointLightCount;
 	float lightArea;
+	uint translucentTriangleCount;
+	float translucentArea;
 	uint firstRow; // of the band of rows this job renders (a pass may be split into several)
 	uint rows;	   // in the band
 	uint threads;  // started for the band; thread i renders pixels i, i + threads, ...
@@ -73,14 +77,30 @@ void storePixel(uint i, float3 c)
 // traced one path, all of them would wait for the longest path among them; this way they stay busy
 // with new paths instead. Every pixel still gets its own random numbers, in the same order as on
 // the CPU (renderPixel in shaders/path.slang), so the result does not depend on the scheduling.
+// Two kernels: for a scene with translucent surfaces (Material::isTranslucent), whose paths aim
+// light sampling at them too, and for one without, which leaves that code out and so takes fewer
+// registers per thread (more threads at once). src/metal_gpu.mm picks one.
 [shader("compute")]
 [numthreads(64, 1, 1)]
 void renderPass(uint3 thread: SV_DispatchThreadID)
 {
+	render(thread.x, false);
+}
+
+[shader("compute")]
+[numthreads(64, 1, 1)]
+void renderPassTranslucent(uint3 thread: SV_DispatchThreadID)
+{
+	render(thread.x, true);
+}
+
+[ForceInline]
+void render(uint threadIndex, bool translucentAiming)
+{
 	const Pass pass = passes[0];
 	const uint width = pass.camera.width;
 	const uint end = (pass.firstRow + pass.rows) * width;
-	uint pixel = pass.firstRow * width + thread.x;
+	uint pixel = pass.firstRow * width + threadIndex;
 	if (pass.samples == 0u || pixel >= end)
 	{
 		return;
@@ -101,6 +121,10 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	lights.areaTriangleCount = pass.areaTriangleCount;
 	lights.pointLightCount = pass.pointLightCount;
 	lights.area = pass.lightArea;
+	lights.translucentTriangles = translucentTriangles;
+	lights.translucentCumulativeArea = translucentCumulativeArea;
+	lights.translucentTriangleCount = pass.translucentTriangleCount;
+	lights.translucentArea = pass.translucentArea;
 	lights.skyHorizon = float3(pass.skyHorizon[0], pass.skyHorizon[1], pass.skyHorizon[2]);
 	lights.skyZenith = float3(pass.skyZenith[0], pass.skyZenith[1], pass.skyZenith[2]);
 	lights.environment = environment;
@@ -121,7 +145,7 @@ void renderPass(uint3 thread: SV_DispatchThreadID)
 	PathState path = startCameraPath(pass.camera, pixel % width, pixel / width, rng);
 	while (true)
 	{
-		if (stepPath(scene, lights, path, rng, pixelSpread(pass.camera)))
+		if (stepPath(scene, lights, path, rng, pixelSpread(pass.camera), translucentAiming))
 		{
 			continue;
 		}

@@ -183,7 +183,8 @@ if(APPLE)
     OUTPUT ${PT_METAL_GENERATED}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/generated
     COMMAND ${SLANGC_EXE} ${CMAKE_CURRENT_SOURCE_DIR}/shaders/gpu.slang -target metal
-      -entry renderPass -stage compute -o ${PT_METAL_SOURCE}
+      -entry renderPass -stage compute -entry renderPassTranslucent -stage compute
+      -o ${PT_METAL_SOURCE}
     COMMAND ${CMAKE_COMMAND} -DINPUT=${PT_METAL_SOURCE} -DOUTPUT=${PT_METAL_GENERATED}
       -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_text.cmake
     DEPENDS ${PT_SHADERS} ${PT_SLANG_STAMP} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_text.cmake

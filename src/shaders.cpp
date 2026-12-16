@@ -194,7 +194,7 @@ struct ShaderLayout
 	static_assert(offsetof(Bvh::Node, boxMin) == 0 && offsetof(Bvh::Node, offset) == 12);
 	static_assert(offsetof(Bvh::Node, boxMax) == 16 && offsetof(Bvh::Node, count) == 28);
 
-	static_assert(sizeof(GpuPass) == 152 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
+	static_assert(sizeof(GpuPass) == 160 && offsetof(GpuPass, seedLow) == sizeof(CameraData));
 
 	static void copyCamera(const Camera &camera, std::uint32_t (&out)[16])
 	{
@@ -258,6 +258,11 @@ LightsView lightsOf(const SceneArrays &scene)
 	view.areaTriangleCount_0 = static_cast<std::uint32_t>(scene.areaLights.triangles().size());
 	view.pointLightCount_0 = static_cast<std::uint32_t>(scene.pointLights.size());
 	view.area_0 = scene.areaLights.area();
+	view.translucentTriangles_0 = bufferOf<std::uint32_t>(scene.translucent.triangles());
+	view.translucentCumulativeArea_0 = bufferOf<float>(scene.translucent.cumulativeArea());
+	view.translucentTriangleCount_0 =
+		static_cast<std::uint32_t>(scene.translucent.triangles().size());
+	view.translucentArea_0 = scene.translucent.area();
 	view.skyHorizon_0 = toSlang(scene.sky.horizon);
 	view.skyZenith_0 = toSlang(scene.sky.zenith);
 	view.environment_0 = bufferOf<float>(scene.environment.texels);
@@ -435,6 +440,8 @@ GpuPass gpuPassOf(const SceneArrays &scene)
 	result.areaTriangleCount = lights.areaTriangleCount_0;
 	result.pointLightCount = lights.pointLightCount_0;
 	result.lightArea = lights.area_0;
+	result.translucentTriangleCount = lights.translucentTriangleCount_0;
+	result.translucentArea = lights.translucentArea_0;
 	const Color &horizon = scene.sky.horizon;
 	const Color &zenith = scene.sky.zenith;
 	result.skyHorizon[0] = horizon.r;

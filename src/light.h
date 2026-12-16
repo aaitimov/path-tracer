@@ -42,7 +42,9 @@ struct LightSample
 /* All the emitting triangles of a scene, as one light: shaders/lights.slang picks a triangle with
  * a probability proportional to its area and then a point on it, so every point of the emitting
  * surface is equally likely. A triangle emits only on the side its normal faces. This holds what
- * the sampling needs: which of the scene's triangles emit, and the running total of their areas. */
+ * the sampling needs: which of the scene's triangles emit, and the running total of their areas.
+ * The translucent triangles that light sampling aims at too (Material::isTranslucent, with a
+ * light inside) are kept the same way. */
 class AreaLights
 {
 private:
@@ -58,6 +60,13 @@ public:
 	bool empty() const
 	{
 		return m_triangles.empty();
+	}
+
+	/* No triangles. */
+	static const AreaLights &none()
+	{
+		static const AreaLights empty;
+		return empty;
 	}
 
 	const std::vector<std::uint32_t> &triangles() const

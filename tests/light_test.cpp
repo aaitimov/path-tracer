@@ -282,6 +282,11 @@ TEST_CASE("mis: the power heuristic weights of two strategies sum to 1")
 	CHECK(powerHeuristic(2.f, 0.f) == 1.f);
 	CHECK(powerHeuristic(0.f, 2.f) == 0.f);
 	CHECK(powerHeuristic(0.f, 0.f) == 0.f); // no NaN when neither strategy could find it
+	// A pdf whose square overflows (a small surface seen edge-on from far away): still a weight.
+	CHECK(powerHeuristic(1e20f, 1.f) == 1.f);
+	CHECK(powerHeuristic(1.f, 1e20f) < 1e-30f);
+	CHECK(powerHeuristic(1e20f, 2e20f) == doctest::Approx(0.2f));
+	CHECK(powerHeuristic(3e38f, 3e38f) == doctest::Approx(0.5f));
 }
 
 TEST_CASE("an area light emits to its front side only, also when a ray hits it")

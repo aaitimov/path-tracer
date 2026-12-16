@@ -207,7 +207,7 @@ against 48 ms on all CPU cores (the first GPU version: 40 ms).
 | Random numbers | `shaders/random.slang` |
 | Building the tree | `src/bvh.cpp` |
 | The CPU side | `Renderer::render` in `src/renderer.cpp`, the wrappers in `src/shaders.cpp` |
-| The GPU side | the kernel `renderPass` in `shaders/gpu.slang`, the host code in `src/metal_gpu.mm` |
+| The GPU side | the kernels `renderPass` and `renderPassTranslucent` (for scenes with a lampshade to aim at) in `shaders/gpu.slang`, the host code in `src/metal_gpu.mm` |
 | That they agree | `tests/gpu_test.cpp` |
 
 To compare with the plain C++ version: `git show v1.0.0:src/renderer.cpp` (the old `tracePath`).

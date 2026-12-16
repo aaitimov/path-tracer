@@ -33,6 +33,8 @@ enum Slot : NSUInteger
 	kNodes,
 	kAreaTriangles,
 	kCumulativeArea,
+	kTranslucentTriangles,
+	kTranslucentCumulativeArea,
 	kPointLights,
 	kEnvironment,
 	kEnvironmentMarginal,
@@ -106,6 +108,8 @@ public:
 		m_buffers[kNodes] = buffer(scene.bvh.nodes());
 		m_buffers[kAreaTriangles] = buffer(scene.areaLights.triangles());
 		m_buffers[kCumulativeArea] = buffer(scene.areaLights.cumulativeArea());
+		m_buffers[kTranslucentTriangles] = buffer(scene.translucent.triangles());
+		m_buffers[kTranslucentCumulativeArea] = buffer(scene.translucent.cumulativeArea());
 		m_buffers[kPointLights] = buffer(scene.pointLights);
 		m_buffers[kEnvironment] = buffer(scene.environment.texels);
 		m_buffers[kEnvironmentMarginal] = buffer(scene.environmentDistribution.marginal);
@@ -269,14 +273,17 @@ std::unique_ptr<Gpu> makeGpu(const SceneArrays &scene, std::string &reason)
 		id<MTLLibrary> library = [device newLibraryWithSource:@(kSource)
 													  options:compileOptions()
 														error:&error];
-		id<MTLFunction> function = [library newFunctionWithName:@"renderPass"];
+		// The kernel without light sampling aimed at translucent surfaces, if the scene has none:
+		// it takes fewer registers (shaders/gpu.slang).
+		NSString *name = scene.translucent.empty() ? @"renderPass" : @"renderPassTranslucent";
+		id<MTLFunction> function = [library newFunctionWithName:name];
 		id<MTLComputePipelineState> pipeline =
 			function == nil ? nil
 							: [device newComputePipelineStateWithFunction:function error:&error];
 		if (pipeline == nil)
 		{
 			reason = std::string("the GPU kernel did not compile: ") +
-					 (error != nil ? error.localizedDescription.UTF8String : "no renderPass");
+					 (error != nil ? error.localizedDescription.UTF8String : "no kernel");
 			return nullptr;
 		}
 		try

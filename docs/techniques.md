@@ -19,6 +19,23 @@ below, with code. "PBRT" in the lists means this book.
   is picked and a shadow ray checks that it is visible, instead of hoping a random bounce hits the
   light. `stepPath` ("Light sampling"), and `sampleLight` in `shaders/lights.slang`.
   Read: PBRT, the chapter on direct lighting (light sampling); Veach's thesis, chapter 9.
+- **Light sampling aimed at a lampshade.** A translucent surface with a light inside (a fabric
+  shade around a bulb; `Material::isTranslucent`) glows with the light it lets through, and in the
+  night room most of the light comes from it; but it is no light, so only bounces that happen to
+  hit its small area found that light: the noise. So at every bounce, besides a light, light
+  sampling also picks a point on such a surface by area, checks it is visible, and samples a light
+  from there: a path of two segments, room to shade to bulb, built from both ends (`aimAtTranslucent`
+  and `directLight` in `shaders/path.slang`). A bounce that finds the shade and samples a light
+  there makes the same path, so the light sampled at the shade is weighted against the aimed
+  strategy with MIS, using the bounce's pdf and the area pdf turned into a solid angle; the result
+  stays unbiased, and covers only the light reaching the shade straight from a light (the rest
+  still comes from bounces). In the night room this cut the variance at equal time to about a
+  third (noise 0.59 to 0.35 of the mean, 256x256), and the mean converges sooner, since the light
+  no longer comes in rare bright samples. It costs two shadow rays per bounce, so it is on only for
+  a translucent material whose bounding box holds a light (a lampshade in daylight would pay for
+  nothing), and the GPU gets a second kernel for such scenes (below). Read: Veach's thesis,
+  chapter 9 (MIS), and the idea is that of "virtual" or "secondary" light sources sampled with
+  next-event estimation; ReSTIR (Bitterli et al. 2020) is the general way to find such lights.
 - **Russian roulette.** Long paths are ended at random, and the survivors are scaled up to
   compensate, so the result stays unbiased without tracing endless paths. `stepPath`
   ("Russian roulette"). Read: Arvo and Kirk, "Particle Transport and Image Synthesis" (SIGGRAPH
@@ -246,7 +263,9 @@ below, with code. "PBRT" in the lists means this book.
   on every scene (#150). So the path keeps no point of its own for MIS across window panes (it
   moves `tMin` past a pane instead of the origin), `stepPath` returns whether the path goes on
   rather than storing it, and the kernel adds each sample to the pixel's mean in memory rather
-  than holding the mean. Read: Aila and Laine, "Understanding the Efficiency of Ray
+  than holding the mean. Light sampling aimed at lampshades (above) needs more registers (384
+  threads per group), so it is a second kernel, `renderPassTranslucent`, chosen only for a scene
+  that has such a surface; the plain `renderPass` leaves the code out and keeps 448. Read: Aila and Laine, "Understanding the Efficiency of Ray
   Traversal on GPUs" (HPG 2009), which also describes regeneration; Laine, Karras, Aila,
   "Megakernels Considered Harmful: Wavefront Path Tracing on GPUs" (HPG 2013), a possible next
   step (not planned; #110).
